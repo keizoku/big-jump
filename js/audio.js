@@ -56,6 +56,7 @@ const Sound = {
   hurt() { this.thud(0.8); this.tone(0.25, 420, 110, 0.25, 'sawtooth'); },
   shot(p) { this.tone(0.2 * p, 900, 250, 0.18, 'square'); },
   clank() { this.tone(0.2, 1500, 700, 0.12, 'triangle'); this.burst(0.4, 3000, 900, 0.08); },
+  beat() { this.tone(0.5, 70, 45, 0.12); setTimeout(() => this.tone(0.35, 62, 40, 0.14), 170); },
   over() { this.notes([[392, 0], [370, 0.22], [349, 0.44], [262, 0.7]], 0.14, 0.4, 'triangle'); },
   lock() { this.tone(0.05, 1200, 1500, 0.07, 'square'); },
   beam(c, len) {

@@ -1,10 +1,18 @@
 'use strict';
 // レベル、Level 0 の練習、回復アイテム、敵の弾。難しさは Level.rule の式を変えると調整できる。
+const NEWS = {                    // そのレベルから出る敵の紹介
+  2: '撃つロボと、走ってきて爆発するロボ！',
+  3: '跳ねるロボ！ 赤い輪から逃げよう',
+  4: '飛ぶロボが空から爆弾を落とす！',
+  5: '盾のロボ！ 溜めビームで盾を割ろう',
+};
+
 const Level = {
-  n: 0, got: 0, step: 0, moved: 0, wait: 0, c: null,
+  n: 0, got: 0, step: 0, moved: 0, wait: 0, tip: 0, c: null,
 
   rule(n) {
-    if (n === 0) return { count: 3, quota: Infinity, passive: true, chase: 0, sight: 0, windup: 1, gap: 9, damage: 0, big: 0, gun: 0, bigHp: 3, respawn: Infinity };
+    if (n === 0) return { count: 3, quota: Infinity, passive: true, chase: 0, sight: 0, windup: 1, gap: 9, damage: 0, kinds: {}, bigHp: 3, respawn: Infinity };
+    const from = (lv, max) => n < lv ? 0 : Math.min(max, 1 + Math.floor((n - lv) / 2));
     return {
       count: Math.min(24, 10 + n * 2),                 // 周りにいる敵の数
       quota: 6 + n * 4,                                // 次のレベルまでに倒す数
@@ -13,8 +21,9 @@ const Level = {
       windup: Math.max(0.22, 0.55 - n * 0.05),         // たいあたりの溜め
       gap: Math.max(0.25, 1.3 - n * 0.18),             // 次の敵が仕掛けるまでの間
       damage: Math.min(24, 9 + n),                     // たいあたりのダメージ（デカいロボは2倍）
-      big: Math.min(6, Math.ceil(n / 2)),              // デカいロボの数（Level 1 から）
-      gun: n < 2 ? 0 : Math.min(7, Math.floor(n / 2)), // 撃ってくるロボの数（Level 2 から）
+      kinds: {                                         // 種類ごとの数 from(出始めるレベル, 上限)。残りは紫のロボ
+        shield: from(5, 4), fly: from(4, 4), jump: from(3, 4), bomb: from(2, 4), gun: from(2, 4), big: from(1, 4),
+      },
       bigHp: 3 + Math.floor(Math.max(0, n - 4) / 3),
       respawn: Math.max(1.5, 4 - n * 0.3),             // 倒してから補充されるまで（秒）
     };
@@ -29,7 +38,7 @@ const Level = {
     { text: ['デカいロボは3発。「ビーム」を長押しで溜めると2発ぶん！', 'デカいロボは3発。左クリックを長押しで溜めると2発ぶん！'], on: 'big', foe: 'big' },
     { text: ['高く跳んで、空中で「急降下」！', '高く跳んで、空中で右クリックか F で急降下！'], on: 'slam' },
   ],
-  guide() { return this.n ? null : `<b>${this.step + 1}/${this.STEPS.length}</b>${this.STEPS[this.step].text[Touch.on ? 0 : 1]}`; },
+  guide() { return this.n ? (this.tip > 0 ? '<b>回復</b>救急箱は撃つか近づくと取れる' : null) : `<b>${this.step + 1}/${this.STEPS.length}</b>${this.STEPS[this.step].text[Touch.on ? 0 : 1]}`; },
 
   event(name) { if (this.n === 0 && this.STEPS[this.step].on === name) this.next(); },
   next() {
@@ -47,11 +56,15 @@ const Level = {
     this.set(this.n + 1);
     if (this.n > +store.get('bestLevel', 0)) store.set('bestLevel', this.n);
     Enemies.fit(); Game.heal(30); Sound.levelUp();
-    Game.banner('LEVEL ' + this.n, this.n === 1 ? `ここから本番！ デカいロボに注意。${this.c.quota}体倒そう` : this.n === 2 ? '撃ってくるロボが登場！ 動いてよけよう' : '敵がさらに強くなった！');
+    Game.banner('LEVEL ' + this.n, this.n === 1 ? `ここから本番！ デカいロボに注意。${this.c.quota}体倒そう` : NEWS[this.n] || '敵がさらに強くなった！');
   },
 
   tick(dt) {
-    if (this.n) return;
+    if (this.n) {                                       // 初めて必要になった時に、救急箱の取り方を出す
+      this.tip -= dt;
+      if (!this.tipped && Game.hp < 100 && Items.list.length) { this.tipped = true; this.tip = 5; }
+      return;
+    }
     const s = this.STEPS[this.step];
     if (this.step === 0) { if (Player.grounded) this.moved += Math.hypot(Player.v[0], Player.v[2]) * dt; if (this.moved > 14) this.next(); return; }
     this.wait -= dt;
@@ -62,16 +75,21 @@ const Level = {
   },
 };
 
-// 回復アイテム（救急箱）
+// 回復アイテム（救急箱）。近づくか、ビームで撃つと取れる
+const HEAL_COLOR = [0.30, 0.78, 0.46];
 const Items = {
   list: [],
-  add(p) { this.list.push({ p: [p[0], p[1] + 1, p[2]], y: p[1] + 1, t: 0 }); if (this.list.length > 12) this.list.shift(); },
+  add(p) { this.list.push({ item: true, s: 0.7, p: [p[0], p[1] + 1, p[2]], y: p[1] + 1, t: 0 }); if (this.list.length > 12) this.list.shift(); },
+  take(i) {                                             // 触るか、ビームで撃つと回復
+    if (i.t >= 99 || Game.hp >= 100 || Game.dead) return;
+    i.t = 99; Game.heal(20); Sound.heal(); Game.dust(i.p, 10, 7, HEAL_COLOR);
+  },
   step(dt) {
     for (const i of this.list) {
       i.t += dt;
       const d = [0, 1, 2].map((k) => Player.p[k] - i.p[k]), l = V.len(d);
       if (l < 9 && i.t > 0.4 && Game.hp < 100) { const s = Math.min(1, (16 + 14 * i.t) * dt / Math.max(l, 0.01)); for (let k = 0; k < 3; k++) i.p[k] += d[k] * s; }   // 近づくと吸い寄せる
-      if (l < 1.5 && Game.hp < 100) { i.t = 99; Game.heal(20); Sound.heal(); Game.sfx('+20', 0.9); }
+      if (l < 1.5 && Game.hp < 100) this.take(i);
     }
     this.list = this.list.filter((i) => i.t < 25);
   },

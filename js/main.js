@@ -33,17 +33,28 @@ const Game = {
     Sound.clank(); Sound.thud(0.4); this.addShake(0.2); this.stop = 0.04;
     this.dust([e.p[0], e.p[1] + e.s, e.p[2]], 6, 7, C.yellow); this.sfx('ガキンッ!', 1);
   },
+  onGuard(e, broken) {
+    Sound.clank(); this.addShake(0.2); this.dust([e.p[0], e.p[1] + e.s, e.p[2]], broken ? 18 : 5, broken ? 10 : 6, broken ? C.metal : C.yellow);
+    if (broken) { Sound.ko(0.6); this.stop = 0.06; }
+    this.sfx(broken ? 'バリーン!!' : 'カキン!', broken ? 1.4 : 0.9);
+  },
   onStomp() { Sound.whoosh(0.5); this.sfx('ムギュッ', 1); },
 
   // ---- 体力 ----
   hurt(damage, push) {                             // ダッシュ中と急降下中、当たった直後は無敵
     if (this.dead || this.inv > 0 || !Level.n || Player.dashT > 0 || Player.slamming) return;
-    this.hp = Math.max(0, this.hp - damage); this.inv = 1.1;
+    damage = Math.round(damage); this.hp = Math.max(0, this.hp - damage); this.inv = 1.1;
     Player.shove(push); Sound.hurt(); this.addShake(0.6); this.sfx(damage > 20 ? 'ドガァッ!!' : 'ボコッ!', damage > 20 ? 1.4 : 1);
-    this.replay($('flash'));
+    this.hpMove(-damage);
     if (this.hp <= 0) { this.dead = true; this.deadT = 0; Beam.reset(); Player.charging = false; Player.charge = 0; Sound.over(); }
   },
-  heal(n) { this.hp = Math.min(100, this.hp + n); },
+  heal(n) { const up = Math.min(100, this.hp + n) - this.hp; this.hp += up; if (up > 0) this.hpMove(up); },
+  hpMove(d) {                                      // HPの増減を、画面のふち・数字・バーの揺れで知らせる
+    const f = $('flash'), n = $('delta');
+    f.classList.toggle('good', d > 0); this.replay(f);
+    n.textContent = (d > 0 ? '+' : '−') + Math.abs(d); n.classList.toggle('good', d > 0); this.replay(n);
+    if (d < 0 && $('life').animate) $('life').animate([0, -9, 8, -6, 4, 0].map((x) => ({ transform: `translateX(${x}px)` })), 350);
+  },
   banner(title, text) { $('banner').innerHTML = `<b>${title}</b><span>${text}</span>`; this.replay($('banner')); },
   replay(el) { el.hidden = false; el.getAnimations().forEach((a) => { a.cancel(); a.play(); }); },
   onJump(c) {
@@ -120,6 +131,8 @@ const Game = {
       if (this.deadT > 1.6) { gameOver(); return; }
     }
     this.inv -= dt;
+    this.beatT = this.hp > 0 && this.hp <= 30 ? (this.beatT || 0) - dt : 0;       // 残りわずかになると鼓動が鳴る
+    if (this.beatT < 0) { this.beatT = 1; Sound.beat(); }
     const H = 1 / 120;
     this.stop -= dt;
     this.acc += Math.min(dt, 0.1) * (this.dead ? 0.35 : this.stop > 0 && this.effects ? 0.1 : 1);   // 当たった瞬間だけ時間をほぼ止める
@@ -127,7 +140,7 @@ const Game = {
       this.acc -= H; this.time += H;
       Player.step(H, input); Beam.input(H, input);
       input.jumpPressed = input.dashPressed = input.hitPressed = input.beamPressed = false;
-      if (this.tick++ & 1) { Props.step(H * 2); Enemies.step(H * 2); Beam.step(H * 2); Shots.step(H * 2); Items.step(H * 2); Level.tick(H * 2); }
+      if (this.tick++ & 1) { Props.step(H * 2); Enemies.step(H * 2); Beam.step(H * 2); Shots.step(H * 2); Attacks.step(H * 2); Items.step(H * 2); Level.tick(H * 2); }
     }
     for (const p of this.parts) {
       p.t += dt; const d = Math.exp(-3 * dt);
@@ -169,7 +182,7 @@ const Game = {
       for (const x of [-0.85, 0.85]) for (const z of [-1.3, 1.3]) part(x, -0.4, z, 0.14, 0.3, 0.3, C.navy);
     }
     for (const p of this.parts) { const k = p.s * (1 - (p.t / p.life) ** 2); Render.push(...p.p, k, k, k, p.c, 0, p.q); }
-    Enemies.draw(); Shots.draw(t); Items.draw(t);
+    Enemies.draw(); Shots.draw(t); Attacks.draw(t); Items.draw(t);
     for (const s of this.stars) {                      // 空の彼方でキラーン
       const k = Math.sin(Math.min(1, s.t / 0.7) * Math.PI) * clamp(Math.hypot(s.p[0] - P.p[0], s.p[1] - P.p[1], s.p[2] - P.p[2]) * 0.06, 1, 6), a = s.t * 2.5, c = Math.cos(a / 2), n = Math.sin(a / 2), y = Q.yaw(yaw);
       const q = [y[1] * n, y[1] * c, y[3] * n, y[3] * c];   // カメラの方を向けて回す
@@ -213,9 +226,10 @@ const Game = {
   },
 
   hud() {
-    const P = Player, charge = Math.max(P.charge, Beam.charge), e = Beam.target, s = e && Enemies.alive(e) && this.toScreen(Enemies.center(e)), L = $('lock');
+    const P = Player, charge = Math.max(P.charge, Beam.charge), e = Beam.target, s = Beam.live(e) && this.toScreen(Beam.mid(e)), L = $('lock');
     if (L.hidden = !s) this.locked = null;
     else {                                             // ロックオンの枠を敵に重ねる
+      L.classList.toggle('item', !!e.item);
       const size = Math.max(34, 2.3 * e.s / s.z / this.cam.ty * innerHeight / 2);
       L.style.transform = `translate(${(s.x + 1) / 2 * innerWidth}px, ${(1 - s.y) / 2 * innerHeight}px)`;
       L.style.setProperty('--s', size + 'px');
@@ -227,7 +241,9 @@ const Game = {
     $('kills').textContent = Enemies.kills;
     const set = (id, v) => { if (this['_' + id] !== v) { this['_' + id] = v; $(id).innerHTML = v; return true; } };
     set('lv', 'LEVEL ' + Level.n); set('left', Level.n ? `あと<b>${Level.c.quota - Level.got}</b>体` : '練習');
-    $('hp').style.transform = `scaleX(${this.hp / 100})`; $('life').classList.toggle('low', this.hp <= 30);
+    set('hpn', Math.ceil(this.hp));
+    for (const id of ['hp', 'lag']) $(id).style.transform = `scaleX(${this.hp / 100})`;
+    const low = this.hp <= 30; $('life').classList.toggle('mid', this.hp <= 60 && !low); $('life').classList.toggle('low', low); $('danger').hidden = !low;
     const g = Level.guide(); $('guide').hidden = !g;
     if (g && set('guide', g)) this.replay($('guide'));
     $('ring').style.strokeDashoffset = 100 - charge * 100;
@@ -266,9 +282,9 @@ function pause() { if (!Game.running) return; Game.running = false; keys.clear()
 function restart(level = Level.n ? 1 : 0, keep = false) {
   Level.set(level); Player.reset(); Props.spawn(); Beam.reset();
   if (keep) Enemies.stage(); else { Enemies.spawn(); Game.best = 0; }
-  Shots.list = []; Items.list = []; Game.hits = []; Game.stars = [];
+  Shots.list = []; Attacks.list = []; Items.list = []; Game.hits = []; Game.stars = [];
   Game.hp = 100; Game.inv = 0; Game.dead = false;
-  $('banner').hidden = $('flash').hidden = true;
+  $('banner').hidden = $('flash').hidden = $('delta').hidden = true;
   Game.intro = level > 0;
   menuText();
 }

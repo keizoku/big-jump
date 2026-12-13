@@ -41,6 +41,10 @@ const Beam = {
     return max;
   },
 
+  // 狙う相手（敵か救急箱）がまだ有効か、その中心
+  live(t) { return !!t && (t.item ? t.t < 25 && Game.hp < 100 : Enemies.alive(t)); },
+  mid(t) { return t.item ? t.p : Enemies.center(t); },
+
   // 射程内で画面に映っている敵から、照準にいちばん近いものを自動で狙う（建物の陰の敵は除く）
   findTarget() {
     const o = this.eye(), cam = Game.cam, found = [];
@@ -54,6 +58,12 @@ const Beam = {
       if (l > BEAM.lockRange || a > BEAM.lockAngle) continue;
       found.push({ e, n, l, score: a + l * 0.004 - (e === this.target ? 0.1 : 0) + (this.on && this.hurt.has(e) ? 9 : 0) });   // 近い敵を優先。狙った敵はころころ変えない
     }
+    if (Game.hp < 100) for (const i of Items.list) {       // HPが減っていれば救急箱も狙う。敵より後回しで、照準を近づけると選ばれる
+      const s = Game.toScreen(i.p);
+      if (!s || Math.abs(s.x) > 0.92 || Math.abs(s.y) > 0.92) continue;
+      const d = [i.p[0] - o[0], i.p[1] - o[1], i.p[2] - o[2]], l = V.len(d), n = V.norm(d), a = Math.acos(clamp(V.dot(n, cam.fwd), -1, 1));
+      if (l < BEAM.lockRange && a < BEAM.lockAngle) found.push({ e: i, n, l, score: a + l * 0.004 + (a < 0.1 ? 0 : 0.3) - (i === this.target ? 0.1 : 0) });
+    }
     found.sort((p, q) => p.score - q.score);
     const hit = found.find((f) => this.cast(o, f.n, f.l) >= f.l - 0.6);
     return hit ? hit.e : null;
@@ -61,7 +71,7 @@ const Beam = {
 
   look(dt) {
     this.lookT -= dt;
-    if (this.lookT > 0 && (!this.target || (Enemies.alive(this.target) && !(this.on && this.hurt.has(this.target))))) return;
+    if (this.lookT > 0 && (!this.target || (this.live(this.target) && !(this.on && this.hurt.has(this.target))))) return;
     this.lookT = 0.08;
     const t = this.findTarget();
     if (t && t !== this.target && !this.on) Sound.lock();
@@ -70,7 +80,7 @@ const Beam = {
 
   // ロックした敵へ、いなければ見ている方へ向ける
   aim(k) {
-    const o = this.eye(), c = this.target && Enemies.alive(this.target) && Enemies.center(this.target);
+    const o = this.eye(), c = this.live(this.target) && this.mid(this.target);
     const to = c ? V.norm([c[0] - o[0], c[1] - o[1], c[2] - o[2]]) : Player.look();
     this.dir = V.norm(this.dir.map((x, i) => lerp(x, to[i], k)));
   },
@@ -95,8 +105,9 @@ const Beam = {
       if (!c && this.hurt.size) break;                                       // ちょん押しは1体まで。溜めると貫通する
       if (!Enemies.alive(e) || this.hurt.has(e)) continue;                 // 1回のビームで当たるのは1度だけ
       const h = this.off(o, Enemies.center(e));
-      if (h && h.r < R + 0.7 * e.s + h.s * 0.008 && Enemies.hit(e, [d[0] * (36 + c * 22), 12 + Math.max(0, d[1]) * 40 + Math.random() * 6, d[2] * (36 + c * 22)], c > 0.6 ? 2 : 1)) this.hurt.add(e);
+      if (h && h.r < R + 0.7 * e.s + h.s * 0.008 && Enemies.hit(e, [d[0] * (36 + c * 22), 12 + Math.max(0, d[1]) * 40 + Math.random() * 6, d[2] * (36 + c * 22)], c > 0.6 ? 2 : 1, true)) this.hurt.add(e);
     }
+    for (const i of Items.list) { const h = this.off(o, i.p); if (h && h.r < R + 0.8 + h.s * 0.008) Items.take(i); }
     for (const b of Props.list) {
       if (this.kicked.has(b)) continue;
       const h = this.off(o, b.p);
