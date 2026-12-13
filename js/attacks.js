@@ -1,13 +1,16 @@
 'use strict';
 // 敵の投げ物（爆弾・岩）と爆発、落ちてくる場所を知らせる赤い輪
 const Attacks = {
-  list: [],
+  list: [], waves: [],
 
   // from から to へ、T 秒で届く山なりに投げる
-  lob(from, to, T, kind, r, damage) {
+  lob(from, to, T, kind, r, damage, boss = false) {
     const v = [(to[0] - from[0]) / T, (to[1] - from[1]) / T + GRAVITY * T / 2, (to[2] - from[2]) / T];
-    this.list.push({ p: from.slice(), v, to, T, t: 0, kind, r, damage });
+    this.list.push({ p: from.slice(), v, to, T, t: 0, kind, r, damage, boss });
   },
+
+  // 地面を広がる衝撃波。跳んでかわす
+  wave(p, damage) { this.waves.push({ p: p.slice(), R: 5, max: p[1] > 3 ? 12 : 38, damage }); Sound.whoosh(1); },
 
   // 主人公が t 秒後にいそうな足もと。k は先読みの強さ（0〜1）
   ahead(t, k) {
@@ -39,9 +42,15 @@ const Attacks = {
       const b = Beam.on && Beam.off(o, a.p);
       if (b && b.r < Beam.radius() + 0.7) { a.done = true; Game.dust(a.p, 8, 7, C.yellow); Sound.pop(0.6); continue; }   // ビームで撃ち落とせる
       const close = Math.hypot(a.p[0] - P.p[0], (a.p[1] - P.p[1]) * 0.7, a.p[2] - P.p[2]) < 0.9;
-      if (close || a.t > a.T + 1.5 || (a.t > 0.25 && World.pointHit(a.p))) { a.done = true; this.boom(a.p, a.r, a.damage, { foes: a.kind === 'bomb' }); }
+      if (close || a.t > a.T + 1.5 || (a.t > 0.25 && World.pointHit(a.p))) { a.done = true; this.boom(a.p, a.r, a.damage, { foes: a.kind === 'bomb' && !a.boss }); }
     }
     this.list = this.list.filter((a) => !a.done);
+    for (const w of this.waves) {
+      w.R += 19 * dt;
+      const x = P.p[0] - w.p[0], z = P.p[2] - w.p[2], l = Math.hypot(x, z) || 1, feet = P.p[1] - P.hh - w.p[1];
+      if (Math.abs(l - w.R) < 0.8 && feet < 0.8 && feet > -1.5) Game.hurt(w.damage, [x / l * 12, 12, z / l * 12]);
+    }
+    this.waves = this.waves.filter((w) => w.R < w.max);
   },
 
   // 地面の赤い輪。内側の輪が外側まで広がった時に落ちてくる
@@ -54,6 +63,10 @@ const Attacks = {
   },
 
   draw(t) {
+    for (const w of this.waves) {
+      const n = Math.min(64, 16 + Math.floor(w.R * 1.6)), k = clamp((w.max - w.R) / 8, 0, 1);
+      for (let i = 0; i < n; i++) { const a = i / n * 6.283; Render.push(w.p[0] + Math.cos(a) * w.R, w.p[1] + 0.1, w.p[2] + Math.sin(a) * w.R, 0.35, (0.35 + 0.35 * (i & 1)) * k + 0.03, w.R * 3.14 / n * 0.8, i & 1 ? C.yellow : C.vermilion, 5, Q.yaw(-a)); }
+    }
     for (const a of this.list) {
       const q = Q.yaw(a.t * 8);
       if (a.kind === 'bomb') { Render.push(...a.p, 0.34, 0.34, 0.34, C.navy, 0, q); Render.push(a.p[0], a.p[1] + 0.45, a.p[2], 0.1, 0.14, 0.1, Math.sin(a.t * 30) > 0 ? C.yellow : C.vermilion, 5, q); }

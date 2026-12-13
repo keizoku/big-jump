@@ -230,7 +230,7 @@ const Game = {
     if (L.hidden = !s) this.locked = null;
     else {                                             // ロックオンの枠を敵に重ねる
       L.classList.toggle('item', !!e.item);
-      const size = Math.max(34, 2.3 * e.s / s.z / this.cam.ty * innerHeight / 2);
+      const size = Math.max(34, (e.kind === 'boss' ? 1.2 : 2.3) * e.s / s.z / this.cam.ty * innerHeight / 2);
       L.style.transform = `translate(${(s.x + 1) / 2 * innerWidth}px, ${(1 - s.y) / 2 * innerHeight}px)`;
       L.style.setProperty('--s', size + 'px');
       if (this.locked !== e) { this.locked = e; L.firstElementChild.getAnimations().forEach((a) => { a.cancel(); a.play(); }); }
@@ -240,10 +240,12 @@ const Game = {
     $('best').textContent = this.best.toFixed(0);
     $('kills').textContent = Enemies.kills;
     const set = (id, v) => { if (this['_' + id] !== v) { this['_' + id] = v; $(id).innerHTML = v; return true; } };
-    set('lv', 'LEVEL ' + Level.n); set('left', Level.n ? `あと<b>${Level.c.quota - Level.got}</b>体` : '練習');
+    set('lv', 'LEVEL ' + Level.n); set('left', Level.c.boss ? 'ボス戦' : Level.n ? `あと<b>${Level.c.quota - Level.got}</b>体` : '練習');
     set('hpn', Math.ceil(this.hp));
     for (const id of ['hp', 'lag']) $(id).style.transform = `scaleX(${this.hp / 100})`;
     const low = this.hp <= 30; $('life').classList.toggle('mid', this.hp <= 60 && !low); $('life').classList.toggle('low', low); $('danger').hidden = !low;
+    const b = Boss.e; $('boss').hidden = !b; $('hud').classList.toggle('fight', !!b);
+    if (b) { $('bhp').style.transform = $('blag').style.transform = `scaleX(${b.hp / b.max})`; $('boss').classList.toggle('open', b.state === 'tired'); }
     const g = Level.guide(); $('guide').hidden = !g;
     if (g && set('guide', g)) this.replay($('guide'));
     $('ring').style.strokeDashoffset = 100 - charge * 100;
@@ -274,7 +276,7 @@ function play() {
   try { const r = Render.canvas.requestPointerLock(); if (r && r.catch) r.catch(fail); } catch { fail(); }
 }
 function resume() { Game.running = true; last = 0; $('note').textContent = ''; $('menu').hidden = true; $('hud').hidden = false; document.body.classList.add('playing');
-  if (Game.intro) { Game.intro = false; Game.banner('LEVEL ' + Level.n, `ロボを${Level.c.quota}体倒そう`); }
+  if (Game.intro) { Game.intro = false; Game.banner('LEVEL ' + Level.n, Level.c.boss ? BOSS_NEWS : `ロボを${Level.c.quota}体倒そう`); }
 }
 function pause() { if (!Game.running) return; Game.running = false; keys.clear(); Touch.clear(); Beam.reset(); Sound.pause(); document.body.classList.remove('playing'); menuText(); $('again').hidden = false; $('menu').hidden = false; $('menu').scrollTop = 0; $('go').focus(); }
 
@@ -282,7 +284,7 @@ function pause() { if (!Game.running) return; Game.running = false; keys.clear()
 function restart(level = Level.n ? 1 : 0, keep = false) {
   Level.set(level); Player.reset(); Props.spawn(); Beam.reset();
   if (keep) Enemies.stage(); else { Enemies.spawn(); Game.best = 0; }
-  Shots.list = []; Attacks.list = []; Items.list = []; Game.hits = []; Game.stars = [];
+  Shots.list = []; Attacks.list = []; Attacks.waves = []; Items.list = []; Game.hits = []; Game.stars = [];
   Game.hp = 100; Game.inv = 0; Game.dead = false;
   $('banner').hidden = $('flash').hidden = $('delta').hidden = true;
   Game.intro = level > 0;
@@ -361,6 +363,7 @@ function boot() {
   $('go').addEventListener('click', play);
   $('again').addEventListener('click', () => { restart(); play(); });
   $('mode').addEventListener('click', () => { restart(Level.n ? 0 : 1); play(); });
+  $('duel').addEventListener('click', () => { restart(BOSS.every); play(); });
   Touch.init();
   requestAnimationFrame(loop);
 }

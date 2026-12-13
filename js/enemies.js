@@ -22,6 +22,7 @@ const KINDS = {
   jump: { color: [0.97, 0.76, 0.18], size: () => 1.15, speed: 0.9, windup: 1, damage: 1.3 },
   fly: { color: [0.93, 0.45, 0.62], size: () => 1.05, speed: 1, windup: 1, damage: 1.2 },
   shield: { color: [0.10, 0.56, 0.58], size: () => 1.35, speed: 0.7, windup: 1, damage: 1.5 },
+  boss: { color: [0.36, 0.27, 0.58], size: () => BOSS.size, speed: 1, windup: 1, damage: 2 },      // 動きは js/boss.js
 };
 
 const Enemies = {
@@ -33,12 +34,16 @@ const Enemies = {
   },
   // いまのレベルの敵を並べ直す。撃破数はそのまま
   stage() {
-    this.calm = 2.5; this.gunCalm = 3; this.skillCalm = 3;
+    this.calm = 2.5; this.gunCalm = 3; this.skillCalm = 3; Boss.reset();
+    if (Level.c.boss) { this.list = []; this.fit(); return; }                            // ボス戦は1対1で始まり、後から手下が来る
     this.list = [[-5, 0], [1, -4], [7, 1]].map(([x, z]) => this.make(x, 0.2, z));   // 最初の3体は目の前に
     while (this.list.length < Level.c.count) { const e = this.make(0, 0, 0); this.list.push(e); this.place(e, false); }
   },
   // レベルが上がって数が増えた分は、空から降らせる
-  fit() { while (this.list.length < Level.c.count) { const e = this.make(0, 0, 0); e.state = 'gone'; e.t = Level.c.respawn - 1 - Math.random() * 2; this.list.push(e); } },
+  fit() {
+    if (Level.c.boss) { Boss.clear(); while (this.list.length < Level.c.count) { const e = this.make(0, 0, 0); e.state = 'gone'; this.list.push(e); } this.list.forEach((e, i) => { if (e.state === 'gone') e.t = -10 - i * 2; }); return; }
+    while (this.list.length < Level.c.count) { const e = this.make(0, 0, 0); e.state = 'gone'; e.t = Level.c.respawn - 1 - Math.random() * 2; this.list.push(e); }
+  },
 
   // 次に出す種類。レベルごとの数に足りないものを選ぶ
   pick(me) {
@@ -54,7 +59,8 @@ const Enemies = {
 
   // p は足もと。state: walk(うろつく) chase wind(溜め) lunge(突進) fly(吹っ飛び中) gone(補充待ち)
   make(x, y, z, kind = 'small') {
-    return { kind, hp: kind === 'big' ? Level.c.bigHp : 1, max: kind === 'big' ? Level.c.bigHp : 1, inv: 0, flash: 0, guard: kind === 'shield', mark: null, push: [0, 0], p: [x, y, z], v: [0, 0, 0], yaw: Math.random() * 6.283, s: KINDS[kind].size(), state: 'walk', t: Math.random() * 2, air: false, step: Math.random() * 6, squash: 0, cool: 0, alert: 0, hits: 0, q: null, w: null };
+    const hp = kind === 'boss' ? BOSS.hp + (Level.n - BOSS.every) * BOSS.hpUp : kind === 'big' ? Level.c.bigHp : 1;
+    return { kind, hp, max: hp, inv: 0, flash: 0, guard: kind === 'shield', mark: null, push: [0, 0], p: [x, y, z], v: [0, 0, 0], yaw: Math.random() * 6.283, s: KINDS[kind].size(), state: 'walk', t: Math.random() * 2, air: false, step: Math.random() * 6, squash: 0, cool: 0, alert: 0, hits: 0, q: null, w: null };
   },
 
   // 主人公の近くの、平らで空いた場所に置く。fall なら空から降ってくる
@@ -94,13 +100,14 @@ const Enemies = {
     return ok;
   },
 
-  center(e) { return [e.p[0], e.p[1] + 0.85 * e.s, e.p[2]]; },
-  alive(e) { return e.state !== 'fly' && e.state !== 'gone'; },
+  center(e) { return [e.p[0], e.p[1] + (e.kind === 'boss' ? BOSS.mid : 0.85 * e.s), e.p[2]]; },
+  alive(e) { return e.state !== 'fly' && e.state !== 'gone' && e.state !== 'dying'; },
 
   // ---- やっつける ----
   // 当てる。体力が残れば後ずさり、なくなれば吹っ飛ぶ。当たったら true
   hit(e, v, damage = 1, beam = false) {
     if (!this.alive(e) || e.inv > 0) return false;
+    if (e.kind === 'boss') return Boss.hit(e, Math.min(damage, 2), beam);
     if (e.guard && beam && e.state !== 'dizzy' && -Math.sin(e.yaw) * v[0] - Math.cos(e.yaw) * v[2] < -0.3 * Math.hypot(v[0], v[2])) {   // 正面のビームは盾で防ぐ
       e.inv = 0.3; e.flash = 0.1;
       if (damage > 1) { e.guard = false; e.state = 'dizzy'; e.t = 0; }                  // 溜めビームなら盾が割れ、しばらくふらつく
@@ -158,8 +165,10 @@ const Enemies = {
     this.calm -= dt; this.skillCalm -= dt; this.gunCalm -= dt; this.comboT -= dt;
     for (const e of this.list) {
       e.t += dt; e.cool -= dt; e.alert -= dt; e.inv -= dt; e.flash -= dt; e.squash = damp(e.squash, 0, 9, dt);
-      if (e.state === 'gone') { if (e.t > Level.c.respawn) this.place(e, true); }
+      if (e.state === 'gone') { if (e.t > Level.c.respawn && (!Level.c.boss || (Boss.alive() && this.list.filter((o) => this.alive(o)).length <= Level.c.count))) this.place(e, true); }
+      else if (e.state === 'dying') Boss.dying(e, dt);
       else if (e.state === 'fly') this.fly(e, dt);
+      else if (e.kind === 'boss') { Boss.think(e, dt); if (this.alive(e)) Boss.touch(e); }
       else {
         if (Math.abs(e.push[0]) + Math.abs(e.push[1]) > 0.2) { this.walk(e, e.push[0] * dt, e.push[1] * dt); const k = Math.exp(-5 * dt); e.push[0] *= k; e.push[1] *= k; }
         this.think(e, dt); if (this.alive(e)) this.touch(e); }
@@ -174,7 +183,7 @@ const Enemies = {
     for (const o of this.list) {                        // 吹っ飛んだ敵が別の敵に当たると巻き込む
       if (!this.alive(o)) continue;
       const c = this.center(o);
-      if (Math.hypot(c[0] - e.p[0], c[1] - e.p[1], c[2] - e.p[2]) < 0.85 * (e.s + o.s) + (e.kind === 'bomb' ? 1 : 0) && (e.kind !== 'bomb' || !(e.hits = 2))) this.hit(o, [e.v[0] * 0.8, 14, e.v[2] * 0.8]);
+      if (Math.hypot(c[0] - e.p[0], c[1] - e.p[1], c[2] - e.p[2]) < 0.85 * (e.s + o.s) + (e.kind === 'bomb' ? 1 : 0) && (e.kind !== 'bomb' || !(e.hits = 2))) { this.hit(o, [e.v[0] * 0.8, 14, e.v[2] * 0.8]); if (o.kind === 'boss') e.hits = 2; }
     }
     const hit = World.pointHit([e.p[0], e.p[1] - 0.4, e.p[2]]);
     if (hit) {
@@ -186,7 +195,7 @@ const Enemies = {
     if (e.hits >= (e.kind === 'bomb' ? 1 : 2) || e.t > 2.2) {
       if (e.kind === 'bomb') Attacks.boom(e.p, 6, 0, { foes: true });                   // 倒した爆弾ロボは飛んだ先で爆発
       Game.onPoof(e.p, !e.hits && e.p[1] > 12, this.near(e), KINDS[e.kind].color);
-      e.state = 'gone'; e.t = -Math.random() * 2;
+      e.state = 'gone'; e.t = Level.c.boss ? -6 - Math.random() * 6 : -Math.random() * 2;   // ボス戦の手下は、ゆっくり補充
     }
   },
 
@@ -347,7 +356,8 @@ const Enemies = {
   crowd() {
     const l = this.list.filter((e) => this.alive(e) && !e.air && e.state !== 'leap');
     for (let i = 0; i < l.length; i++) for (let k = i + 1; k < l.length; k++) {
-      const a = l[i], b = l[k], x = b.p[0] - a.p[0], z = b.p[2] - a.p[2], d = Math.hypot(x, z), r = 0.65 * (a.s + b.s);
+      const a = l[i], b = l[k]; if (a.kind === 'boss' || b.kind === 'boss') continue;
+      const x = b.p[0] - a.p[0], z = b.p[2] - a.p[2], d = Math.hypot(x, z), r = 0.65 * (a.s + b.s);
       if (d >= r || d < 0.01 || Math.abs(a.p[1] - b.p[1]) > 1.5) continue;
       const m = (r - d) * 0.15 / d;
       this.walk(a, -x * m, -z * m); this.walk(b, x * m, z * m);
@@ -358,6 +368,7 @@ const Enemies = {
   draw() {
     for (const e of this.list) {
       if (e.state === 'gone') continue;
+      if (e.kind === 'boss') { Boss.draw(e); continue; }
       if (e.mark) Attacks.ring(e.mark.p, e.mark.r, e.t / e.mark.T);
       const s = e.s * (1 + (e.state === 'fuse' ? clamp(e.t / 0.75, 0, 1) * 0.35 : 0)), fly = e.state === 'fly', wind = e.state === 'wind' ? clamp(e.t / (Level.c.windup * KINDS[e.kind].windup), 0, 1) : 0, aim = e.state === 'aim' ? clamp(e.t / 0.9, 0, 1) : 0, gun = e.kind === 'gun', bomb = e.kind === 'bomb', wing = e.kind === 'fly', dizzy = e.state === 'dizzy', fuse = e.state === 'fuse' ? clamp(e.t / 0.75, 0, 1) : 0, time = Game.time, lunge = e.state === 'lunge';
       const angry = e.state !== 'walk', tilt = fly ? 0 : wind * 0.35 - (lunge || e.state === 'rush' ? 0.4 : 0) + (e.state === 'throw' ? 0.35 : 0) + (dizzy ? Math.sin(time * 9) * 0.15 : 0), sw = fly ? 0.25 : Math.sin(e.step) * 0.22;

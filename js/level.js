@@ -4,32 +4,36 @@ const NEWS = {                    // そのレベルから出る敵の紹介
   2: '撃つロボと、走ってきて爆発するロボ！',
   3: '跳ねるロボ！ 赤い輪から逃げよう',
   4: '飛ぶロボが空から爆弾を落とす！',
-  5: '盾のロボ！ 溜めビームで盾を割ろう',
+  6: '盾のロボ！ 溜めビームで盾を割ろう',
 };
 
+const BOSS_NEWS = '巨大ロボが来る！ 倒せば次のレベルへ';
+
 const Level = {
-  n: 0, got: 0, step: 0, moved: 0, wait: 0, tip: 0, c: null,
+  bossT: 0, winT: 0, n: 0, got: 0, step: 0, moved: 0, wait: 0, tip: 0, c: null,
 
   rule(n) {
     if (n === 0) return { count: 3, quota: Infinity, passive: true, chase: 0, sight: 0, windup: 1, gap: 9, damage: 0, kinds: {}, bigHp: 3, respawn: Infinity };
     const from = (lv, max) => n < lv ? 0 : Math.min(max, 1 + Math.floor((n - lv) / 2));
+    const boss = n % BOSS.every === 0;
     return {
-      count: Math.min(24, 10 + n * 2),                 // 周りにいる敵の数
+      boss,                                            // 巨大ロボの出るレベル
+      count: boss ? 5 : Math.min(24, 10 + n * 2),                 // 周りにいる敵の数
       quota: 6 + n * 4,                                // 次のレベルまでに倒す数
       chase: Math.min(14, 5.5 + n * 0.9),              // 追いかける速さ
       sight: Math.min(90, 40 + n * 8),                 // 気づく距離
       windup: Math.max(0.22, 0.55 - n * 0.05),         // たいあたりの溜め
       gap: Math.max(0.25, 1.3 - n * 0.18),             // 次の敵が仕掛けるまでの間
       damage: Math.min(24, 9 + n),                     // たいあたりのダメージ（デカいロボは2倍）
-      kinds: {                                         // 種類ごとの数 from(出始めるレベル, 上限)。残りは紫のロボ
-        shield: from(5, 4), fly: from(4, 4), jump: from(3, 4), bomb: from(2, 4), gun: from(2, 4), big: from(1, 4),
+      kinds: boss ? { bomb: 1, jump: 1, gun: 1 } : {   // 種類ごとの数 from(出始めるレベル, 上限)。残りは紫のロボ
+        shield: from(6, 4), fly: from(4, 4), jump: from(3, 4), bomb: from(2, 4), gun: from(2, 4), big: from(1, 4),
       },
       bigHp: 3 + Math.floor(Math.max(0, n - 4) / 3),
       respawn: Math.max(1.5, 4 - n * 0.3),             // 倒してから補充されるまで（秒）
     };
   },
 
-  set(n) { this.n = n; this.c = this.rule(n); this.got = 0; this.step = 0; this.moved = 0; this.wait = 0; },
+  set(n) { this.n = n; this.c = this.rule(n); this.got = 0; this.step = 0; this.moved = 0; this.wait = 0; this.bossT = this.c.boss ? 1.8 : 0; this.winT = 0; },
 
   STEPS: [
     { text: ['左側をなぞって走ろう。右側をなぞると見回せる', 'W A S D で走ろう。マウスか ← → で見回せる'] },
@@ -38,7 +42,7 @@ const Level = {
     { text: ['デカいロボは3発。「ビーム」を長押しで溜めると2発ぶん！', 'デカいロボは3発。左クリックを長押しで溜めると2発ぶん！'], on: 'big', foe: 'big' },
     { text: ['高く跳んで、空中で「急降下」！', '高く跳んで、空中で右クリックか F で急降下！'], on: 'slam' },
   ],
-  guide() { return this.n ? (this.tip > 0 ? '<b>回復</b>救急箱は撃つか近づくと取れる' : null) : `<b>${this.step + 1}/${this.STEPS.length}</b>${this.STEPS[this.step].text[Touch.on ? 0 : 1]}`; },
+  guide() { return Boss.alive() && Boss.e.state === 'tired' ? '<b>チャンス</b>胸のコアを撃て！ 2倍効く' : this.n ? (this.tip > 0 ? '<b>回復</b>救急箱は撃つか近づくと取れる' : null) : `<b>${this.step + 1}/${this.STEPS.length}</b>${this.STEPS[this.step].text[Touch.on ? 0 : 1]}`; },
 
   event(name) { if (this.n === 0 && this.STEPS[this.step].on === name) this.next(); },
   next() {
@@ -49,6 +53,7 @@ const Level = {
   killed(e) {
     if (e.kind === 'big') this.event('big');
     if (Beam.on) this.event('kill');
+    if (this.c.boss) { if (e.kind === 'boss') this.winT = 2.6; return; }
     if (this.n && ++this.got >= this.c.quota) this.up();
   },
 
@@ -56,10 +61,12 @@ const Level = {
     this.set(this.n + 1);
     if (this.n > +store.get('bestLevel', 0)) store.set('bestLevel', this.n);
     Enemies.fit(); Game.heal(30); Sound.levelUp();
-    Game.banner('LEVEL ' + this.n, this.n === 1 ? `ここから本番！ デカいロボに注意。${this.c.quota}体倒そう` : NEWS[this.n] || '敵がさらに強くなった！');
+    Game.banner('LEVEL ' + this.n, this.n === 1 ? `ここから本番！ デカいロボに注意。${this.c.quota}体倒そう` : this.c.boss ? BOSS_NEWS : NEWS[this.n] || '敵がさらに強くなった！');
   },
 
   tick(dt) {
+    if (this.bossT > 0 && (this.bossT -= dt) <= 0) Boss.enter();
+    if (this.winT > 0 && !Game.dead && (this.winT -= dt) <= 0) { this.up(); return; }
     if (this.n) {                                       // 初めて必要になった時に、救急箱の取り方を出す
       this.tip -= dt;
       if (!this.tipped && Game.hp < 100 && Items.list.length) { this.tipped = true; this.tip = 5; }
