@@ -9,7 +9,7 @@ const keys = new Set();
 const TURN_SPEED = 2.6;   // 矢印キーで見回す速さ（ラジアン/秒）
 
 const Game = {
-  running: false, time: 0, turn: 0, shake: 0, dip: 0, roll: 0, fov: 80, bob: 0, lines: 0, parts: [], stars: [], stop: 0, hits: [], hitIdx: 0, best: 0,
+  running: false, time: 0, turn: 0, shake: 0, dip: 0, roll: 0, fov: 80, bob: 0, lines: 0, parts: [], stars: [], stop: 0, hp: 100, inv: 0, dead: false, deadT: 0, hits: [], hitIdx: 0, best: 0,
   effects: true, sens: 1,
 
   feet() { return [Player.p[0], Player.p[1] - Player.hh, Player.p[2]]; },
@@ -25,15 +25,30 @@ const Game = {
     this.dust([e.p[0], e.p[1] - 0.3, e.p[2]], 8, 8, C.yellow);
     this.sfx(combo > 1 ? combo + '連発!!' : ['ボカッ!!', 'ドカッ!!', 'バコーン!!'][Math.floor(Math.random() * 3)], Math.min(2, 1.15 + combo * 0.12));
   },
-  onPoof(p, star, near) {
-    this.dust(p, 14, 6); this.dust(p, 8, 9, star ? C.yellow : FOE_COLOR);
+  onPoof(p, star, near, color) {
+    this.dust(p, 14, 6); this.dust(p, 8, 9, star ? C.yellow : color);
     if (star) { this.stars.push({ p: p.slice(), t: 0 }); Sound.twinkle(0.3 + near * 0.7); } else Sound.pop(near);
   },
+  onFoeHit(e) {
+    Sound.clank(); Sound.thud(0.4); this.addShake(0.2); this.stop = 0.04;
+    this.dust([e.p[0], e.p[1] + e.s, e.p[2]], 6, 7, C.yellow); this.sfx('ガキンッ!', 1);
+  },
   onStomp() { Sound.whoosh(0.5); this.sfx('ムギュッ', 1); },
-  onHurt() { Sound.thud(0.5); this.addShake(0.45); this.sfx('ドンッ', 1); },
+
+  // ---- 体力 ----
+  hurt(damage, push) {                             // ダッシュ中と急降下中、当たった直後は無敵
+    if (this.dead || this.inv > 0 || !Level.n || Player.dashT > 0 || Player.slamming) return;
+    this.hp = Math.max(0, this.hp - damage); this.inv = 1.1;
+    Player.shove(push); Sound.hurt(); this.addShake(0.6); this.sfx(damage > 20 ? 'ドガァッ!!' : 'ボコッ!', damage > 20 ? 1.4 : 1);
+    this.replay($('flash'));
+    if (this.hp <= 0) { this.dead = true; this.deadT = 0; Beam.reset(); Player.charging = false; Player.charge = 0; Sound.over(); }
+  },
+  heal(n) { this.hp = Math.min(100, this.hp + n); },
+  banner(title, text) { $('banner').innerHTML = `<b>${title}</b><span>${text}</span>`; this.replay($('banner')); },
+  replay(el) { el.hidden = false; el.getAnimations().forEach((a) => { a.cancel(); a.play(); }); },
   onJump(c) {
     Sound.whoosh(c);
-    if (c) { Sound.thud(c * 0.8); this.dust(this.feet(), 10 + c * 30, 5 + c * 12); this.addShake(c * 0.5); this.sfx(c > 0.75 ? 'ドンッ!!' : 'ダンッ', 0.8 + c * 0.6); this.crack(this.feet(), c > 0.5 ? 2 + c * 4 : 0); if (c > 0.5) this.blast(...this.feet(), 3 + c * 4, 8 * c); }
+    if (c) { Sound.thud(c * 0.8); this.dust(this.feet(), 10 + c * 30, 5 + c * 12); this.addShake(c * 0.5); this.sfx(c > 0.75 ? 'ドンッ!!' : 'ダンッ', 0.8 + c * 0.6); this.crack(this.feet(), c > 0.5 ? 2 + c * 4 : 0); if (c > 0.6) Level.event('jump'); if (c > 0.5) this.blast(...this.feet(), 3 + c * 4, 8 * c); }
   },
   onDouble() { Sound.whoosh(0.6); Sound.tone(0.2, 300, 700, 0.15, 'triangle'); this.dust(this.feet(), 10, 5); this.sfx('タンッ', 0.8); },
   onWallKick(n) { Sound.thud(0.4); Sound.whoosh(0.7); this.dust([Player.p[0] - n[0] * 0.4, Player.p[1] - 0.5, Player.p[2] - n[2] * 0.4], 14, 6); this.addShake(0.15); this.sfx('ダンッ!', 1); },
@@ -46,7 +61,7 @@ const Game = {
     if (Player.grounded) this.dust(this.feet(), 6 + c * 24, 5 + c * 9);
   },
   onBeamHit(p, c, first) {
-    this.blast(...p, 3 + c * 5, 14 + c * 20);
+    if (c || !Beam.hurt.size) this.blast(...p, 3 + c * 5, 14 + c * 20, null, 1, Beam.hurt); else Props.blast(...p, 3, 14);
     this.dust([p[0], p[1] - 0.2, p[2]], 7 + c * 10, 7 + c * 8); this.dust(p, 4, 9, BEAM_COLOR);
     const near = clamp(1 - Beam.len / 120, 0.15, 1);
     Sound.thud((0.3 + c * 0.5) * near);
@@ -60,7 +75,7 @@ const Game = {
     Sound.thud(slam ? 1 : power);
     if (slam) {
       const r = clamp(7 + drop * 0.13, 7, 24);
-      this.blast(...this.feet(), r, clamp(14 + drop * 0.2, 14, 38));
+      this.blast(...this.feet(), r, clamp(14 + drop * 0.2, 14, 38), null, 2); Level.event('slam');
       this.crack(this.feet(), r * 0.8); this.dust(this.feet(), 70, 10 + r); this.addShake(0.9); this.sfx('ズドォォン!!', 1.7);
     } else if (speed > 28) {
       this.blast(...this.feet(), 3 + power * 7, power * 16);
@@ -99,14 +114,20 @@ const Game = {
     Player.yaw += this.turn * dt;
     input.beam = keys.has('Mouse') || keys.has('KeyE') || Touch.beam;
     input.jump = keys.has('Space') || Touch.jump; input.sprint = keys.has('ShiftLeft') || keys.has('ShiftRight') || Touch.sprint;
+    if (this.dead) {                               // やられたら操作を止め、少しして結果を出す
+      this.deadT += dt; keys.clear(); Touch.clear();
+      Object.assign(input, { f: 0, r: 0, jump: false, sprint: false, beam: false, jumpPressed: false, dashPressed: false, hitPressed: false, beamPressed: false });
+      if (this.deadT > 1.6) { gameOver(); return; }
+    }
+    this.inv -= dt;
     const H = 1 / 120;
     this.stop -= dt;
-    this.acc += Math.min(dt, 0.1) * (this.stop > 0 && this.effects ? 0.1 : 1);   // 当たった瞬間だけ時間をほぼ止める
+    this.acc += Math.min(dt, 0.1) * (this.dead ? 0.35 : this.stop > 0 && this.effects ? 0.1 : 1);   // 当たった瞬間だけ時間をほぼ止める
     while (this.acc >= H) {
       this.acc -= H; this.time += H;
       Player.step(H, input); Beam.input(H, input);
       input.jumpPressed = input.dashPressed = input.hitPressed = input.beamPressed = false;
-      if (this.tick++ & 1) { Props.step(H * 2); Enemies.step(H * 2); Beam.step(H * 2); }
+      if (this.tick++ & 1) { Props.step(H * 2); Enemies.step(H * 2); Beam.step(H * 2); Shots.step(H * 2); Items.step(H * 2); Level.tick(H * 2); }
     }
     for (const p of this.parts) {
       p.t += dt; const d = Math.exp(-3 * dt);
@@ -131,11 +152,11 @@ const Game = {
   draw() {
     const P = Player, t = this.time, sh = this.effects ? this.shake * this.shake : 0, wob = (k) => Math.sin(t * 61 * k + k * 9) * Math.cos(t * 37 + k);
     const bob = P.grounded && this.effects ? Math.sin(this.bob * 1.3) * 0.035 * clamp(Math.hypot(P.v[0], P.v[2]) / 9, 0, 1) : 0;
-    const yaw = P.yaw + wob(1.1) * sh * 0.03, pitch = P.pitch + wob(1.7) * sh * 0.04, roll = this.roll + wob(0.8) * sh * 0.03;
+    const yaw = P.yaw + wob(1.1) * sh * 0.03, pitch = P.pitch + wob(1.7) * sh * 0.04, roll = this.roll + (this.dead ? Math.min(1, this.deadT * 1.6) * 0.5 : 0) + wob(0.8) * sh * 0.03;
     const cp = Math.cos(pitch), fwd = [-Math.sin(yaw) * cp, Math.sin(pitch), -Math.cos(yaw) * cp];
     const r0 = [Math.cos(yaw), 0, -Math.sin(yaw)], u0 = V.cross(r0, fwd), c = Math.cos(roll), s = Math.sin(roll);
     const right = r0.map((x, i) => x * c + u0[i] * s), up = u0.map((x, i) => x * c - r0[i] * s);
-    const eye = [P.p[0] + wob(1.3) * sh * 0.1, P.p[1] + 0.72 + P.eye + bob - this.dip - P.charge * 0.5 + wob(0.6) * sh * 0.15, P.p[2]];
+    const eye = [P.p[0] + wob(1.3) * sh * 0.1, P.p[1] + 0.72 + P.eye + bob - this.dip - P.charge * 0.5 - (this.dead ? Math.min(1, this.deadT * 1.6) * 1.1 : 0) + wob(0.6) * sh * 0.15, P.p[2]];
 
     let fov = this.fov * Math.PI / 180;
     if (Touch.on) fov = Math.min(fov, 2 * Math.atan(Math.tan((this.fov + 26) * Math.PI / 360) / Math.max(1, innerWidth / innerHeight)));   // 横長の画面で広がりすぎないように
@@ -148,7 +169,7 @@ const Game = {
       for (const x of [-0.85, 0.85]) for (const z of [-1.3, 1.3]) part(x, -0.4, z, 0.14, 0.3, 0.3, C.navy);
     }
     for (const p of this.parts) { const k = p.s * (1 - (p.t / p.life) ** 2); Render.push(...p.p, k, k, k, p.c, 0, p.q); }
-    Enemies.draw();
+    Enemies.draw(); Shots.draw(t); Items.draw(t);
     for (const s of this.stars) {                      // 空の彼方でキラーン
       const k = Math.sin(Math.min(1, s.t / 0.7) * Math.PI) * clamp(Math.hypot(s.p[0] - P.p[0], s.p[1] - P.p[1], s.p[2] - P.p[2]) * 0.06, 1, 6), a = s.t * 2.5, c = Math.cos(a / 2), n = Math.sin(a / 2), y = Q.yaw(yaw);
       const q = [y[1] * n, y[1] * c, y[3] * n, y[3] * c];   // カメラの方を向けて回す
@@ -204,6 +225,11 @@ const Game = {
     $('spd').textContent = (V.len(P.grounded ? [P.v[0], 0, P.v[2]] : P.v) * 3.6).toFixed(0);
     $('best').textContent = this.best.toFixed(0);
     $('kills').textContent = Enemies.kills;
+    const set = (id, v) => { if (this['_' + id] !== v) { this['_' + id] = v; $(id).innerHTML = v; return true; } };
+    set('lv', 'LEVEL ' + Level.n); set('left', Level.n ? `あと<b>${Level.c.quota - Level.got}</b>体` : '練習');
+    $('hp').style.transform = `scaleX(${this.hp / 100})`; $('life').classList.toggle('low', this.hp <= 30);
+    const g = Level.guide(); $('guide').hidden = !g;
+    if (g && set('guide', g)) this.replay($('guide'));
     $('ring').style.strokeDashoffset = 100 - charge * 100;
     $('reticle').classList.toggle('full', charge >= 1);
     if (Touch.on) $('hit').hidden = P.grounded || P.airTime < 0.15;     // 急降下は空中でだけ出す
@@ -212,9 +238,11 @@ const Game = {
 };
 
 // ---- 画面と入力 ----
-let freeLook = false, everLocked = false, drag = false, last = 0, slow = 0, slowFrom = 0;
+let everPlayed = false, freeLook = false, everLocked = false, drag = false, last = 0, slow = 0, slowFrom = 0;
 
 function play() {
+  if (Game.dead) restart(Level.n, true);
+  everPlayed = true;
   Sound.start();
   if (Touch.on) {
     const root = document.documentElement;          // Android は全画面・横向きにする（iPad の全画面は下スワイプで終わってしまうので使わない）
@@ -229,10 +257,34 @@ function play() {
   if (freeLook || !Render.canvas.requestPointerLock) { freeLook = true; resume(); return; }
   try { const r = Render.canvas.requestPointerLock(); if (r && r.catch) r.catch(fail); } catch { fail(); }
 }
-function resume() { Game.running = true; last = 0; $('note').textContent = ''; $('menu').hidden = true; $('hud').hidden = false; document.body.classList.add('playing'); }
-function pause() { if (!Game.running) return; Game.running = false; keys.clear(); Touch.clear(); Beam.reset(); Sound.pause(); document.body.classList.remove('playing'); $('again').hidden = false; $('go').textContent = 'つづける'; $('menu').hidden = false; $('go').focus(); }
+function resume() { Game.running = true; last = 0; $('note').textContent = ''; $('menu').hidden = true; $('hud').hidden = false; document.body.classList.add('playing');
+  if (Game.intro) { Game.intro = false; Game.banner('LEVEL ' + Level.n, `ロボを${Level.c.quota}体倒そう`); }
+}
+function pause() { if (!Game.running) return; Game.running = false; keys.clear(); Touch.clear(); Beam.reset(); Sound.pause(); document.body.classList.remove('playing'); menuText(); $('again').hidden = false; $('menu').hidden = false; $('menu').scrollTop = 0; $('go').focus(); }
 
-function restart() { Player.reset(); Props.spawn(); Enemies.spawn(); Beam.reset(); Game.hits = []; Game.stars = []; Game.best = 0; }
+// level から始める。keep なら撃破数などを引き継ぐ（やられた後のやりなおし）
+function restart(level = Level.n ? 1 : 0, keep = false) {
+  Level.set(level); Player.reset(); Props.spawn(); Beam.reset();
+  if (keep) Enemies.stage(); else { Enemies.spawn(); Game.best = 0; }
+  Shots.list = []; Items.list = []; Game.hits = []; Game.stars = [];
+  Game.hp = 100; Game.inv = 0; Game.dead = false;
+  $('banner').hidden = $('flash').hidden = true;
+  Game.intro = level > 0;
+  menuText();
+}
+// メニューの見出しとボタンを、いまの状況に合わせる
+function menuText() {
+  const over = Game.dead, n = Level.n;
+  $('title').textContent = over ? 'やられた…' : '大ジャンプ試作';
+  $('result').hidden = !over;
+  $('result').textContent = `Level ${n} ・ 撃破 ${Enemies.kills}体 ・ これまでの最高 Level ${Math.max(n, +store.get('bestLevel', 0))}`;
+  $('go').textContent = over ? `Level ${n} からもう一度` : everPlayed ? 'つづける' : 'はじめる';
+  $('mode').textContent = n ? 'Level 0 で練習する' : '練習をとばして Level 1 へ';
+}
+function gameOver() {
+  pause();
+  if (document.pointerLockElement) document.exitPointerLock();
+}
 function lookBy(dx, dy, k) {
   Player.yaw -= dx * k * Game.sens;
   Player.pitch = clamp(Player.pitch - dy * k * Game.sens, -1.55, 1.55);
@@ -282,7 +334,7 @@ function loop(now) {
 }
 
 function boot() {
-  World.build(); Props.spawn(); Player.reset(); Enemies.spawn();
+  World.build(); restart(store.get('learned', '0') === '1' ? 1 : 0);
   try { if (!Render.init($('view'))) throw new Error('WebGL2 を使えません'); }
   catch (e) { console.error(e); $('note').textContent = 'このブラウザでは3D表示を使えません。最新の Chrome か Safari で開いてください。'; $('go').disabled = true; return; }
   Game.sens = +store.get('sens', 1) || 1;
@@ -292,6 +344,7 @@ function boot() {
   $('fx').addEventListener('change', (e) => { Game.effects = e.target.checked; store.set('effects', Game.effects ? '1' : '0'); });
   $('go').addEventListener('click', play);
   $('again').addEventListener('click', () => { restart(); play(); });
+  $('mode').addEventListener('click', () => { restart(Level.n ? 0 : 1); play(); });
   Touch.init();
   requestAnimationFrame(loop);
 }

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>大ジャンプ試作</title>
-<meta name="claude:search" content="漫画風のビル街を一人称視点で動き回る3Dアクションゲームの試作。溜めて数十メートルの大ジャンプ、壁走り、壁キック、空中ダッシュ、急降下の衝撃波、遠くまで届く溜め撃ちのビームで、紫のロボを吹っ飛ばして倒せる。キーボードとマウス、またはスマホのタッチ操作で遊ぶ。">
+<meta name="claude:search" content="漫画風のビル街を一人称視点で動き回る3Dアクションゲームの試作。溜めて数十メートルの大ジャンプ、壁走り、壁キック、空中ダッシュ、急降下の衝撃波、遠くまで届く溜め撃ちのビームで、ロボを吹っ飛ばして倒す。倒すほどレベルが上がり、敵が強くなる。キーボードとマウス、またはスマホのタッチ操作で遊ぶ。">
 <style>
   :root { --ink: #171c36; --paper: #fbf3df; --red: #ed4a2e; --yellow: #fac533; }
   * { box-sizing: border-box; margin: 0; }
@@ -22,6 +22,24 @@
     background: linear-gradient(var(--c) 0 0) 0 0, linear-gradient(var(--c) 0 0) 0 0, linear-gradient(var(--c) 0 0) 100% 0, linear-gradient(var(--c) 0 0) 100% 0, linear-gradient(var(--c) 0 0) 0 100%, linear-gradient(var(--c) 0 0) 0 100%, linear-gradient(var(--c) 0 0) 100% 100%, linear-gradient(var(--c) 0 0) 100% 100%;
     background-size: var(--l) var(--w), var(--w) var(--l); background-repeat: no-repeat; filter: drop-shadow(0 0 1px var(--paper)) drop-shadow(0 0 1px var(--paper)); }
   @keyframes lock { from { transform: scale(2) rotate(45deg); opacity: 0; } }
+  #life { position: absolute; left: 24px; bottom: 72px; display: flex; align-items: center; gap: 12px; color: var(--paper); font-weight: 800; font-size: 14px; text-shadow: 0 0 3px var(--ink), 0 0 3px var(--ink), 0 0 6px var(--ink); white-space: nowrap; }
+  #lv { font-size: 18px; font-weight: 900; }
+  #left b { font-size: 18px; margin: 0 2px; font-variant-numeric: tabular-nums; }
+  #bar { width: 190px; height: 18px; background: rgb(23 28 54 / .75); border: 3px solid var(--ink); outline: 2px solid var(--paper); transform: skewX(-12deg); overflow: hidden; }
+  #hp { display: block; height: 100%; background: #35b36a; transform-origin: left; transition: transform .25s; }
+  #life.low #hp { background: var(--red); }
+  #life.low #bar { animation: low 1s ease-in-out infinite alternate; }
+  @keyframes low { to { outline-color: var(--red); } }
+  #flash { position: absolute; inset: 0; box-shadow: inset 0 0 22vmin rgb(237 74 46 / .9); animation: flash .6s ease-out both; }
+  @keyframes flash { to { opacity: 0; } }
+  #guide { position: absolute; left: 50%; top: 26px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 40px); padding: 12px 20px; background: var(--paper); border: 3px solid var(--ink); box-shadow: 5px 5px 0 var(--ink); font-size: 17px; font-weight: 800; line-height: 1.5; animation: guide .3s ease-out; }
+  #guide b { color: var(--red); margin-right: 12px; font-variant-numeric: tabular-nums; }
+  @keyframes guide { from { transform: translateX(-50%) scale(1.15); } }
+  #banner { position: absolute; left: 0; right: 0; top: 24%; text-align: center; color: var(--paper); animation: banner 3s both; }
+  #banner b { display: block; font-size: clamp(40px, 13vmin, 110px); font-weight: 900; line-height: 1.1; transform: skewX(-10deg); -webkit-text-stroke: .14em var(--ink); paint-order: stroke fill; color: var(--yellow); }
+  #banner span { display: inline-block; margin-top: 8px; padding: 5px 16px; background: var(--ink); font-size: 16px; font-weight: 800; }
+  @keyframes banner { 0% { opacity: 0; transform: scale(1.6); } 8%, 80% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+  #result { font-size: 15px; font-weight: 800; margin: -8px 0 14px; }
   #ring { stroke: var(--yellow); stroke-dasharray: 100; stroke-dashoffset: 100; transform: rotate(-90deg); transform-origin: center; }
   #reticle.full #ring { stroke: var(--red); }
   #read { position: absolute; left: 24px; bottom: 20px; display: flex; gap: 22px; align-items: baseline; color: var(--paper); font-weight: 700; font-size: 13px; text-shadow: 0 0 3px var(--ink), 0 0 3px var(--ink), 0 0 6px var(--ink); }
@@ -59,28 +77,33 @@
   .touch #read { left: calc(16px + env(safe-area-inset-left)); top: calc(10px + env(safe-area-inset-top)); bottom: auto; gap: 14px; font-size: 11px; }
   .touch #read b { font-size: 24px; }
   .touch #read .sub b { font-size: 15px; }
+  .touch #life { left: calc(18px + env(safe-area-inset-left)); top: calc(50px + env(safe-area-inset-top)); bottom: auto; font-size: 12px; gap: 10px; }
+  .touch #lv, .touch #left b { font-size: 15px; }
+  .touch #bar { width: 130px; height: 15px; }
+  .touch #guide { top: calc(82px + env(safe-area-inset-top)); font-size: 14px; padding: 8px 14px; }
   .touch #pips { right: calc(74px + env(safe-area-inset-right)); top: calc(26px + env(safe-area-inset-top)); bottom: auto; font-size: 0; }
   @media (max-width: 560px) {            /* 縦持ち：2段に分けて重ならせない */
     .touch #pips { right: auto; left: calc(18px + env(safe-area-inset-left)); top: calc(50px + env(safe-area-inset-top)); }
     .touch #read .sub { display: none; }
+    .touch #life { top: calc(72px + env(safe-area-inset-top)); }
+    .touch #guide { top: calc(106px + env(safe-area-inset-top)); }
   }
   .touch #menu { padding: 14px calc(20px + env(safe-area-inset-right)) 22px calc(20px + env(safe-area-inset-left)); touch-action: pan-y; }
   .touch #card { padding: 18px 22px; width: min(560px, 100%); box-shadow: 6px 6px 0 var(--ink); }
   .touch h1 { font-size: 24px; margin-bottom: 10px; }
   .touch dl { font-size: 13px; gap: 4px 14px; }
-  .touch #go { margin-top: 14px; }
 
   #menu { position: fixed; inset: 0; display: flex; align-items: center; overflow: auto; padding: 24px clamp(20px, 6vw, 90px); }
   #card { background: var(--paper); border: 4px solid var(--ink); box-shadow: 10px 10px 0 var(--ink); padding: 28px 32px; width: min(470px, 100%); margin: auto 0; }
   h1 { font-size: 34px; font-weight: 900; line-height: 1.2; margin-bottom: 18px; }
   dl { display: grid; grid-template-columns: max-content 1fr; gap: 7px 18px; font-size: 14px; line-height: 1.55; }
   dt { font-weight: 800; white-space: nowrap; }
-  #go { margin: 22px 0 6px; width: 100%; font: inherit; font-size: 20px; font-weight: 800; padding: 13px; color: var(--paper); background: var(--ink); border: 0; cursor: pointer; }
-  #again { font: inherit; font-size: 14px; font-weight: 700; color: var(--ink); background: none; border: 2px solid var(--ink); padding: 10px 16px; margin: 4px 0; cursor: pointer; }
+  #go { margin: 0 0 10px; width: 100%; font: inherit; font-size: 20px; font-weight: 800; padding: 13px; color: var(--paper); background: var(--ink); border: 0; cursor: pointer; }
+  #again, #mode { margin-right: 8px !important; font: inherit; font-size: 14px; font-weight: 700; color: var(--ink); background: none; border: 2px solid var(--ink); padding: 10px 16px; margin: 4px 0; cursor: pointer; }
   #go:hover { background: #2c3563; }
   #go:disabled { opacity: .4; cursor: default; }
   :focus-visible { outline: 3px solid var(--red); outline-offset: 3px; }
-  #note { min-height: 1.5em; font-size: 13px; font-weight: 700; color: #b52a12; }
+  #note { margin: 6px 0; min-height: 1.5em; font-size: 13px; font-weight: 700; color: #b52a12; }
   .opt { display: flex; align-items: center; gap: 12px; font-size: 13px; margin-top: 8px; }
   .opt input[type=range] { flex: 1; accent-color: var(--ink); }
   .opt input[type=checkbox] { width: 17px; height: 17px; accent-color: var(--ink); }
@@ -92,6 +115,10 @@
 <div id="hud" hidden>
   <svg id="reticle" viewBox="0 0 56 56"><circle class="dot" cx="28" cy="28" r="2.6"/><circle id="ring" cx="28" cy="28" r="22" pathLength="100"/></svg>
   <div id="lock" hidden><i></i></div>
+  <div id="flash" hidden></div>
+  <div id="guide" role="status" hidden></div>
+  <div id="banner" role="status" hidden></div>
+  <div id="life"><span id="lv"></span><div id="bar"><i id="hp"></i></div><span id="left"></span></div>
   <div id="read"><span>高さ<b id="alt">0</b>m</span><span>速さ<b id="spd">0</b>km/h</span><span class="sub">最高<b id="best">0</b>m</span><span>撃破<b id="kills">0</b></span></div>
   <div id="pips">空中ジャンプ <i id="dj"></i>ダッシュ <i id="d1"></i><i id="d2"></i></div>
 </div>
@@ -104,7 +131,12 @@
   <button id="pause" aria-label="一時停止">II</button>
 </div>
 <div id="menu"><div id="card">
-  <h1>大ジャンプ試作</h1>
+  <h1 id="title">大ジャンプ試作</h1>
+  <p id="result" hidden></p>
+  <button id="go">はじめる</button>
+  <button id="again" hidden>最初からやりなおす</button>
+  <button id="mode"></button>
+  <p id="note" role="status"></p>
   <dl class="t">
     <dt>左側をなぞる</dt><dd>移動。いっぱいに倒すと全力疾走</dd>
     <dt>右側をなぞる</dt><dd>見回す</dd>
@@ -113,7 +145,7 @@
     <dt>壁に向かって移動</dt><dd>壁を駆け上がる。ジャンプで壁キック</dd>
     <dt>ビーム</dt><dd>長押しで溜めて、離すと発射。赤い枠の敵を自動で狙う</dd>
     <dt>急降下</dt><dd>空中でボタンが出る。着地で衝撃波</dd>
-    <dt>紫のロボ</dt><dd>敵。ビーム、急降下、踏みつけ、全力疾走やダッシュの体当たりで倒せる</dd>
+    <dt>敵のロボ</dt><dd>急降下、踏みつけ、ダッシュの体当たりでも倒せる。体当たりと弾に注意。救急箱で回復</dd>
   </dl>
   <dl class="d">
     <dt>W A S D</dt><dd>移動</dd>
@@ -123,12 +155,9 @@
     <dt>壁に向かって W</dt><dd>壁を駆け上がる、横に走る。スペースで壁キック</dd>
     <dt>クリック / E</dt><dd>ビーム。長押しで溜めて、離すと発射。赤い枠の敵を自動で狙う</dd>
     <dt>右クリック / F</dt><dd>空中で急降下。着地で衝撃波</dd>
-    <dt>紫のロボ</dt><dd>敵。ビーム、急降下、踏みつけ、全力疾走やダッシュの体当たりで倒せる</dd>
-    <dt>R / M / Esc</dt><dd>最初に戻る / 音の切り替え / 一時停止</dd>
+    <dt>敵のロボ</dt><dd>急降下、踏みつけ、ダッシュの体当たりでも倒せる。体当たりと弾に注意。救急箱で回復</dd>
+    <dt>R / M / Esc</dt><dd>最初からやりなおす / 音の切り替え / 一時停止</dd>
   </dl>
-  <button id="go">はじめる</button>
-  <button id="again" hidden>最初の場所に戻る</button>
-  <p id="note" role="status"></p>
   <label class="opt">視点の感度<input id="sens" type="range" min="0.3" max="3" step="0.1"></label>
   <label class="opt"><input id="fx" type="checkbox">画面の揺れ・集中線・擬音を出す（酔いやすい人はオフ）</label>
 </div></div>
@@ -136,11 +165,12 @@
 <script src="js/world.js?v=8abf805d"></script>
 <script src="js/physics.js?v=d9c46256"></script>
 <script src="js/player.js?v=27743872"></script>
-<script src="js/enemies.js?v=a2e4ae0f"></script>
-<script src="js/beam.js?v=8650db44"></script>
-<script src="js/audio.js?v=a5eeef4e"></script>
+<script src="js/enemies.js?v=c41592c6"></script>
+<script src="js/level.js?v=59d0e2b3"></script>
+<script src="js/beam.js?v=e5c94cc9"></script>
+<script src="js/audio.js?v=42e7833b"></script>
 <script src="js/render.js?v=17685031"></script>
 <script src="js/touch.js?v=246370c9"></script>
-<script src="js/main.js?v=a305ea94"></script>
+<script src="js/main.js?v=17b5e56a"></script>
 </body>
 </html>

@@ -1,40 +1,62 @@
 'use strict';
-// 敵（紫の箱型ロボ）。1発で倒せる。ここの FOE の数字を変えると強さが変わる。
+// 敵のロボ。強さはレベルごとに js/level.js で決める。
+//   small: 1発で倒せる  big: 何発か必要で、体当たりが重い  gun: 離れた所から撃ってくる
 const FOE = {
-  count: 16,                      // 主人公の周りに常にいる数
-  walk: 1.6, chase: 4.5,          // うろつく / 追いかける速さ m/s
-  sight: 26,                      // 気づく距離 m
-  windup: 0.55, rest: 2.5,        // たいあたりの溜め / 次までの休み（秒）
+  walk: 1.6,                      // うろつく速さ m/s
+  rest: 2.5,                      // たいあたりの後の休み（秒）
   shove: 11,                      // たいあたりで押される強さ
-  respawn: 5,                     // 倒してから補充されるまで（秒）
+  gunRange: 52,                   // 撃ってくる距離 m
 };
 const FOE_COLOR = [0.56, 0.34, 0.74];
+const KINDS = {
+  small: { color: FOE_COLOR, size: () => 0.9 + Math.random() * 0.35, speed: 1, windup: 1, damage: 1 },
+  big: { color: [0.76, 0.20, 0.38], size: () => 2.2, speed: 0.72, windup: 1.6, damage: 2 },
+  gun: { color: [0.22, 0.27, 0.42], size: () => 1.15, speed: 0.8, windup: 1, damage: 1 },
+};
 
 const Enemies = {
-  list: [], kills: 0, calm: 0, combo: 0, comboT: 0,
+  list: [], kills: 0, calm: 0, gunCalm: 0, combo: 0, comboT: 0,
 
   spawn() {
-    this.kills = 0; this.combo = 0; this.comboT = 0; this.calm = 2.5; this.list = [];
-    for (const [x, z] of [[-5, 0], [1, -4], [7, 1]]) this.list.push(this.make(x, 0.2, z));   // 最初の3体は目の前に
-    while (this.list.length < FOE.count) { const e = this.make(0, 0, 0); this.place(e, false); this.list.push(e); }
+    this.kills = 0; this.combo = 0; this.comboT = 0; this.list = [];
+    this.stage();
+  },
+  // いまのレベルの敵を並べ直す。撃破数はそのまま
+  stage() {
+    this.calm = 2.5; this.gunCalm = 3;
+    this.list = [[-5, 0], [1, -4], [7, 1]].map(([x, z]) => this.make(x, 0.2, z));   // 最初の3体は目の前に
+    while (this.list.length < Level.c.count) { const e = this.make(0, 0, 0); this.list.push(e); this.place(e, false); }
+  },
+  // レベルが上がって数が増えた分は、空から降らせる
+  fit() { while (this.list.length < Level.c.count) { const e = this.make(0, 0, 0); e.state = 'gone'; e.t = Level.c.respawn - 1 - Math.random() * 2; this.list.push(e); } },
+
+  // 次に出す種類。レベルごとの数に足りないものを選ぶ
+  pick(me) {
+    const n = (k) => this.list.filter((e) => e !== me && this.alive(e) && e.kind === k).length;
+    return n('big') < Level.c.big ? 'big' : n('gun') < Level.c.gun ? 'gun' : 'small';
+  },
+
+  // 練習用：主人公の前の方に降らせる
+  drop(kind) {
+    const e = this.list.find((o) => o.state === 'gone') || this.list.find((o) => o.state !== 'fly');
+    if (e) this.place(e, true, kind, [12, 24], Player.yaw);
   },
 
   // p は足もと。state: walk(うろつく) chase wind(溜め) lunge(突進) fly(吹っ飛び中) gone(補充待ち)
-  make(x, y, z) {
-    return { p: [x, y, z], v: [0, 0, 0], yaw: Math.random() * 6.283, s: 0.9 + Math.random() * 0.35, state: 'walk', t: Math.random() * 2, air: false, step: Math.random() * 6, squash: 0, cool: 0, alert: 0, hits: 0, q: null, w: null };
+  make(x, y, z, kind = 'small') {
+    return { kind, hp: kind === 'big' ? Level.c.bigHp : 1, max: kind === 'big' ? Level.c.bigHp : 1, inv: 0, flash: 0, push: [0, 0], p: [x, y, z], v: [0, 0, 0], yaw: Math.random() * 6.283, s: KINDS[kind].size(), state: 'walk', t: Math.random() * 2, air: false, step: Math.random() * 6, squash: 0, cool: 0, alert: 0, hits: 0, q: null, w: null };
   },
 
   // 主人公の近くの、平らで空いた場所に置く。fall なら空から降ってくる
-  place(e, fall) {
-    const P = Player.p;
+  place(e, fall, kind = this.pick(e), range = [Math.max(20, 34 - Level.n * 2), Math.max(48, 90 - Level.n * 7)], yaw = null) {
+    const P = Player.p, w = kind === 'big' ? 2.6 : 1.6;
     for (let n = 0; n < 60; n++) {
-      const a = Math.random() * 6.283, d = 30 + Math.random() * 80, x = P[0] + Math.cos(a) * d, z = P[2] + Math.sin(a) * d;
+      const a = yaw === null || n > 40 ? Math.random() * 6.283 : yaw + (Math.random() - 0.5) * 1.2, d = range[0] + Math.random() * (range[1] - range[0]), x = P[0] - Math.sin(a) * d, z = P[2] - Math.cos(a) * d;
       if (Math.max(Math.abs(x), Math.abs(z)) > ISLAND - 8) continue;
       const y = World.floorBelow(x, 300, z, 0.8);
-      if (n < 40 && (n % 3 === 0) !== (y > 3)) continue;                                   // 3体に1体は屋上
-      if ([[1.6, 0], [-1.6, 0], [0, 1.6], [0, -1.6]].some(([i, k]) => Math.abs(World.floorBelow(x + i, 300, z + k, 0.3) - y) > 0.3)) continue;
-      const s = e.s;
-      Object.assign(e, this.make(x, y + (fall ? 60 : 0), z), { s, air: fall });
+      if (yaw !== null ? Math.abs(y - P[1]) > 12 && n < 50 : n < 40 && (n % 3 === 0) !== (y > 3)) continue;   // 3体に1体は屋上
+      if ([[w, 0], [-w, 0], [0, w], [0, -w]].some(([i, k]) => Math.abs(World.floorBelow(x + i, 300, z + k, 0.3) - y) > 0.3)) continue;
+      Object.assign(e, this.make(x, y + (fall ? 45 : 0), z, kind), { air: fall });
       if (this.blocked(e, x, y, z)) continue;
       return true;
     }
@@ -66,40 +88,55 @@ const Enemies = {
   alive(e) { return e.state !== 'fly' && e.state !== 'gone'; },
 
   // ---- やっつける ----
+  // 当てる。体力が残れば後ずさり、なくなれば吹っ飛ぶ。当たったら true
+  hit(e, v, damage = 1) {
+    if (!this.alive(e) || e.inv > 0) return false;
+    e.hp -= damage;
+    if (e.hp <= 0) { this.ko(e, v); return true; }
+    const l = Math.hypot(v[0], v[2]) || 1;
+    e.inv = 0.25; e.flash = 0.18; e.push = [v[0] / l * 9, v[2] / l * 9]; e.cool = Math.max(e.cool, 0.5);
+    if (e.state === 'wind' || e.state === 'lunge' || e.state === 'walk') { e.state = 'chase'; e.t = 0; }
+    Game.onFoeHit(e);
+    return true;
+  },
+
   ko(e, v) {
     if (!this.alive(e)) return;
+    if (Level.n && (e.kind === 'big' || Math.random() < 0.08)) Items.add(e.p);
     e.p = this.center(e);                               // ここからは体の中心で扱う
     e.state = 'fly'; e.t = 0; e.hits = 0; e.alert = 0; e.v = v.slice(); e.q = Q.yaw(e.yaw);
     e.w = [0, 1, 2].map(() => (Math.random() < 0.5 ? -1 : 1) * (9 + Math.random() * 9));
     this.kills++;
     this.combo = this.comboT > 0 ? this.combo + 1 : 1; this.comboT = 1.5;
     Game.onKo(e, this.combo);
+    Level.killed(e);
   },
 
   // 衝撃波に入った敵を吹っ飛ばす。dir を渡すと前方向き（狙いは甘め）
-  blast(x, y, z, radius, power, dir) {
+  blast(x, y, z, radius, power, dir, damage = 1, done = null) {
     let hits = 0;
     for (const e of this.list) {
-      if (!this.alive(e)) continue;
+      if (!this.alive(e) || (done && done.has(e))) continue;
       const c = this.center(e), d = [c[0] - x, c[1] - y, c[2] - z], l = V.len(d);
-      if (l > radius) continue;
+      if (l > radius + (e.s - 1) * 0.8) continue;
       const n = V.norm(d);
       if (dir && l > 2.5 && V.dot(n, dir) < 0.2) continue;
       const f = Math.max(22, power * 1.3), out = dir ? V.norm([dir[0] + n[0] * 0.35, Math.max(dir[1], 0), dir[2] + n[2] * 0.35]) : V.norm([n[0], 0, n[2]]);
-      this.ko(e, [out[0] * f, 13 + Math.random() * 7 + out[1] * f, out[2] * f]);
-      hits++;
+      if (this.hit(e, [out[0] * f, 13 + Math.random() * 7 + out[1] * f, out[2] * f], damage)) { hits++; if (done) done.add(e); }
     }
     return hits;
   },
 
   // ---- 進める ----
   step(dt) {
-    this.calm -= dt; this.comboT -= dt;
+    this.calm -= dt; this.gunCalm -= dt; this.comboT -= dt;
     for (const e of this.list) {
-      e.t += dt; e.cool -= dt; e.alert -= dt; e.squash = damp(e.squash, 0, 9, dt);
-      if (e.state === 'gone') { if (e.t > FOE.respawn) this.place(e, true); }
+      e.t += dt; e.cool -= dt; e.alert -= dt; e.inv -= dt; e.flash -= dt; e.squash = damp(e.squash, 0, 9, dt);
+      if (e.state === 'gone') { if (e.t > Level.c.respawn) this.place(e, true); }
       else if (e.state === 'fly') this.fly(e, dt);
-      else { this.think(e, dt); if (this.alive(e)) this.touch(e); }
+      else {
+        if (Math.abs(e.push[0]) + Math.abs(e.push[1]) > 0.2) { this.walk(e, e.push[0] * dt, e.push[1] * dt); const k = Math.exp(-5 * dt); e.push[0] *= k; e.push[1] *= k; }
+        this.think(e, dt); if (this.alive(e)) this.touch(e); }
     }
     this.crowd();
   },
@@ -111,7 +148,7 @@ const Enemies = {
     for (const o of this.list) {                        // 吹っ飛んだ敵が別の敵に当たると巻き込む
       if (!this.alive(o)) continue;
       const c = this.center(o);
-      if (Math.hypot(c[0] - e.p[0], c[1] - e.p[1], c[2] - e.p[2]) < 1.7) this.ko(o, [e.v[0] * 0.8, 14, e.v[2] * 0.8]);
+      if (Math.hypot(c[0] - e.p[0], c[1] - e.p[1], c[2] - e.p[2]) < 0.85 * (e.s + o.s)) this.hit(o, [e.v[0] * 0.8, 14, e.v[2] * 0.8]);
     }
     const hit = World.pointHit([e.p[0], e.p[1] - 0.4, e.p[2]]);
     if (hit) {
@@ -121,8 +158,8 @@ const Enemies = {
       Sound.thud(0.2 * this.near(e));
     }
     if (e.hits >= 2 || e.t > 2.2) {
-      Game.onPoof(e.p, !e.hits && e.p[1] > 12, this.near(e));
-      e.state = 'gone'; e.t = -Math.random() * 3;
+      Game.onPoof(e.p, !e.hits && e.p[1] > 12, this.near(e), KINDS[e.kind].color);
+      e.state = 'gone'; e.t = -Math.random() * 2;
     }
   },
 
@@ -130,19 +167,20 @@ const Enemies = {
 
   think(e, dt) {
     const d = [Player.p[0] - e.p[0], Player.p[1] - Player.hh - e.p[1], Player.p[2] - e.p[2]], flat = Math.hypot(d[0], d[2]);
-    if (flat > 170) { this.place(e, true); return; }                     // 遠く離れたら近くに出し直す
+    const L = Level.c, K = KINDS[e.kind], gun = e.kind === 'gun', near = 1.5 + Math.max(0, e.s - 1.25) * 0.9;
+    if (flat > 150) { this.place(e, true); return; }                     // 遠く離れたら近くに出し直す
 
     const floor = World.floorBelow(e.p[0], e.p[1] + 0.4, e.p[2]);
     if (e.air || e.p[1] > floor + 0.5) {
       e.air = true;
       e.v[1] = Math.max(e.v[1] - GRAVITY * dt, -34); e.p[1] += e.v[1] * dt;
       if (e.p[1] > floor) return;
-      if (e.v[1] < -15) { e.squash = 1; if (flat < 60) { Game.dust([e.p[0], floor, e.p[2]], 8, 5); Sound.thud(0.35 * this.near(e)); } }
+      if (e.v[1] < -15) { e.squash = 1; if (flat < 60) { Game.dust([e.p[0], floor, e.p[2]], 8 * e.s, 5 * e.s); Sound.thud(0.35 * e.s * this.near(e)); if (e.kind === 'big') Game.addShake(0.3 * this.near(e)); } }
       e.air = false; e.v[1] = 0;
     }
     e.p[1] = floor;
 
-    const face = Math.atan2(-d[0], -d[2]), sees = flat < FOE.sight && Math.abs(d[1]) < 5;
+    const face = Math.atan2(-d[0], -d[2]), sees = !L.passive && !Game.dead && (gun ? flat < FOE.gunRange + 10 : flat < L.sight && Math.abs(d[1]) < 5);
     const turn = (to, rate) => { e.yaw += Math.atan2(Math.sin(to - e.yaw), Math.cos(to - e.yaw)) * (1 - Math.exp(-rate * dt)); };
     const go = (sp) => { e.step += sp * dt * 3.2; return this.walk(e, -Math.sin(e.yaw) * sp * dt, -Math.cos(e.yaw) * sp * dt); };
     const to = (s) => { e.state = s; e.t = 0; };
@@ -152,24 +190,36 @@ const Enemies = {
       if (e.t > 3) { e.t = -Math.random() * 2; e.aim = Math.random() * 6.283; }
       if (e.t > 0) { turn(e.aim ?? e.yaw, 4); if (!go(FOE.walk)) { e.aim = e.yaw + 2 + Math.random() * 2; } }
     } else if (e.state === 'chase') {
-      if (!sees && (flat > FOE.sight * 1.4 || e.t > 4)) { to('walk'); return; }
+      if (!sees && (flat > L.sight * 1.4 || e.t > 4)) { to('walk'); return; }
       if (sees) e.t = 0;
       turn(face, 6);
-      if (flat > 2.2) go(FOE.chase);
-      else if (e.cool <= 0 && this.calm <= 0 && Math.abs(d[1]) < 1.5) { to('wind'); this.calm = 1.4; }   // 順番に1体ずつ来る
+      if (gun) {
+        const far = Math.hypot(flat, d[1]);
+        if (far > FOE.gunRange * 0.8) go(L.chase * K.speed);
+        if (far < FOE.gunRange && e.cool <= 0 && this.gunCalm <= 0) {
+          const c = this.muzzle(e), a = [Player.p[0] - c[0], Player.p[1] - c[1], Player.p[2] - c[2]], l = V.len(a);
+          if (Beam.cast(c, V.norm(a), l) >= l - 1) { to('aim'); this.gunCalm = L.gap * 0.8; } else e.cool = 0.5;
+        }
+      } else if (flat > near + 0.7) go(L.chase * K.speed);
+      else if (e.cool <= 0 && this.calm <= 0 && Math.abs(d[1]) < near) { to('wind'); this.calm = L.gap; }   // 順番に1体ずつ来る
+    } else if (e.state === 'aim') {                     // 狙いをつけて撃つ
+      turn(face, 8);
+      if (e.t > 0.9) { Shots.add(this.muzzle(e)); Sound.shot(0.3 + 0.7 * this.near(e)); e.cool = 2.2 + Math.random(); to('chase'); }
     } else if (e.state === 'wind') {
       turn(face, 8);
-      if (e.t > FOE.windup) to('lunge');
+      if (e.t > L.windup * K.windup) to('lunge');
     } else if (e.state === 'lunge') {
-      go(13);
-      if (flat < 1.5 && Math.abs(d[1]) < 1.5) {
+      go(12 + Math.min(6, Level.n * 0.8));
+      if (flat < near && Math.abs(d[1]) < near) {
         const n = V.norm([d[0], 0, d[2]]);
-        Player.shove([n[0] * FOE.shove, 7, n[2] * FOE.shove]);
-        Game.onHurt();
-        this.calm = 1.8; e.cool = FOE.rest; to('chase');
+        const f = FOE.shove * (e.kind === 'big' ? 1.7 : 1);
+        Game.hurt(L.damage * K.damage, [n[0] * f, e.kind === 'big' ? 10 : 7, n[2] * f]);
+        this.calm = L.gap; e.cool = FOE.rest; to('chase');
       } else if (e.t > 0.3) { e.cool = FOE.rest; to('chase'); }
     }
   },
+
+  muzzle(e) { return [e.p[0] - Math.sin(e.yaw) * 0.8 * e.s, e.p[1] + 1.0 * e.s, e.p[2] - Math.cos(e.yaw) * 0.8 * e.s]; },
 
   // 主人公や飛んできた物との接触
   touch(e) {
@@ -179,13 +229,13 @@ const Enemies = {
       const n = flat > 0.01 ? [d[0] / flat, 0, d[2] / flat] : [1, 0, 0];
       if (!P.grounded && P.v[1] < -3 && P.p[1] - P.hh > e.p[1] + 0.5 * e.s) {    // 踏みつけ
         const dir = P.slamming || P.dashT > 0;
-        this.ko(e, [n[0] * 20, 16, n[2] * 20]);
+        this.hit(e, [n[0] * 20, 16, n[2] * 20], P.slamming ? 2 : 1);
         if (!dir) { P.bounce(18); Game.onStomp(); }
         return;
       }
       if (sp > 15 && (P.v[0] * n[0] + P.v[2] * n[2] > 8 || P.dashT > 0)) {       // 体当たり（全力疾走・ダッシュ）
         const l = V.norm(P.v), f = clamp(sp, 24, 55);
-        this.ko(e, [l[0] * f, 12 + Math.max(0, l[1]) * f, l[2] * f]);
+        this.hit(e, [l[0] * f, 12 + Math.max(0, l[1]) * f, l[2] * f]);
         return;
       }
       if (flat < reach && e.state !== 'lunge') this.walk(e, n[0] * (reach - flat), n[2] * (reach - flat));   // ゆっくりなら押しのけるだけ
@@ -193,7 +243,7 @@ const Enemies = {
     for (const b of Props.list) {                       // 飛んできた木箱や車
       if (b.asleep || V.len(b.v) < 7) continue;
       const rr = b.r + 0.75 * e.s;
-      if (Math.abs(b.p[0] - c[0]) < rr && Math.hypot(b.p[0] - c[0], b.p[1] - c[1], b.p[2] - c[2]) < rr) { this.ko(e, [b.v[0] * 1.1, 13, b.v[2] * 1.1]); return; }
+      if (Math.abs(b.p[0] - c[0]) < rr && Math.hypot(b.p[0] - c[0], b.p[1] - c[1], b.p[2] - c[2]) < rr) { this.hit(e, [b.v[0] * 1.1, 13, b.v[2] * 1.1]); return; }
     }
   },
 
@@ -212,23 +262,33 @@ const Enemies = {
   draw() {
     for (const e of this.list) {
       if (e.state === 'gone') continue;
-      const s = e.s, fly = e.state === 'fly', wind = e.state === 'wind' ? clamp(e.t / FOE.windup, 0, 1) : 0, lunge = e.state === 'lunge';
+      const s = e.s, fly = e.state === 'fly', wind = e.state === 'wind' ? clamp(e.t / (Level.c.windup * KINDS[e.kind].windup), 0, 1) : 0, aim = e.state === 'aim' ? clamp(e.t / 0.9, 0, 1) : 0, gun = e.kind === 'gun', lunge = e.state === 'lunge';
       const angry = e.state !== 'walk', tilt = fly ? 0 : wind * 0.35 - (lunge ? 0.4 : 0), sw = fly ? 0.25 : Math.sin(e.step) * 0.22;
       const sq = 1 - e.squash * 0.45 - wind * 0.15, hop = fly ? 0 : Math.abs(Math.sin(e.step)) * 0.06;
       const ty = Q.yaw(e.yaw), tq = [Math.sin(tilt / 2), 0, 0, Math.cos(tilt / 2)];
       const q = fly ? e.q : [ty[3] * tq[0], ty[1] * tq[3], -ty[1] * tq[0], ty[3] * tq[3]];   // 向き × 前後の傾き
       const o = fly ? e.p : [e.p[0], e.p[1] + (0.85 * sq + hop) * s, e.p[2]];
       const part = (x, y, z, a, b, c, col, mat = 0) => { const r = Q.rot(q, [x * s, y * s * sq, z * s]); Render.push(o[0] + r[0], o[1] + r[1], o[2] + r[2], a * s, b * s * sq, c * s, col, mat, q); };
-      part(0, 0.12, 0, 0.56, 0.52, 0.46, FOE_COLOR);                                          // 体
+      part(0, 0.12, 0, 0.56, 0.52, 0.46, e.flash > 0 ? C.white : KINDS[e.kind].color, e.flash > 0 ? 5 : 0);                                          // 体
       part(0, 0.7, 0, 0.05, 0.12, 0.05, C.navy); part(0, 0.9, 0, 0.12, 0.12, 0.12, angry ? C.vermilion : C.yellow);   // アンテナ
+      if (gun) {                                                                              // 一つ目と砲身。撃つ前に先が光ってふくらむ
+        part(0, 0.3, -0.47, 0.3, fly ? 0.06 : 0.17, 0.03, C.white);
+        if (!fly) part(0, 0.3, -0.51, 0.1, 0.12, 0.02, C.vermilion);
+        part(0, -0.12, -0.66, 0.13, 0.13, 0.24, C.metal);
+        if (aim) part(0, -0.12, -0.95, 0.06 + aim * 0.16, 0.06 + aim * 0.16, 0.06 + aim * 0.16, C.yellow, 5);
+      }
       for (const i of [-1, 1]) {
-        part(i * 0.24, 0.28, -0.47, 0.17, fly ? 0.06 : 0.17, 0.03, C.white);                 // 目
-        if (!fly) part(i * 0.19, 0.25, -0.51, 0.07, 0.09, 0.02, C.navy);
+        if (!gun) part(i * 0.24, 0.28, -0.47, 0.17, fly ? 0.06 : 0.17, 0.03, C.white);                 // 目
+        if (!fly && !gun) part(i * 0.19, 0.25, -0.51, 0.07, 0.09, 0.02, C.navy);
         if (angry && !fly) part(i * 0.24, 0.47, -0.5, 0.2, 0.05, 0.04, C.navy);               // まゆ
         part(i * 0.27, -0.62, i * sw, 0.17, 0.23, 0.2, C.navy);                               // 足
         part(i * 0.68, 0.02 + (angry ? 0.14 : 0), -0.1 - i * sw, 0.11, 0.2, 0.14, C.navy);     // 手
       }
-      part(0, -0.14, -0.47, angry ? 0.3 : 0.16, fly ? 0.14 : 0.07, 0.03, angry ? C.white : C.navy);   // 口
+      if (!gun) part(0, -0.14, -0.47, angry ? 0.3 : 0.16, fly ? 0.14 : 0.07, 0.03, angry ? C.white : C.navy);   // 口
+      if (e.max > 1 && !fly) for (let i = 0; i < e.max; i++) {                               // 残りの体力
+        const r = Q.rot(Q.yaw(Player.yaw), [(i - (e.max - 1) / 2) * 0.62, 0, 0]);
+        Render.push(o[0] + r[0], e.p[1] + 2.15 * s, o[2] + r[2], 0.25, 0.12, 0.05, i < e.hp ? C.vermilion : C.navy, 0, Q.yaw(Player.yaw));
+      }
       if (e.alert > 0) { const y = e.p[1] + 2.5 * s, k = Math.min(1, (0.8 - e.alert) * 8); for (const [h, c] of [[0.42, 0.28], [-0.18, 0.1]]) Render.push(e.p[0], y + h, e.p[2], 0.11 * k, c * k, 0.11 * k, C.yellow, 0, ty); }   // 「!」
     }
   },

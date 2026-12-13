@@ -49,6 +49,14 @@ const Sound = {
   thud(p) { this.tone(0.3 + p * 0.9, 80 + p * 60, 30, 0.2 + p * 0.5); this.burst(0.15 + p * 0.7, 900, 70, 0.15 + p * 0.6, 'lowpass'); },
   whoosh(p) { this.burst(0.2 + p * 0.5, 350, 2200, 0.16 + p * 0.25); },
   ko(p) { this.thud(0.7 * p); this.tone(0.35 * p, 900, 120, 0.22, 'square'); this.burst(0.6 * p, 2600, 500, 0.12); },
+  notes(list, vol, len, type = 'square') { list.forEach(([f, at]) => setTimeout(() => this.tone(vol, f, f, len, type), at * 1000)); },
+  good() { this.notes([[784, 0], [1175, 0.09]], 0.1, 0.18); },
+  levelUp() { this.notes([[523, 0], [659, 0.1], [784, 0.2], [1047, 0.3]], 0.12, 0.3); },
+  heal() { this.notes([[880, 0], [1320, 0.08]], 0.14, 0.25, 'sine'); },
+  hurt() { this.thud(0.8); this.tone(0.25, 420, 110, 0.25, 'sawtooth'); },
+  shot(p) { this.tone(0.2 * p, 900, 250, 0.18, 'square'); },
+  clank() { this.tone(0.2, 1500, 700, 0.12, 'triangle'); this.burst(0.4, 3000, 900, 0.08); },
+  over() { this.notes([[392, 0], [370, 0.22], [349, 0.44], [262, 0.7]], 0.14, 0.4, 'triangle'); },
   lock() { this.tone(0.05, 1200, 1500, 0.07, 'square'); },
   beam(c, len) {
     this.tone(0.3 + c * 0.2, 1500 - c * 500, 130, len + 0.15, 'sawtooth'); this.tone(0.4 + c * 0.4, 130, 45, len + 0.3);

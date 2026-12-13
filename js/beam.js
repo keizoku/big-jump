@@ -11,7 +11,7 @@ const BEAM = {
 };
 
 const Beam = {
-  charging: false, charge: 0, on: false, t: 0, c: 0, dur: 0, len: 0, dir: [0, 0, -1], kicked: new Set(), boomT: 0, target: null, lookT: 0,
+  charging: false, charge: 0, on: false, t: 0, c: 0, dur: 0, len: 0, dir: [0, 0, -1], kicked: new Set(), hurt: new Set(), boomT: 0, target: null, lookT: 0,
 
   reset() { this.charging = this.on = false; this.charge = 0; this.target = null; this.lookT = 0; },
   eye() { return [Player.p[0], Player.p[1] + 0.6, Player.p[2]]; },
@@ -29,7 +29,7 @@ const Beam = {
   fire() {
     this.c = this.charge < 0.2 ? 0 : this.charge;
     this.charging = false; this.charge = 0;
-    this.on = true; this.t = 0; this.boomT = 0; this.kicked.clear();
+    this.on = true; this.t = 0; this.boomT = 0; this.kicked.clear(); this.hurt.clear();
     this.dur = lerp(BEAM.time, BEAM.timeCharged, this.c);
     this.lookT = 0; this.look(0); this.dir = Player.look(); this.aim(1);
     Game.onBeam(this.c, this.dur);
@@ -52,7 +52,7 @@ const Beam = {
       const d = [c[0] - o[0], c[1] - o[1], c[2] - o[2]], l = V.len(d), n = V.norm(d);
       const a = Math.acos(clamp(V.dot(n, cam.fwd), -1, 1));
       if (l > BEAM.lockRange || a > BEAM.lockAngle) continue;
-      found.push({ e, n, l, score: a + l * 0.004 - (e === this.target ? 0.1 : 0) });   // 近い敵を優先。狙った敵はころころ変えない
+      found.push({ e, n, l, score: a + l * 0.004 - (e === this.target ? 0.1 : 0) + (this.on && this.hurt.has(e) ? 9 : 0) });   // 近い敵を優先。狙った敵はころころ変えない
     }
     found.sort((p, q) => p.score - q.score);
     const hit = found.find((f) => this.cast(o, f.n, f.l) >= f.l - 0.6);
@@ -61,7 +61,7 @@ const Beam = {
 
   look(dt) {
     this.lookT -= dt;
-    if (this.lookT > 0 && (!this.target || Enemies.alive(this.target))) return;
+    if (this.lookT > 0 && (!this.target || (Enemies.alive(this.target) && !(this.on && this.hurt.has(this.target))))) return;
     this.lookT = 0.08;
     const t = this.findTarget();
     if (t && t !== this.target && !this.on) Sound.lock();
@@ -92,9 +92,10 @@ const Beam = {
     this.len = this.cast(o, d, BEAM.range);
 
     for (const e of Enemies.list) {
-      if (!Enemies.alive(e)) continue;
+      if (!c && this.hurt.size) break;                                       // ちょん押しは1体まで。溜めると貫通する
+      if (!Enemies.alive(e) || this.hurt.has(e)) continue;                 // 1回のビームで当たるのは1度だけ
       const h = this.off(o, Enemies.center(e));
-      if (h && h.r < R + 0.7 * e.s + h.s * 0.008) Enemies.ko(e, [d[0] * (36 + c * 22), 12 + Math.max(0, d[1]) * 40 + Math.random() * 6, d[2] * (36 + c * 22)]);
+      if (h && h.r < R + 0.7 * e.s + h.s * 0.008 && Enemies.hit(e, [d[0] * (36 + c * 22), 12 + Math.max(0, d[1]) * 40 + Math.random() * 6, d[2] * (36 + c * 22)], c > 0.6 ? 2 : 1)) this.hurt.add(e);
     }
     for (const b of Props.list) {
       if (this.kicked.has(b)) continue;
