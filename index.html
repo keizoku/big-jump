@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>大ジャンプ試作</title>
-<meta name="claude:search" content="漫画風のビル街を一人称視点で動き回る3Dアクションゲームの試作。溜めて数十メートルの大ジャンプ、壁走り、壁キック、空中ダッシュ、急降下の衝撃波ができる。キーボードとマウス、またはスマホのタッチ操作で遊ぶ。">
+<meta name="claude:search" content="漫画風のビル街を一人称視点で動き回る3Dアクションゲームの試作。溜めて数十メートルの大ジャンプ、壁走り、壁キック、空中ダッシュ、急降下の衝撃波、遠くまで届く溜め撃ちのビームで、紫のロボを吹っ飛ばして倒せる。キーボードとマウス、またはスマホのタッチ操作で遊ぶ。">
 <style>
   :root { --ink: #171c36; --paper: #fbf3df; --red: #ed4a2e; --yellow: #fac533; }
   * { box-sizing: border-box; margin: 0; }
@@ -16,6 +16,12 @@
   #reticle { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px; }
   #reticle circle { fill: none; stroke-width: 3; }
   #reticle .dot { fill: var(--paper); stroke: var(--ink); stroke-width: 1; }
+  #lock { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+  #lock i { position: absolute; width: var(--s); height: var(--s); left: calc(var(--s) / -2); top: calc(var(--s) / -2); animation: lock .18s ease-out;
+    --c: var(--red); --w: 4px; --l: 30%;
+    background: linear-gradient(var(--c) 0 0) 0 0, linear-gradient(var(--c) 0 0) 0 0, linear-gradient(var(--c) 0 0) 100% 0, linear-gradient(var(--c) 0 0) 100% 0, linear-gradient(var(--c) 0 0) 0 100%, linear-gradient(var(--c) 0 0) 0 100%, linear-gradient(var(--c) 0 0) 100% 100%, linear-gradient(var(--c) 0 0) 100% 100%;
+    background-size: var(--l) var(--w), var(--w) var(--l); background-repeat: no-repeat; filter: drop-shadow(0 0 1px var(--paper)) drop-shadow(0 0 1px var(--paper)); }
+  @keyframes lock { from { transform: scale(2) rotate(45deg); opacity: 0; } }
   #ring { stroke: var(--yellow); stroke-dasharray: 100; stroke-dashoffset: 100; transform: rotate(-90deg); transform-origin: center; }
   #reticle.full #ring { stroke: var(--red); }
   #read { position: absolute; left: 24px; bottom: 20px; display: flex; gap: 22px; align-items: baseline; color: var(--paper); font-weight: 700; font-size: 13px; text-shadow: 0 0 3px var(--ink), 0 0 3px var(--ink), 0 0 6px var(--ink); }
@@ -41,9 +47,10 @@
   #touch button { position: absolute; font: inherit; font-weight: 800; color: var(--ink); background: rgb(251 243 223 / .82); border: 3px solid var(--ink); border-radius: 50%; padding: 0; touch-action: none; -webkit-tap-highlight-color: transparent; }
   #touch button.down { background: var(--yellow); transform: scale(.94); }
   #touch .jump { width: 104px; height: 104px; font-size: 17px; right: calc(22px + env(safe-area-inset-right)); bottom: calc(22px + env(safe-area-inset-bottom)); }
-  #touch .dash, #touch .hit { width: 72px; height: 72px; font-size: 13px; }
+  #touch .dash, #touch .beam, #touch .hit { width: 72px; height: 72px; font-size: 13px; }
   #touch .dash { right: calc(138px + env(safe-area-inset-right)); bottom: calc(20px + env(safe-area-inset-bottom)); }
-  #touch .hit { right: calc(112px + env(safe-area-inset-right)); bottom: calc(108px + env(safe-area-inset-bottom)); }
+  #touch .hit { right: calc(30px + env(safe-area-inset-right)); bottom: calc(140px + env(safe-area-inset-bottom)); }
+  #touch .beam { right: calc(112px + env(safe-area-inset-right)); bottom: calc(108px + env(safe-area-inset-bottom)); }
   #touch #pause { width: 46px; height: 46px; border-radius: 0; font-size: 15px; letter-spacing: 2px; text-indent: 2px; right: calc(14px + env(safe-area-inset-right)); top: calc(12px + env(safe-area-inset-top)); touch-action: manipulation; }
   #stick { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
   #stick::before { content: ""; position: absolute; left: -56px; top: -56px; width: 112px; height: 112px; border-radius: 50%; border: 3px solid var(--ink); background: rgb(251 243 223 / .35); }
@@ -84,12 +91,14 @@
 <div id="sfx" aria-hidden="true"></div>
 <div id="hud" hidden>
   <svg id="reticle" viewBox="0 0 56 56"><circle class="dot" cx="28" cy="28" r="2.6"/><circle id="ring" cx="28" cy="28" r="22" pathLength="100"/></svg>
-  <div id="read"><span>高さ<b id="alt">0</b>m</span><span>速さ<b id="spd">0</b>km/h</span><span class="sub">最高<b id="best">0</b>m</span></div>
+  <div id="lock" hidden><i></i></div>
+  <div id="read"><span>高さ<b id="alt">0</b>m</span><span>速さ<b id="spd">0</b>km/h</span><span class="sub">最高<b id="best">0</b>m</span><span>撃破<b id="kills">0</b></span></div>
   <div id="pips">空中ジャンプ <i id="dj"></i>ダッシュ <i id="d1"></i><i id="d2"></i></div>
 </div>
 <div id="touch">
   <div id="stick" hidden><i></i></div>
-  <button class="hit" id="hit" data-b="hit">パンチ</button>
+  <button class="beam" data-b="beam">ビーム</button>
+  <button class="hit" id="hit" data-b="hit" hidden>急降下</button>
   <button class="dash" data-b="dash">ダッシュ</button>
   <button class="jump" data-b="jump">ジャンプ</button>
   <button id="pause" aria-label="一時停止">II</button>
@@ -102,7 +111,9 @@
     <dt>ジャンプ</dt><dd>長押しで溜めて大ジャンプ。押したまま指を動かすと狙える。空中でもう1回</dd>
     <dt>ダッシュ</dt><dd>空中で、見ている方へダッシュ</dd>
     <dt>壁に向かって移動</dt><dd>壁を駆け上がる。ジャンプで壁キック</dd>
-    <dt>パンチ</dt><dd>地上で衝撃波。空中では急降下</dd>
+    <dt>ビーム</dt><dd>長押しで溜めて、離すと発射。赤い枠の敵を自動で狙う</dd>
+    <dt>急降下</dt><dd>空中でボタンが出る。着地で衝撃波</dd>
+    <dt>紫のロボ</dt><dd>敵。ビーム、急降下、踏みつけ、全力疾走やダッシュの体当たりで倒せる</dd>
   </dl>
   <dl class="d">
     <dt>W A S D</dt><dd>移動</dd>
@@ -110,7 +121,9 @@
     <dt>スペース</dt><dd>短く押すと小ジャンプ、長押しで溜めて大ジャンプ。空中でもう1回</dd>
     <dt>Shift</dt><dd>地上で全力疾走、空中で見ている方へダッシュ</dd>
     <dt>壁に向かって W</dt><dd>壁を駆け上がる、横に走る。スペースで壁キック</dd>
-    <dt>クリック / F</dt><dd>空中で急降下、地上で衝撃波パンチ</dd>
+    <dt>クリック / E</dt><dd>ビーム。長押しで溜めて、離すと発射。赤い枠の敵を自動で狙う</dd>
+    <dt>右クリック / F</dt><dd>空中で急降下。着地で衝撃波</dd>
+    <dt>紫のロボ</dt><dd>敵。ビーム、急降下、踏みつけ、全力疾走やダッシュの体当たりで倒せる</dd>
     <dt>R / M / Esc</dt><dd>最初に戻る / 音の切り替え / 一時停止</dd>
   </dl>
   <button id="go">はじめる</button>
@@ -119,13 +132,15 @@
   <label class="opt">視点の感度<input id="sens" type="range" min="0.3" max="3" step="0.1"></label>
   <label class="opt"><input id="fx" type="checkbox">画面の揺れ・集中線・擬音を出す（酔いやすい人はオフ）</label>
 </div></div>
-<script src="js/math.js"></script>
-<script src="js/world.js"></script>
-<script src="js/physics.js"></script>
-<script src="js/player.js"></script>
-<script src="js/audio.js"></script>
-<script src="js/render.js"></script>
-<script src="js/touch.js"></script>
-<script src="js/main.js"></script>
+<script src="js/math.js?v=105c3b1b"></script>
+<script src="js/world.js?v=8abf805d"></script>
+<script src="js/physics.js?v=d9c46256"></script>
+<script src="js/player.js?v=27743872"></script>
+<script src="js/enemies.js?v=a2e4ae0f"></script>
+<script src="js/beam.js?v=8650db44"></script>
+<script src="js/audio.js?v=a5eeef4e"></script>
+<script src="js/render.js?v=17685031"></script>
+<script src="js/touch.js?v=246370c9"></script>
+<script src="js/main.js?v=a305ea94"></script>
 </body>
 </html>

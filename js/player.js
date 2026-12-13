@@ -18,9 +18,9 @@ const Player = {
 
   reset() {
     Object.assign(this, {
-      p: [0, 1.15, 14], v: [0, 0, 0], yaw: 0, pitch: 0.12, grounded: true, airTime: 0, fallFrom: 0,
+      p: [0, 1.15, 14], v: [0, 0, 0], yaw: 0, pitch: 0.03, grounded: true, airTime: 0, fallFrom: 0,
       charging: false, charge: 0, canDouble: true, dashes: TUNE.dashes, dashT: 0, dashDir: null, slamming: false,
-      wall: null, wallStamina: TUNE.wallTime, wallCool: 0, eye: 0, stepDist: 0, punchCool: 0, jumpGrace: 0,
+      wall: null, wallStamina: TUNE.wallTime, wallCool: 0, eye: 0, stepDist: 0, jumpGrace: 0,
     });
   },
 
@@ -102,6 +102,17 @@ const Player = {
   // step の途中でも効くよう、配列は差し替えずに中身を書き換える
   setV(v) { for (let i = 0; i < 3; i++) this.v[i] = v[i]; },
 
+  // 敵を踏んだ時に跳ね返る。空中ジャンプとダッシュも戻る
+  bounce(up) {
+    this.v[1] = up;
+    this.grounded = false; this.airTime = 0.2; this.fallFrom = this.p[1]; this.canDouble = true; this.dashes = TUNE.dashes;
+  },
+  // 敵に押された時
+  shove(v) {
+    this.setV(v);
+    this.grounded = false; this.airTime = 0.2; this.dashT = 0; this.slamming = false; this.wall = null;
+  },
+
   launchVelocity(c, input) {
     const w = this.wish(input), f = TUNE.megaForward * c;
     return [this.v[0] + w[0] * f, TUNE.hop + TUNE.megaJump * Math.pow(c, 1.25), this.v[2] + w[2] * f];
@@ -124,7 +135,7 @@ const Player = {
 
   step(dt, input) {
     const w = this.wish(input), moving = w[0] || w[2], v = this.v;
-    this.wallCool -= dt; this.punchCool -= dt; this.jumpGrace -= dt;
+    this.wallCool -= dt; this.jumpGrace -= dt;
     this.eye = damp(this.eye, 0, 12, dt);
 
     // ---- ボタン ----
@@ -150,7 +161,7 @@ const Player = {
         this.dashDir = l[1] < -0.35 ? l : [0, -1, 0];
         this.fallFrom = Math.max(this.fallFrom, this.p[1]);
         Game.onSlamStart();
-      } else if (this.punchCool <= 0) { this.punchCool = 0.35; Game.onPunch(); }
+      }
     }
 
     // ---- 速度 ----

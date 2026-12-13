@@ -1,7 +1,7 @@
 'use strict';
 // スマホの操作。左側をなぞると移動、右側をなぞると視点、右下にボタン。
 const Touch = {
-  on: false, f: 0, r: 0, sprint: false, jump: false, fingers: new Map(),
+  on: false, f: 0, r: 0, sprint: false, jump: false, beam: false, fingers: new Map(),
   R: 56,   // スティックの半径（px）
 
   init() {
@@ -29,6 +29,7 @@ const Touch = {
     if (kind === 'jump') { this.jump = true; input.jumpPressed = true; }
     if (kind === 'dash') input.dashPressed = true;
     if (kind === 'hit') input.hitPressed = true;
+    if (kind === 'beam') { this.beam = true; input.beamPressed = true; }
     if (kind === 'stick') { const s = $('stick'); s.hidden = false; this.stick(e.clientX, e.clientY, 0, 0); }
   },
 
@@ -59,6 +60,7 @@ const Touch = {
     this.fingers.delete(e.pointerId);
     if (f.b) f.b.classList.remove('down');
     if (f.kind === 'jump') this.jump = false;
+    if (f.kind === 'beam') this.beam = false;
     if (f.kind === 'stick') this.center();
   },
 
@@ -71,6 +73,6 @@ const Touch = {
   },
   clear() {
     for (const f of this.fingers.values()) if (f.b) f.b.classList.remove('down');
-    this.fingers.clear(); this.jump = false; this.center();
+    this.fingers.clear(); this.jump = this.beam = false; this.center();
   },
 };

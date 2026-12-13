@@ -167,6 +167,29 @@ void main(){
   o = vec4(vec3(0.99,0.98,0.95), out_*edge*min(1.0,uA*1.6)*0.85);
 }`;
 
+// ビーム。線上の点ごとに太さを持たせ、視線がいちばん深く通る所で色を決める
+const BEAM_FS = `#version 300 es
+precision highp float; in vec2 v; out vec4 o; uniform vec3 uR,uU,uF,uEye,uO,uD; uniform vec2 uTan; uniform float uTime,uLen,uBall,uRad;
+void probe(float g, vec3 q, vec3 d, inout float best, inout float at){
+  float s = clamp(g,0.0,uLen), r = min(uBall+s*uRad*0.045, uRad);                      // 奥ほど細く見える太り方
+  vec3 p = q+uD*s; float t = dot(p,d), k = t>0.0 ? length(p-d*t)/max(r,0.001) : 9.0;
+  if(k<best){ best = k; at = s; }
+}
+void main(){
+  vec3 d = normalize(uF+uR*v.x*uTan.x+uU*v.y*uTan.y), q = uO-uEye; float best = 9.0, at = 0.0;
+  for(int i=0;i<32;i++) probe(0.12*(pow(1.29,float(i))-1.0), q, d, best, at);          // 大まかに探して
+  float mid = at+0.12;
+  for(int i=-4;i<5;i++) probe(mid*pow(1.055,float(i))-0.12, q, d, best, at);            // その周りを細かく見る
+  vec2 c = vec2(dot(q+uD*uLen,uR), dot(q+uD*uLen,uU))/max(dot(q+uD*uLen,uF),0.01)/uTan;
+  float a = atan(v.y-c.y,(v.x-c.x)*uTan.x/uTan.y);
+  float spike = uLen<=0.0 ? 1.0 : 0.6+3.0*smoothstep(6.0,20.0,at);       // 先端は火花のように尖らせる
+  float k = best*(1.0+spike*(0.05*sin(a*9.0+uTime*47.0)+0.04*sin(a*17.0-uTime*61.0))), w = fwidth(best)+0.01;
+  float band = step(0.55,fract(log(1.0+at)*2.2-uTime*5.0));
+  vec3 col = mix(vec3(1.0,1.0,0.97), mix(vec3(0.35,0.82,0.98),vec3(0.62,0.92,1.0),band), smoothstep(0.52,0.52+w,k));
+  col = mix(col, vec3(0.09,0.11,0.21), smoothstep(0.91,0.91+w,k));
+  o = vec4(col, 1.0-smoothstep(1.0,1.0+w,k));
+}`;
+
 const Render = {
   scale: 1, shots: 0,
 
@@ -178,6 +201,7 @@ const Render = {
     this.depth = this.program(VS, '#version 300 es\nprecision lowp float; void main(){}');
     this.sky = this.program(QUAD_VS, SKY_FS);
     this.lines = this.program(QUAD_VS, LINE_FS);
+    this.beam = this.program(QUAD_VS, BEAM_FS);
     this.empty = gl.createVertexArray();
 
     const data = [];
@@ -301,6 +325,16 @@ const Render = {
     gl.uniform3fv(s.uR, cam.right); gl.uniform3fv(s.uU, cam.up); gl.uniform3fv(s.uF, cam.fwd); gl.uniform3fv(s.uSun, A);
     gl.uniform2f(s.uTan, tan * aspect, tan); gl.uniform1f(s.uTime, time);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    if (fx.beam) {
+      const b = this.beam.u, e = fx.beam;
+      gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      gl.useProgram(this.beam.p);
+      gl.uniform3fv(b.uR, cam.right); gl.uniform3fv(b.uU, cam.up); gl.uniform3fv(b.uF, cam.fwd); gl.uniform3fv(b.uEye, cam.p);
+      gl.uniform3fv(b.uO, e.o); gl.uniform3fv(b.uD, e.d); gl.uniform2f(b.uTan, tan * aspect, tan);
+      gl.uniform1f(b.uTime, time); gl.uniform1f(b.uLen, e.len); gl.uniform1f(b.uBall, e.ball); gl.uniform1f(b.uRad, e.r);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
 
     if (fx.lines > 0.02) {
       const f = fx.focus, z = Math.max(0.35, V.dot(f, cam.fwd));

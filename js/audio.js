@@ -48,5 +48,13 @@ const Sound = {
   },
   thud(p) { this.tone(0.3 + p * 0.9, 80 + p * 60, 30, 0.2 + p * 0.5); this.burst(0.15 + p * 0.7, 900, 70, 0.15 + p * 0.6, 'lowpass'); },
   whoosh(p) { this.burst(0.2 + p * 0.5, 350, 2200, 0.16 + p * 0.25); },
+  ko(p) { this.thud(0.7 * p); this.tone(0.35 * p, 900, 120, 0.22, 'square'); this.burst(0.6 * p, 2600, 500, 0.12); },
+  lock() { this.tone(0.05, 1200, 1500, 0.07, 'square'); },
+  beam(c, len) {
+    this.tone(0.3 + c * 0.2, 1500 - c * 500, 130, len + 0.15, 'sawtooth'); this.tone(0.4 + c * 0.4, 130, 45, len + 0.3);
+    this.burst(0.5 + c * 0.4, 3200, 400, len + 0.25);
+  },
+  pop(p) { this.burst(0.5 * p, 1400, 300, 0.14); this.tone(0.2 * p, 260, 620, 0.1, 'triangle'); },
+  twinkle(p) { [1760, 2637].forEach((f, i) => setTimeout(() => this.tone(0.16 * p, f, f * 1.01, 0.5), i * 90)); },
   step(p) { this.burst(0.05 + p * 0.1, 500, 120, 0.06, 'lowpass'); },
 };
