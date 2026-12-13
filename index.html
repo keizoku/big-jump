@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>大ジャンプ試作</title>
+<meta name="claude:search" content="漫画風のビル街を一人称視点で動き回る3Dアクションゲームの試作。溜めて数十メートルの大ジャンプ、壁走り、壁キック、空中ダッシュ、急降下の衝撃波ができる。キーボードとマウス、またはスマホのタッチ操作で遊ぶ。">
+<style>
+  :root { --ink: #171c36; --paper: #fbf3df; --red: #ed4a2e; --yellow: #fac533; }
+  * { box-sizing: border-box; margin: 0; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; overflow: hidden; background: var(--ink); color: var(--ink); font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", sans-serif; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-text-size-adjust: 100%; }
+  #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+
+  #hud, #sfx { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+  #reticle { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px; }
+  #reticle circle { fill: none; stroke-width: 3; }
+  #reticle .dot { fill: var(--paper); stroke: var(--ink); stroke-width: 1; }
+  #ring { stroke: var(--yellow); stroke-dasharray: 100; stroke-dashoffset: 100; transform: rotate(-90deg); transform-origin: center; }
+  #reticle.full #ring { stroke: var(--red); }
+  #read { position: absolute; left: 24px; bottom: 20px; display: flex; gap: 22px; align-items: baseline; color: var(--paper); font-weight: 700; font-size: 13px; text-shadow: 0 0 3px var(--ink), 0 0 3px var(--ink), 0 0 6px var(--ink); }
+  #read b { font-size: 34px; font-weight: 800; font-variant-numeric: tabular-nums; margin: 0 3px 0 6px; }
+  #read .sub b { font-size: 18px; }
+  #pips { position: absolute; right: 24px; bottom: 26px; display: flex; gap: 8px; align-items: center; color: var(--paper); font-weight: 700; font-size: 12px; text-shadow: 0 0 3px var(--ink), 0 0 5px var(--ink); }
+  #pips i { width: 22px; height: 12px; background: var(--yellow); border: 2px solid var(--ink); transform: skewX(-18deg); }
+  #pips i#dj { background: var(--red); margin-right: 12px; }
+  #pips i.off { background: transparent; opacity: .6; }
+
+  .sfx { position: absolute; font-weight: 900; font-family: "Hiragino Kaku Gothic StdN", "Hiragino Sans", sans-serif; color: var(--paper); -webkit-text-stroke: .16em var(--ink); paint-order: stroke fill; white-space: nowrap; animation: pop .75s cubic-bezier(.1,1.6,.3,1) both; }
+  @keyframes pop {
+    0% { transform: translate(-50%,-50%) rotate(var(--r)) skewX(-12deg) scale(.3); opacity: 0; }
+    25% { transform: translate(-50%,-50%) rotate(var(--r)) skewX(-12deg) scale(1.1); opacity: 1; }
+    70% { opacity: 1; }
+    100% { transform: translate(-50%,-50%) rotate(var(--r)) skewX(-12deg) scale(1.15); opacity: 0; }
+  }
+
+  #touch, .t { display: none; }
+  .touch.playing #touch { display: block; position: fixed; inset: 0; touch-action: none; }
+  .touch .t { display: grid; }
+  .touch .d { display: none; }
+  #touch button { position: absolute; font: inherit; font-weight: 800; color: var(--ink); background: rgb(251 243 223 / .82); border: 3px solid var(--ink); border-radius: 50%; padding: 0; touch-action: none; -webkit-tap-highlight-color: transparent; }
+  #touch button.down { background: var(--yellow); transform: scale(.94); }
+  #touch .jump { width: 104px; height: 104px; font-size: 17px; right: calc(22px + env(safe-area-inset-right)); bottom: calc(22px + env(safe-area-inset-bottom)); }
+  #touch .dash, #touch .hit { width: 72px; height: 72px; font-size: 13px; }
+  #touch .dash { right: calc(138px + env(safe-area-inset-right)); bottom: calc(20px + env(safe-area-inset-bottom)); }
+  #touch .hit { right: calc(112px + env(safe-area-inset-right)); bottom: calc(108px + env(safe-area-inset-bottom)); }
+  #touch #pause { width: 46px; height: 46px; border-radius: 0; font-size: 15px; letter-spacing: 2px; text-indent: 2px; right: calc(14px + env(safe-area-inset-right)); top: calc(12px + env(safe-area-inset-top)); touch-action: manipulation; }
+  #stick { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
+  #stick::before { content: ""; position: absolute; left: -56px; top: -56px; width: 112px; height: 112px; border-radius: 50%; border: 3px solid var(--ink); background: rgb(251 243 223 / .35); }
+  #stick.run::before { border-color: var(--red); }
+  #stick i { position: absolute; left: -25px; top: -25px; width: 50px; height: 50px; border-radius: 50%; background: var(--paper); border: 3px solid var(--ink); }
+  .touch #read { left: calc(16px + env(safe-area-inset-left)); top: calc(10px + env(safe-area-inset-top)); bottom: auto; gap: 14px; font-size: 11px; }
+  .touch #read b { font-size: 24px; }
+  .touch #read .sub b { font-size: 15px; }
+  .touch #pips { right: calc(74px + env(safe-area-inset-right)); top: calc(26px + env(safe-area-inset-top)); bottom: auto; font-size: 0; }
+  @media (max-width: 560px) {            /* 縦持ち：2段に分けて重ならせない */
+    .touch #pips { right: auto; left: calc(18px + env(safe-area-inset-left)); top: calc(50px + env(safe-area-inset-top)); }
+    .touch #read .sub { display: none; }
+  }
+  .touch #menu { padding: 14px calc(20px + env(safe-area-inset-right)) 22px calc(20px + env(safe-area-inset-left)); touch-action: pan-y; }
+  .touch #card { padding: 18px 22px; width: min(560px, 100%); box-shadow: 6px 6px 0 var(--ink); }
+  .touch h1 { font-size: 24px; margin-bottom: 10px; }
+  .touch dl { font-size: 13px; gap: 4px 14px; }
+  .touch #go { margin-top: 14px; }
+
+  #menu { position: fixed; inset: 0; display: flex; align-items: center; overflow: auto; padding: 24px clamp(20px, 6vw, 90px); }
+  #card { background: var(--paper); border: 4px solid var(--ink); box-shadow: 10px 10px 0 var(--ink); padding: 28px 32px; width: min(470px, 100%); margin: auto 0; }
+  h1 { font-size: 34px; font-weight: 900; line-height: 1.2; margin-bottom: 18px; }
+  dl { display: grid; grid-template-columns: max-content 1fr; gap: 7px 18px; font-size: 14px; line-height: 1.55; }
+  dt { font-weight: 800; white-space: nowrap; }
+  #go { margin: 22px 0 6px; width: 100%; font: inherit; font-size: 20px; font-weight: 800; padding: 13px; color: var(--paper); background: var(--ink); border: 0; cursor: pointer; }
+  #again { font: inherit; font-size: 14px; font-weight: 700; color: var(--ink); background: none; border: 2px solid var(--ink); padding: 10px 16px; margin: 4px 0; cursor: pointer; }
+  #go:hover { background: #2c3563; }
+  #go:disabled { opacity: .4; cursor: default; }
+  :focus-visible { outline: 3px solid var(--red); outline-offset: 3px; }
+  #note { min-height: 1.5em; font-size: 13px; font-weight: 700; color: #b52a12; }
+  .opt { display: flex; align-items: center; gap: 12px; font-size: 13px; margin-top: 8px; }
+  .opt input[type=range] { flex: 1; accent-color: var(--ink); }
+  .opt input[type=checkbox] { width: 17px; height: 17px; accent-color: var(--ink); }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="sfx" aria-hidden="true"></div>
+<div id="hud" hidden>
+  <svg id="reticle" viewBox="0 0 56 56"><circle class="dot" cx="28" cy="28" r="2.6"/><circle id="ring" cx="28" cy="28" r="22" pathLength="100"/></svg>
+  <div id="read"><span>高さ<b id="alt">0</b>m</span><span>速さ<b id="spd">0</b>km/h</span><span class="sub">最高<b id="best">0</b>m</span></div>
+  <div id="pips">空中ジャンプ <i id="dj"></i>ダッシュ <i id="d1"></i><i id="d2"></i></div>
+</div>
+<div id="touch">
+  <div id="stick" hidden><i></i></div>
+  <button class="hit" id="hit" data-b="hit">パンチ</button>
+  <button class="dash" data-b="dash">ダッシュ</button>
+  <button class="jump" data-b="jump">ジャンプ</button>
+  <button id="pause" aria-label="一時停止">II</button>
+</div>
+<div id="menu"><div id="card">
+  <h1>大ジャンプ試作</h1>
+  <dl class="t">
+    <dt>左側をなぞる</dt><dd>移動。いっぱいに倒すと全力疾走</dd>
+    <dt>右側をなぞる</dt><dd>見回す</dd>
+    <dt>ジャンプ</dt><dd>長押しで溜めて大ジャンプ。押したまま指を動かすと狙える。空中でもう1回</dd>
+    <dt>ダッシュ</dt><dd>空中で、見ている方へダッシュ</dd>
+    <dt>壁に向かって移動</dt><dd>壁を駆け上がる。ジャンプで壁キック</dd>
+    <dt>パンチ</dt><dd>地上で衝撃波。空中では急降下</dd>
+  </dl>
+  <dl class="d">
+    <dt>W A S D</dt><dd>移動</dd>
+    <dt>マウス / ← →</dt><dd>見回す（矢印キーは左右だけ）</dd>
+    <dt>スペース</dt><dd>短く押すと小ジャンプ、長押しで溜めて大ジャンプ。空中でもう1回</dd>
+    <dt>Shift</dt><dd>地上で全力疾走、空中で見ている方へダッシュ</dd>
+    <dt>壁に向かって W</dt><dd>壁を駆け上がる、横に走る。スペースで壁キック</dd>
+    <dt>クリック / F</dt><dd>空中で急降下、地上で衝撃波パンチ</dd>
+    <dt>R / M / Esc</dt><dd>最初に戻る / 音の切り替え / 一時停止</dd>
+  </dl>
+  <button id="go">はじめる</button>
+  <button id="again" hidden>最初の場所に戻る</button>
+  <p id="note" role="status"></p>
+  <label class="opt">視点の感度<input id="sens" type="range" min="0.3" max="3" step="0.1"></label>
+  <label class="opt"><input id="fx" type="checkbox">画面の揺れ・集中線・擬音を出す（酔いやすい人はオフ）</label>
+</div></div>
+<script src="js/math.js"></script>
+<script src="js/world.js"></script>
+<script src="js/physics.js"></script>
+<script src="js/player.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/render.js"></script>
+<script src="js/touch.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

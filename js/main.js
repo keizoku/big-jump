@@ -1,0 +1,240 @@
+'use strict';
+// 入力・カメラ・演出・ゲームループ
+const $ = (id) => document.getElementById(id);
+const store = { get(k, d) { try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+
+const input = { f: 0, r: 0, jump: false, sprint: false, jumpPressed: false, dashPressed: false, hitPressed: false };
+const keys = new Set();
+const TURN_SPEED = 2.6;   // 矢印キーで見回す速さ（ラジアン/秒）
+
+const Game = {
+  running: false, time: 0, turn: 0, shake: 0, dip: 0, roll: 0, fov: 80, bob: 0, lines: 0, parts: [], hits: [], hitIdx: 0, best: 0,
+  effects: true, sens: 1,
+
+  feet() { return [Player.p[0], Player.p[1] - Player.hh, Player.p[2]]; },
+
+  // ---- できごと ----
+  onJump(c) {
+    Sound.whoosh(c);
+    if (c) { Sound.thud(c * 0.8); this.dust(this.feet(), 10 + c * 30, 5 + c * 12); this.addShake(c * 0.5); this.sfx(c > 0.75 ? 'ドンッ!!' : 'ダンッ', 0.8 + c * 0.6); this.crack(this.feet(), c > 0.5 ? 2 + c * 4 : 0); if (c > 0.5) Props.blast(...this.feet(), 3 + c * 4, 8 * c); }
+  },
+  onDouble() { Sound.whoosh(0.6); Sound.tone(0.2, 300, 700, 0.15, 'triangle'); this.dust(this.feet(), 10, 5); this.sfx('タンッ', 0.8); },
+  onWallKick(n) { Sound.thud(0.4); Sound.whoosh(0.7); this.dust([Player.p[0] - n[0] * 0.4, Player.p[1] - 0.5, Player.p[2] - n[2] * 0.4], 14, 6); this.addShake(0.15); this.sfx('ダンッ!', 1); },
+  onWallStart() { Sound.step(1); },
+  onDash() { Sound.whoosh(1); this.addShake(0.12); this.sfx('シュバッ', 1); },
+  onSlamStart() { Sound.whoosh(1); },
+  onPunch() {
+    const l = Player.look(), p = Player.p.map((x, i) => x + l[i] * 2);
+    const n = Props.blast(...p, 8, 30, l);
+    Sound.whoosh(0.8); this.dust([p[0], Math.max(0.2, p[1] - 0.4), p[2]], 8, 9);
+    if (n) { Sound.thud(0.7); this.addShake(0.35); this.sfx('ドゴォ!!', 1.2); } else this.sfx('ブンッ', 0.7);
+  },
+  onBump(speed, b) { Sound.thud(clamp(speed / 60, 0.2, 0.8)); this.addShake(speed / 120); if (speed > 16) this.sfx(b.car ? 'ガシャン!' : 'バキッ', 0.9); },
+  onStep(speed) { Sound.step(speed / 25); if (speed > 14) this.dust(this.feet(), 2, 2); },
+  onLand(speed, drop, slam) {
+    this.dip = Math.min(0.75, speed * 0.012);
+    const power = clamp((speed - 12) / 70, 0, 1);
+    Sound.thud(slam ? 1 : power);
+    if (slam) {
+      const r = clamp(7 + drop * 0.13, 7, 24);
+      Props.blast(...this.feet(), r, clamp(14 + drop * 0.2, 14, 38));
+      this.crack(this.feet(), r * 0.8); this.dust(this.feet(), 70, 10 + r); this.addShake(0.9); this.sfx('ズドォォン!!', 1.7);
+    } else if (speed > 28) {
+      Props.blast(...this.feet(), 3 + power * 7, power * 16);
+      this.crack(this.feet(), 1.5 + power * 5.5); this.dust(this.feet(), 12 + power * 30, 5 + power * 12); this.addShake(power * 0.8); this.sfx(power > 0.45 ? 'ズンッ!!' : 'ズザッ', 0.9 + power * 0.5);
+    } else if (speed > 12) this.dust(this.feet(), 6, 3);
+  },
+
+  addShake(a) { this.shake = Math.min(1, this.shake + a); },
+  crack(p, r) { if (r > 0) { this.hits[this.hitIdx] = { p, r, t: this.time }; this.hitIdx = (this.hitIdx + 1) % 8; } },
+  dust(p, n, speed) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * 6.283, s = speed * (0.3 + Math.random() * 0.8);
+      this.parts.push({ p: [p[0] + Math.cos(a) * 0.4, p[1] + 0.15, p[2] + Math.sin(a) * 0.4], v: [Math.cos(a) * s, Math.random() * speed * 0.45, Math.sin(a) * s], y: p[1] + 0.05, s: 0.05 + Math.random() * (0.05 + 0.009 * speed), life: 0.5 + Math.random() * 0.6, t: 0, q: Q.yaw(a) });
+    }
+    if (this.parts.length > 500) this.parts.splice(0, this.parts.length - 500);
+  },
+  sfx(text, size) {                                // 擬音の書き文字
+    if (!this.effects) return;
+    const e = document.createElement('div'), side = this.sfxSide = -(this.sfxSide || 1);   // 左右交互に出して重ならせない
+    e.className = 'sfx'; e.textContent = text;
+    e.style.left = 50 + side * (15 + Math.random() * 7) + '%'; e.style.top = 24 + Math.random() * 34 + '%';
+    e.style.fontSize = size * 6 + 'vmin'; e.style.setProperty('--r', side * (6 + Math.random() * 8) + 'deg');
+    $('sfx').append(e);
+    while ($('sfx').children.length > 2) $('sfx').firstChild.remove();
+    setTimeout(() => e.remove(), 750);
+  },
+
+  // ---- 進める ----
+  acc: 0, tick: 0,
+  update(dt) {
+    input.f = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
+    input.r = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
+    input.f += Touch.f; input.r += Touch.r;
+    const turn = (keys.has('ArrowLeft') ? 1 : 0) - (keys.has('ArrowRight') ? 1 : 0);
+    this.turn = damp(this.turn, turn * TURN_SPEED, 14, dt);   // 左右の矢印キーで見回す
+    Player.yaw += this.turn * dt;
+    input.jump = keys.has('Space') || Touch.jump; input.sprint = keys.has('ShiftLeft') || keys.has('ShiftRight') || Touch.sprint;
+    const H = 1 / 120;
+    this.acc += Math.min(dt, 0.1);
+    while (this.acc >= H) {
+      this.acc -= H; this.time += H;
+      Player.step(H, input);
+      input.jumpPressed = input.dashPressed = input.hitPressed = false;
+      if (this.tick++ & 1) Props.step(H * 2);
+    }
+    for (const p of this.parts) {
+      p.t += dt; const d = Math.exp(-3 * dt);
+      p.v[0] *= d; p.v[2] *= d; p.v[1] -= 5 * dt;
+      for (let i = 0; i < 3; i++) p.p[i] += p.v[i] * dt;
+      p.p[1] = Math.max(p.p[1], p.y);
+    }
+    this.parts = this.parts.filter((p) => p.t < p.life);
+
+    const P = Player, sp = V.len(P.v), right = [Math.cos(P.yaw), 0, -Math.sin(P.yaw)], fx = this.effects;
+    this.shake = Math.max(0, this.shake - dt * 1.8); this.dip = damp(this.dip, 0, 8, dt);
+    this.roll = damp(this.roll, P.wall ? V.dot(P.wall, right) * -0.22 : fx ? -V.dot(P.v, right) * 0.0012 : 0, 9, dt);
+    this.fov = damp(this.fov, 80 + (fx ? clamp(sp - 10, 0, 80) * 0.36 : 0) - P.charge * 9, 8, dt);
+    this.lines = damp(this.lines, fx ? clamp((sp - 24) / 55, 0, 1) : 0, 10, dt);
+    if (P.grounded) this.bob += Math.hypot(P.v[0], P.v[2]) * dt;
+    this.best = Math.max(this.best, P.p[1] - P.hh);
+    Sound.update(sp, P.charge);
+  },
+
+  draw() {
+    const P = Player, t = this.time, sh = this.effects ? this.shake * this.shake : 0, wob = (k) => Math.sin(t * 61 * k + k * 9) * Math.cos(t * 37 + k);
+    const bob = P.grounded && this.effects ? Math.sin(this.bob * 1.3) * 0.035 * clamp(Math.hypot(P.v[0], P.v[2]) / 9, 0, 1) : 0;
+    const yaw = P.yaw + wob(1.1) * sh * 0.03, pitch = P.pitch + wob(1.7) * sh * 0.04, roll = this.roll + wob(0.8) * sh * 0.03;
+    const cp = Math.cos(pitch), fwd = [-Math.sin(yaw) * cp, Math.sin(pitch), -Math.cos(yaw) * cp];
+    const r0 = [Math.cos(yaw), 0, -Math.sin(yaw)], u0 = V.cross(r0, fwd), c = Math.cos(roll), s = Math.sin(roll);
+    const right = r0.map((x, i) => x * c + u0[i] * s), up = u0.map((x, i) => x * c - r0[i] * s);
+    const eye = [P.p[0] + wob(1.3) * sh * 0.1, P.p[1] + 0.72 + P.eye + bob - this.dip - P.charge * 0.5 + wob(0.6) * sh * 0.15, P.p[2]];
+
+    Render.begin();
+    for (const b of Props.list) {
+      if (!b.car) { Render.push(...b.p, ...b.h, b.color, 0, b.q); continue; }
+      const part = (x, y, z, hx, hy, hz, col) => { const o = Q.rot(b.q, [x, y, z]); Render.push(b.p[0] + o[0], b.p[1] + o[1], b.p[2] + o[2], hx, hy, hz, col, 0, b.q); };
+      part(0, -0.13, 0, 0.95, 0.32, 2.1, b.color); part(0, 0.42, 0.15, 0.8, 0.28, 1.15, C.white); part(0, 0.42, 0.15, 0.82, 0.19, 0.95, C.navy); part(0, 0.42, 0.15, 0.65, 0.2, 1.17, C.navy);
+      for (const x of [-0.85, 0.85]) for (const z of [-1.3, 1.3]) part(x, -0.4, z, 0.14, 0.3, 0.3, C.navy);
+    }
+    for (const p of this.parts) { const k = p.s * (1 - (p.t / p.life) ** 2); Render.push(...p.p, k, k, k, C.white, 0, p.q); }
+
+    let aim = [0, 0, 0, 0];
+    if (P.charging && P.charge > 0.18) {
+      const { path, end } = P.predict(P.launchVelocity(P.charge, input));
+      for (let i = 5; i < path.length; i += 3) { const k = 0.07 + i * 0.0022; Render.push(...path[i], k, k, k, C.yellow, 5, [0, 0, 0, 1]); }
+      if (end) aim = [...end, 1];
+    }
+
+    // 自分の影（本体は描かない）
+    const q = Q.yaw(P.yaw), sw = P.grounded ? Math.sin(this.bob * 1.3) * 0.35 * clamp(V.len(P.v) / 9, 0, 1) : 0.25, base = this.count0 = Render.count;
+    for (const [x, y, z, a, b, d] of [[0, 0.68, 0, 0.16, 0.18, 0.16], [0, 0.2, 0, 0.24, 0.3, 0.14], [-0.13, -0.5, sw, 0.1, 0.4, 0.12], [0.13, -0.5, -sw, 0.1, 0.4, 0.12], [-0.34, 0.2, -sw, 0.08, 0.3, 0.1], [0.34, 0.2, sw, 0.08, 0.3, 0.1]]) {
+      const o = Q.rot(q, [x, y, z]);
+      Render.push(P.p[0] + o[0], P.p[1] + o[1], P.p[2] + o[2], a, b, d, C.navy, 0, q);
+    }
+
+    const fl = World.floorBelow(P.p[0], P.p[1] - P.hh, P.p[2]), hits = new Float32Array(32), ages = new Float32Array(8);
+    this.hits.forEach((h, i) => { if (t - h.t < 12) hits.set([...h.p, h.r], i * 4); ages[i] = t - h.t; });
+    let fov = this.fov * Math.PI / 180;
+    if (Touch.on) fov = Math.min(fov, 2 * Math.atan(Math.tan((this.fov + 26) * Math.PI / 360) / Math.max(1, innerWidth / innerHeight)));   // 横長の画面で広がりすぎないように
+    Render.frame({ p: eye, right, up, fwd, fov },
+      { mark: [P.p[0], fl, P.p[2], P.grounded ? 0 : P.p[1] - P.hh - fl], aim, hits, ages, lines: this.lines, focus: V.norm(P.v) }, t, Render.count - base);
+    this.hud();
+  },
+
+  hud() {
+    const P = Player;
+    $('alt').textContent = Math.max(0, P.p[1] - P.hh).toFixed(0);
+    $('spd').textContent = (V.len(P.grounded ? [P.v[0], 0, P.v[2]] : P.v) * 3.6).toFixed(0);
+    $('best').textContent = this.best.toFixed(0);
+    $('ring').style.strokeDashoffset = 100 - P.charge * 100;
+    $('reticle').classList.toggle('full', P.charge >= 1);
+    if (Touch.on) $('hit').textContent = !P.grounded && P.airTime > 0.15 ? '急降下' : 'パンチ';
+    $('d1').classList.toggle('off', P.dashes < 1); $('d2').classList.toggle('off', P.dashes < 2); $('dj').classList.toggle('off', !P.canDouble);
+  },
+};
+
+// ---- 画面と入力 ----
+let freeLook = false, everLocked = false, drag = false, last = 0, slow = 0, slowFrom = 0;
+
+function play() {
+  Sound.start();
+  if (Touch.on) {
+    const root = document.documentElement;          // Android は全画面・横向きにする（iPad の全画面は下スワイプで終わってしまうので使わない）
+    if (/Android/.test(navigator.userAgent)) try { root.requestFullscreen?.({ navigationUI: 'hide' })?.then(() => screen.orientation?.lock?.('landscape'))?.catch(() => {}); } catch {}
+    resume();
+    return;
+  }
+  const fail = () => {                            // マウス固定が使えない環境ではドラッグで見回す
+    if (everLocked) $('note').textContent = 'もう一度クリックしてください';
+    else { freeLook = true; resume(); }
+  };
+  if (freeLook || !Render.canvas.requestPointerLock) { freeLook = true; resume(); return; }
+  try { const r = Render.canvas.requestPointerLock(); if (r && r.catch) r.catch(fail); } catch { fail(); }
+}
+function resume() { Game.running = true; last = 0; $('note').textContent = ''; $('menu').hidden = true; $('hud').hidden = false; document.body.classList.add('playing'); }
+function pause() { if (!Game.running) return; Game.running = false; keys.clear(); Touch.clear(); Sound.pause(); document.body.classList.remove('playing'); $('again').hidden = false; $('go').textContent = 'つづける'; $('menu').hidden = false; $('go').focus(); }
+
+function restart() { Player.reset(); Props.spawn(); Game.hits = []; Game.best = 0; }
+function lookBy(dx, dy, k) {
+  Player.yaw -= dx * k * Game.sens;
+  Player.pitch = clamp(Player.pitch - dy * k * Game.sens, -1.55, 1.55);
+}
+
+document.addEventListener('pointerlockchange', () => {
+  if (document.pointerLockElement) { everLocked = true; resume(); } else if (!freeLook) pause();
+});
+document.addEventListener('mousemove', (e) => {
+  if (!Game.running || Touch.on || (freeLook && !drag)) return;
+  lookBy(e.movementX, e.movementY, 0.0022);
+});
+document.addEventListener('mousedown', (e) => { if (!Game.running || Touch.on) return; drag = true; if (e.button === 0) input.hitPressed = true; });
+document.addEventListener('mouseup', () => { drag = false; });
+document.addEventListener('contextmenu', (e) => e.preventDefault());
+window.addEventListener('blur', () => { if (!Touch.on) pause(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+document.addEventListener('keydown', (e) => {
+  if (!Game.running || e.metaKey) return;
+  if (e.code === 'Escape') { pause(); return; }
+  if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
+  if (e.repeat) return;
+  keys.add(e.code);
+  if (e.code === 'Space') input.jumpPressed = true;
+  if (e.code.startsWith('Shift')) input.dashPressed = true;
+  if (e.code === 'KeyF') input.hitPressed = true;
+  if (e.code === 'KeyM') Sound.toggle();
+  if (e.code === 'KeyR') restart();
+});
+document.addEventListener('keyup', (e) => keys.delete(e.code));
+
+function loop(now) {
+  requestAnimationFrame(loop);
+  const dt = last ? (now - last) / 1000 : 1 / 60;
+  last = now;
+  if (Game.running) {
+    Game.update(dt);
+    if (dt < 0.08) slow = damp(slow, dt, 1, dt);  // 重い時は解像度を自動で下げる（裏に回った時の間引きは無視）
+    if (slow > 0.021 && Render.scale > 0.5 && slowFrom >= 0) {
+      slowFrom = slowFrom || slow;
+      if (Render.scale < 0.75 && slow > slowFrom * 0.9) { Render.scale = 1; slowFrom = -1; }   // 下げても速くならない（省電力の30fps制限など）なら元に戻す
+      else { Render.scale -= 0.1; slow = 0.016; }
+    }
+  }
+  Game.draw();
+}
+
+function boot() {
+  World.build(); Props.spawn(); Player.reset();
+  try { if (!Render.init($('view'))) throw new Error('WebGL2 を使えません'); }
+  catch (e) { console.error(e); $('note').textContent = 'このブラウザでは3D表示を使えません。最新の Chrome か Safari で開いてください。'; $('go').disabled = true; return; }
+  Game.sens = +store.get('sens', 1) || 1;
+  Game.effects = store.get('effects', matchMedia('(prefers-reduced-motion: reduce)').matches ? '0' : '1') === '1';
+  $('sens').value = Game.sens; $('fx').checked = Game.effects;
+  $('sens').addEventListener('input', (e) => { Game.sens = +e.target.value; store.set('sens', Game.sens); });
+  $('fx').addEventListener('change', (e) => { Game.effects = e.target.checked; store.set('effects', Game.effects ? '1' : '0'); });
+  $('go').addEventListener('click', play);
+  $('again').addEventListener('click', () => { restart(); play(); });
+  Touch.init();
+  requestAnimationFrame(loop);
+}
+boot();

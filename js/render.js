@@ -1,0 +1,318 @@
+'use strict';
+// WebGL2 での描画。箱をまとめて描き、漫画風の主線・トーン・影を付ける。
+const STRIDE = 15; // 位置3 半径3 色3 材質1 乱数1 回転4
+
+const VS = `#version 300 es
+layout(location=0) in vec3 aP; layout(location=1) in vec3 aN;
+layout(location=2) in vec3 iP; layout(location=3) in vec3 iH; layout(location=4) in vec3 iC;
+layout(location=5) in vec2 iM; layout(location=6) in vec4 iQ;
+uniform mat4 uVP;
+out vec3 vL; out vec3 vW; out vec3 vNW; flat out vec3 vN; flat out vec3 vH; flat out vec3 vC; flat out vec2 vM;
+vec3 rot(vec4 q, vec3 v){ vec3 t = 2.0*cross(q.xyz,v); return v + q.w*t + cross(q.xyz,t); }
+void main(){ vL = aP*iH; vH = iH; vC = iC; vM = iM; vN = aN; vNW = rot(iQ,aN); vW = iP + rot(iQ,vL); gl_Position = uVP*vec4(vW,1.0); }`;
+
+const FS = `#version 300 es
+precision highp float; precision highp sampler2D;
+in vec3 vL; in vec3 vW; in vec3 vNW; flat in vec3 vN; flat in vec3 vH; flat in vec3 vC; flat in vec2 vM;
+uniform vec3 uEye, uSun; uniform mat4 uLVP; uniform sampler2D uSh; uniform float uTime, uIsland;
+uniform vec4 uMark, uAim; uniform vec4 uHit[8]; uniform float uHitAge[8];
+out vec4 o;
+const vec3 INK = vec3(0.09,0.11,0.21);
+float h1(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
+  return mix(mix(h1(i),h1(i+vec2(1,0)),f.x), mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x), f.y); }
+vec3 horizon(vec3 d){ return mix(vec3(0.99,0.90,0.74), vec3(0.62,0.85,0.90), smoothstep(-0.02,0.30,d.y)); }
+float shadow(vec3 n){
+  vec4 q = uLVP*vec4(vW+n*0.16,1.0); vec3 s = q.xyz*0.5+0.5;
+  if(s.x<0.01||s.x>0.99||s.y<0.01||s.y>0.99||s.z>1.0) return 1.0;
+  // 影の比較は自前で行う（GPU の比較機能は Safari の一部環境で効かない）。3x3 をなめらかに平均
+  s.z -= 0.0005; vec2 p = s.xy*2048.0-0.5; ivec2 b = ivec2(floor(p+0.5)); vec2 f = p+0.5-floor(p+0.5);
+  vec3 wx = vec3(1.0-f.x,1.0,f.x)*0.5, wy = vec3(1.0-f.y,1.0,f.y)*0.5; float sum = 0.0;
+  for(int j=0;j<3;j++) for(int i=0;i<3;i++) sum += wx[i]*wy[j]*step(s.z, texelFetch(uSh,b+ivec2(i-1,j-1),0).r);
+  return sum;
+}
+float ring(vec4 m, float r, float w){ float d = abs(length(vW.xz-m.xz)-r); return (1.0-smoothstep(w,w+0.05+fwidth(d),d))*step(abs(vW.y-m.y),0.35); }
+void main(){
+  vec3 N = normalize(vNW), an = abs(vN); int mat = int(vM.x+0.5);
+  vec2 uv = an.x>0.5 ? vL.zy : an.y>0.5 ? vL.xz : vL.xy;
+  vec2 hs = an.x>0.5 ? vH.zy : an.y>0.5 ? vH.xz : vH.xy;
+  vec2 fw2 = fwidth(uv); float fw = max(max(fw2.x,fw2.y),1e-5);
+  float dist = length(vW-uEye); vec3 dir = (vW-uEye)/dist;
+  vec3 col = vC; float ink = 0.0;
+
+  if(mat==1 && an.y<0.5){
+    float fromTop = hs.y-uv.y;
+    vec2 g = vec2((uv.x+hs.x)/(2.0*hs.x)*floor(2.0*hs.x/2.7), fromTop/3.4 - 0.5);
+    vec2 id = floor(g), f = fract(g); float sty = fract(vM.y*7.31);
+    vec2 a = sty<0.35 ? vec2(0.02,0.30) : sty<0.7 ? vec2(0.20,0.22) : vec2(0.32,0.10);
+    vec2 e = fw2/vec2(2.7,3.4)+0.015;
+    vec2 m = smoothstep(a-e,a+e,f)*(1.0-smoothstep(1.0-a-e,1.0-a+e,f));
+    float win = m.x*m.y*step(0.0,g.y)*step(1.0,uv.y+hs.y);
+    float area = (1.0-2.0*a.x)*(1.0-2.0*a.y);
+    float r = h1(id+floor(vM.y*97.0));
+    vec3 glass = mix(vec3(0.24,0.42,0.55), vec3(0.45,0.68,0.76), step(0.55,r));
+    glass = mix(glass, vec3(0.99,0.80,0.42), step(0.93,r));
+    glass += 0.16*step(0.78,fract((f.x+f.y)*0.6+r))*step(r,0.8);
+    float far = smoothstep(0.25,1.1,fw);
+    col = mix(mix(col,glass,win), mix(col,vec3(0.36,0.56,0.66),area*0.8), far);
+    vec3 acc = sty<0.25 ? vec3(0.93,0.29,0.18) : sty<0.5 ? vec3(0.10,0.56,0.58) : sty<0.75 ? vec3(0.98,0.77,0.20) : vec3(0.20,0.25,0.42);
+    col = mix(col, acc, 1.0-smoothstep(1.3-fw,1.3+fw,fromTop));
+    ink = max(ink, (1.0-smoothstep(0.03,0.03+fw,abs(fromTop-1.3)))*0.8);
+  } else if(mat==2){
+    vec2 q = vW.xz; float edge = max(abs(q.x),abs(q.y));
+    if(edge>uIsland){
+      float n = vn(q*0.11+vec2(uTime*0.25,uTime*0.1))+0.5*vn(q*0.27-vec2(uTime*0.3,0.0));
+      col = mix(vec3(0.10,0.52,0.62), vec3(0.18,0.66,0.72), step(0.8,n));
+      float wv = abs(n-0.78); col = mix(col, vec3(0.95,0.98,0.95), (1.0-smoothstep(0.015,0.03+fw*0.2,wv))*(1.0-smoothstep(0.2,1.2,fw)));
+      col = mix(col, vec3(0.97), 1.0-smoothstep(1.0,1.4,edge-uIsland-0.6*sin(uTime+q.x*0.2+q.y*0.2)));
+    } else {
+      col = vec3(0.42,0.45,0.53);
+      vec2 s = abs(fract(q/58.0)-0.5)*58.0;                 // 道路の中心線からの距離
+      vec2 al = q.yx; float lw = 0.12+fw*0.4;
+      bool cross_ = s.x<7.0 && s.y<7.0;
+      if(!cross_){
+        bool onX = s.x<7.0; float c = onX?s.x:s.y, a = onX?q.y:q.x, t = onX?s.y:s.x;
+        float dash = step(0.5,fract(a/6.0))*(1.0-smoothstep(lw,lw+fw,c));
+        float zebra = step(7.8,t)*step(t,11.0)*step(0.5,fract(c/1.5+0.1))*step(c,6.2);
+        col = mix(col, vec3(0.95,0.94,0.88), max(dash*step(12.5,t),zebra)*(1.0-smoothstep(0.6,2.0,fw)));
+      }
+      ink = 1.0-smoothstep(0.1,0.1+fw,abs(edge-uIsland));
+    }
+  } else if(mat==3){
+    float a = atan(uv.y+hs.y*0.6, uv.x); float s = step(0.5,fract(a*3.5));
+    col = mix(vC, vec3(0.98,0.95,0.86), s);
+    col = mix(col, INK, 1.0-smoothstep(hs.y*0.42,hs.y*0.42+fw,length(uv+vec2(0,hs.y*0.6))));
+  }
+
+  if(mat==0 && an.y>0.5 && hs.x>21.0){                       // 歩道・広場の石畳
+    vec2 t = abs(fract(uv/2.75)-0.5)*2.75; float j = 1.375-max(t.x,t.y);
+    vec2 id = floor(uv/2.75); col *= 0.95+0.07*step(0.5,h1(id+vM.y*50.0));
+    ink = max(ink,(1.0-smoothstep(0.02,0.02+fw,j))*0.3*(1.0-smoothstep(0.15,0.6,fw)));
+  }
+
+  // 主線
+  if(mat!=2 && mat!=5){
+    vec2 ed = hs-abs(uv); float e = min(ed.x,ed.y), w = min(max(0.045,1.1*fw), 0.4*min(hs.x,hs.y));
+    ink = max(ink, 1.0-smoothstep(w,w+fw,e));
+  }
+
+  // 光は2段階。影の中に網点トーン
+  float ndl = dot(N,uSun);
+  float lit = mat==5 ? 1.0 : smoothstep(0.02,0.08,ndl)*shadow(N);
+  vec3 shade = col*vec3(0.56,0.60,0.80);
+  float dots = length(fract(mat2(0.707,-0.707,0.707,0.707)*uv/0.42)-0.5);
+  float tone = (1.0-smoothstep(0.26,0.26+fw*3.0,dots))*(1.0-smoothstep(0.04,0.14,fw));
+  shade *= 1.0-0.16*tone;
+  col = mix(shade, col*(N.y>0.5?1.04:0.97), lit);
+
+  if(N.y>0.5 && mat!=5){
+    for(int i=0;i<8;i++){                                    // 着地のひび割れ
+      vec2 d = vW.xz-uHit[i].xz; float l = length(d), R = uHit[i].w;
+      if(R<=0.0 || l>R || abs(vW.y-uHit[i].y)>0.3) continue;
+      float seed = float(i)*7.0, c = 0.0, at = atan(d.y,d.x)/6.2832;
+      for(int j=0;j<2;j++){                                  // 折れ線のひび。2周目は外側の細い枝
+        float k = j==0?9.0:17.0, st = R*0.085, q = l/st+float(j)*0.5, si = floor(q);
+        float z0 = h1(vec2(si,seed+float(j))), z1 = h1(vec2(si+1.0,seed+float(j)));
+        float aa = fract(at+(mix(z0,z1,fract(q))-0.5)*0.07)*k, id = floor(aa);
+        float ln = R*(0.45+0.55*h1(vec2(id,seed+3.0))), from = j==0?0.0:R*0.3;
+        float w = (j==0?0.011:0.006)*R*max(0.0,1.0-l/ln);
+        float ray = abs(fract(aa)-0.5)/k*6.2832*l;
+        c = max(c,(1.0-smoothstep(w,w+fw,ray))*step(l,ln)*step(from,l)*step(j==0?0.0:0.45,h1(vec2(id,seed+5.0))));
+      }
+      ink = max(ink, c*(1.0-smoothstep(9.0,12.0,uHitAge[i])));
+    }
+    if(uMark.w>1.5){ float r = 0.7+uMark.w*0.018; col = mix(col, vec3(0.95,0.25,0.15), max(ring(uMark,r,0.05+uMark.w*0.0025), ring(uMark,0.0,0.12+uMark.w*0.003))); }
+    if(uAim.w>0.0) col = mix(col, vec3(1.0,0.82,0.15), max(ring(uAim,1.6+0.2*sin(uTime*12.0),0.22), ring(uAim,0.0,0.35)));
+  }
+  float fog = 1.0-exp(-pow(dist/620.0,1.7));
+  col = mix(col, INK, ink*(1.0-smoothstep(120.0,650.0,dist)*0.85));
+  o = vec4(mix(col, horizon(dir), fog), 1.0);
+}`;
+
+const QUAD_VS = `#version 300 es
+out vec2 v; void main(){ v = vec2(gl_VertexID==1?3.0:-1.0, gl_VertexID==2?3.0:-1.0); gl_Position = vec4(v,0.9999,1.0); }`;
+
+const SKY_FS = `#version 300 es
+precision highp float; in vec2 v; out vec4 o; uniform vec3 uR,uU,uF,uSun; uniform vec2 uTan; uniform float uTime;
+float h1(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
+  return mix(mix(h1(i),h1(i+vec2(1,0)),f.x), mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x), f.y); }
+float fbm(vec2 p){ return vn(p)*0.5+vn(p*2.1+3.0)*0.28+vn(p*4.3+9.0)*0.14+vn(p*8.9)*0.08; }
+void main(){
+  vec3 d = normalize(uF+uR*v.x*uTan.x+uU*v.y*uTan.y);
+  vec3 c = mix(vec3(0.99,0.90,0.74), vec3(0.62,0.85,0.90), smoothstep(-0.02,0.30,d.y));
+  c = mix(c, vec3(0.16,0.55,0.80), smoothstep(0.2,0.95,d.y));
+  float s = dot(d,uSun); c = mix(c, vec3(1.0,0.97,0.82), smoothstep(0.9955,0.9962,s)*0.95+0.35*smoothstep(0.96,1.0,s));
+  if(d.y>0.02){
+    vec2 p = d.xz/(d.y+0.18)*1.5+uTime*0.006; float n = fbm(p), m = fbm(p+uSun.xz*0.16);
+    float a = smoothstep(0.53,0.545,n)*smoothstep(0.03,0.16,d.y);
+    c = mix(c, mix(vec3(1.0,0.99,0.95), vec3(0.74,0.84,0.92), smoothstep(0.56,0.575,m)), a);
+  }
+  o = vec4(c,1.0);
+}`;
+
+// 集中線
+const LINE_FS = `#version 300 es
+precision highp float; in vec2 v; out vec4 o; uniform vec2 uC; uniform float uA, uAspect, uSeed;
+float h(float n){ return fract(sin(n*91.17+uSeed*13.7)*43758.5453); }
+void main(){
+  vec2 d = (v-uC)*vec2(uAspect,1.0); float r = length(d)/length(vec2(uAspect,1.0)), a = atan(d.y,d.x)/6.28318+0.5, out_ = 0.0;
+  for(int k=0;k<2;k++){
+    float n = k==0?90.0:143.0, i = floor(a*n), f = abs(fract(a*n)-0.5)*2.0, q = h(i+float(k)*500.0);
+    float start = mix(0.75,0.30,uA)+h(i*3.1+float(k))*0.45, w = clamp((r-start)*1.3,0.0,0.8);
+    float on = step(1.0-(0.25+uA*0.45),q)*step(0.01,w);
+    out_ = max(out_, (1.0-smoothstep(w*0.75,w,f))*on);
+  }
+  float edge = smoothstep(0.35,0.9,length(v));
+  o = vec4(vec3(0.99,0.98,0.95), out_*edge*min(1.0,uA*1.6)*0.85);
+}`;
+
+const Render = {
+  scale: 1, shots: 0,
+
+  init(canvas) {
+    const gl = this.gl = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
+    if (!gl) return false;
+    this.canvas = canvas;
+    this.box = this.program(VS, FS);
+    this.depth = this.program(VS, '#version 300 es\nprecision lowp float; void main(){}');
+    this.sky = this.program(QUAD_VS, SKY_FS);
+    this.lines = this.program(QUAD_VS, LINE_FS);
+    this.empty = gl.createVertexArray();
+
+    const data = [];
+    for (let a = 0; a < 3; a++) for (const s of [-1, 1]) {
+      const u = (a + 1) % 3, w = (a + 2) % 3, n = [0, 0, 0]; n[a] = s;
+      for (const [i, j] of s > 0 ? [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]] : [[-1, -1], [1, 1], [1, -1], [-1, -1], [-1, 1], [1, 1]]) {
+        const p = [0, 0, 0]; p[a] = s; p[u] = i; p[w] = j;
+        data.push(...p, ...n);
+      }
+    }
+    this.cube = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.cube);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
+
+    const rnd = makeRng(3), st = new Float32Array(World.boxes.length * STRIDE);
+    World.boxes.forEach((b, i) => st.set([b.x, b.y, b.z, b.hx, b.hy, b.hz, ...b.color, b.mat, rnd(), 0, 0, 0, 1], i * STRIDE));
+    this.statics = this.batch(st, gl.STATIC_DRAW); this.statics.n = World.boxes.length;
+    this.dyn = new Float32Array(3000 * STRIDE);
+    this.dynamics = this.batch(this.dyn, gl.DYNAMIC_DRAW);
+
+    this.shTex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, this.shTex);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, 2048, 2048);
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    this.shFbo = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.shFbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, this.shTex, 0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+
+    this.sun = V.norm([0.5, 0.78, 0.42]);
+    return true;
+  },
+
+  program(vs, fs) {
+    const gl = this.gl, p = gl.createProgram();
+    for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+      const sh = gl.createShader(t);
+      gl.shaderSource(sh, s); gl.compileShader(sh);
+      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh));
+      gl.attachShader(p, sh);
+    }
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    const u = {};
+    for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) {
+      const name = gl.getActiveUniform(p, i).name;
+      u[name.replace('[0]', '')] = gl.getUniformLocation(p, name);
+    }
+    return { p, u };
+  },
+
+  batch(data, usage) {
+    const gl = this.gl, vao = gl.createVertexArray(), buf = gl.createBuffer();
+    gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.cube);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0);
+    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12);
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, data, usage);
+    let off = 0;
+    [3, 3, 3, 2, 4].forEach((n, i) => {
+      gl.enableVertexAttribArray(i + 2); gl.vertexAttribPointer(i + 2, n, gl.FLOAT, false, STRIDE * 4, off * 4); gl.vertexAttribDivisor(i + 2, 1);
+      off += n;
+    });
+    gl.bindVertexArray(null);
+    return { vao, buf, n: 0 };
+  },
+
+  begin() { this.count = 0; },
+  push(x, y, z, hx, hy, hz, c, mat, q) {
+    if (this.count >= 3000) return;
+    const d = this.dyn; let i = this.count++ * STRIDE;
+    d[i++] = x; d[i++] = y; d[i++] = z; d[i++] = hx; d[i++] = hy; d[i++] = hz; d[i++] = c[0]; d[i++] = c[1]; d[i++] = c[2];
+    d[i++] = mat; d[i++] = 0.5; d[i++] = q[0]; d[i++] = q[1]; d[i++] = q[2]; d[i] = q[3];
+  },
+
+  resize() {
+    const c = this.canvas, r = Math.min(window.devicePixelRatio || 1, 2) * this.scale;
+    const w = Math.max(1, Math.round(c.clientWidth * r)), h = Math.max(1, Math.round(c.clientHeight * r));
+    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+  },
+
+  // cam: {p, right, up, fwd, fov} / fx: {mark, aim, hits, speed, focus}。shadowOnly は影にだけ描く数
+  frame(cam, fx, time, shadowOnly) {
+    const gl = this.gl, A = this.sun;
+    this.resize();
+    const W = this.canvas.width, H = this.canvas.height, aspect = W / H;
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.dynamics.buf);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.dyn, 0, this.count * STRIDE);
+
+    const lr = V.norm(V.cross([0, 1, 0], A)), lu = V.cross(A, lr), ext = 130, tex = 2 * ext / 2048;
+    const a = Math.round(V.dot(cam.p, lr) / tex) * tex, b = Math.round(V.dot(cam.p, lu) / tex) * tex, c = V.dot(cam.p, A);
+    const center = [0, 1, 2].map((i) => lr[i] * a + lu[i] * b + A[i] * c);
+    const lvp = M4.mul(M4.ortho(ext, ext, 420), M4.view(lr, lu, A.map((x) => -x), center));
+
+    gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); gl.disable(gl.BLEND); gl.depthMask(true);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.shFbo);
+    gl.viewport(0, 0, 2048, 2048); gl.clear(gl.DEPTH_BUFFER_BIT);
+    gl.useProgram(this.depth.p); gl.uniformMatrix4fv(this.depth.u.uVP, false, lvp);
+    gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2);
+    this.draw(this.statics, this.statics.n); this.draw(this.dynamics, this.count);
+    gl.disable(gl.POLYGON_OFFSET_FILL);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+
+    gl.viewport(0, 0, W, H); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    const vp = M4.mul(M4.perspective(cam.fov, aspect, 0.08, 2600), M4.view(cam.right, cam.up, cam.fwd, cam.p));
+    const u = this.box.u;
+    gl.useProgram(this.box.p);
+    gl.uniformMatrix4fv(u.uVP, false, vp); gl.uniformMatrix4fv(u.uLVP, false, lvp);
+    gl.uniform3fv(u.uEye, cam.p); gl.uniform3fv(u.uSun, A); gl.uniform1f(u.uTime, time); gl.uniform1f(u.uIsland, ISLAND); gl.uniform1i(u.uSh, 0);
+    gl.uniform4fv(u.uMark, fx.mark); gl.uniform4fv(u.uAim, fx.aim); gl.uniform4fv(u.uHit, fx.hits); gl.uniform1fv(u.uHitAge, fx.ages);
+    gl.bindTexture(gl.TEXTURE_2D, this.shTex);
+    this.draw(this.statics, this.statics.n); this.draw(this.dynamics, this.count - shadowOnly);
+
+    const tan = Math.tan(cam.fov / 2);
+    gl.bindVertexArray(this.empty);
+    gl.depthFunc(gl.LEQUAL); gl.depthMask(false); gl.disable(gl.CULL_FACE);
+    gl.useProgram(this.sky.p);
+    const s = this.sky.u;
+    gl.uniform3fv(s.uR, cam.right); gl.uniform3fv(s.uU, cam.up); gl.uniform3fv(s.uF, cam.fwd); gl.uniform3fv(s.uSun, A);
+    gl.uniform2f(s.uTan, tan * aspect, tan); gl.uniform1f(s.uTime, time);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    if (fx.lines > 0.02) {
+      const f = fx.focus, z = Math.max(0.35, V.dot(f, cam.fwd));
+      const cx = clamp(V.dot(f, cam.right) / z / (tan * aspect), -0.7, 0.7), cy = clamp(V.dot(f, cam.up) / z / tan, -0.7, 0.7);
+      gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      gl.useProgram(this.lines.p);
+      const l = this.lines.u;
+      gl.uniform2f(l.uC, cx, cy); gl.uniform1f(l.uA, fx.lines); gl.uniform1f(l.uAspect, aspect); gl.uniform1f(l.uSeed, Math.floor(time * 18) % 50);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    gl.depthMask(true); gl.depthFunc(gl.LESS);
+  },
+
+  draw(b, n) { this.gl.bindVertexArray(b.vao); this.gl.drawArraysInstanced(this.gl.TRIANGLES, 0, 36, n); },
+};
