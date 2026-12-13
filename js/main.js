@@ -297,7 +297,15 @@ function menuText() {
   $('result').hidden = !over;
   $('result').textContent = `Level ${n} ・ 撃破 ${Enemies.kills}体 ・ これまでの最高 Level ${Math.max(n, +store.get('bestLevel', 0))}`;
   $('go').textContent = over ? `Level ${n} からもう一度` : everPlayed ? 'つづける' : 'はじめる';
-  $('mode').textContent = n ? 'Level 0 で練習する' : '練習をとばして Level 1 へ';
+  const top = clamp(Math.max(n, +store.get('bestLevel', 0)), 10, 50);   // 10 までは最初から選べる。その先は進んだ所まで
+  $('levels').replaceChildren(...Array.from({ length: top + 1 }, (_, i) => {
+    const b = document.createElement('button');
+    b.textContent = i || '練習'; b.setAttribute('aria-label', i ? `Level ${i} から始める` : '練習（Level 0）から始める');
+    b.classList.toggle('boss', i > 0 && i % BOSS.every === 0);
+    if (i === n) b.setAttribute('aria-current', 'true');
+    b.addEventListener('click', () => { restart(i); play(); });
+    return b;
+  }));
 }
 function gameOver() {
   pause();
@@ -362,8 +370,6 @@ function boot() {
   $('fx').addEventListener('change', (e) => { Game.effects = e.target.checked; store.set('effects', Game.effects ? '1' : '0'); });
   $('go').addEventListener('click', play);
   $('again').addEventListener('click', () => { restart(); play(); });
-  $('mode').addEventListener('click', () => { restart(Level.n ? 0 : 1); play(); });
-  $('duel').addEventListener('click', () => { restart(BOSS.every); play(); });
   Touch.init();
   requestAnimationFrame(loop);
 }
