@@ -20,11 +20,13 @@ const Player = {
     Object.assign(this, {
       p: [0, 1.15, 14], v: [0, 0, 0], yaw: 0, pitch: 0.03, grounded: true, airTime: 0, fallFrom: 0,
       charging: false, charge: 0, canDouble: true, dashes: TUNE.dashes, dashT: 0, dashDir: null, slamming: false,
-      wall: null, wallStamina: TUNE.wallTime, wallCool: 0, eye: 0, stepDist: 0, jumpGrace: 0,
+      wall: null, wallStamina: TUNE.wallTime, wallCool: 0, eye: 0, stepDist: 0, jumpGrace: 0, was: [0, 1.15, 14],
     });
   },
 
-  look() { const c = Math.cos(this.pitch); return [-Math.sin(this.yaw) * c, Math.sin(this.pitch), -Math.cos(this.yaw) * c]; },
+  // 体の中心。描く瞬間に合わせて前後のステップの間をとる（動きのカクつきを消す）
+  at(k) { return this.p.map((x, i) => Math.abs(x - this.was[i]) > 2 ? x : lerp(this.was[i], x, k)); },
+  look() { if (View.bird) return [-Math.sin(View.face), 0, -Math.cos(View.face)]; const c = Math.cos(this.pitch); return [-Math.sin(this.yaw) * c, Math.sin(this.pitch), -Math.cos(this.yaw) * c]; },
   wish(input) {
     const f = input.f, r = input.r, s = Math.sin(this.yaw), c = Math.cos(this.yaw);
     const x = -s * f + c * r, z = -c * f - s * r, l = Math.hypot(x, z);
@@ -135,6 +137,7 @@ const Player = {
 
   step(dt, input) {
     const w = this.wish(input), moving = w[0] || w[2], v = this.v;
+    this.was = this.p.slice();
     this.wallCool -= dt; this.jumpGrace -= dt;
     this.eye = damp(this.eye, 0, 12, dt);
 
@@ -151,7 +154,7 @@ const Player = {
       } else this.jump(input);
     }
     if (input.dashPressed && !this.grounded && this.dashes > 0) {
-      this.dashes--; this.dashT = TUNE.dashTime; this.dashDir = this.look(); this.slamming = false; this.wall = null; this.wallCool = 0.1;
+      this.dashes--; this.dashT = TUNE.dashTime; const go = View.bird && moving ? w : this.look(); this.dashDir = go.slice(); this.slamming = false; this.wall = null; this.wallCool = 0.1;
       Game.onDash();
     }
     if (input.hitPressed) {
@@ -234,7 +237,7 @@ const Player = {
   airJump(w) {
     const n = this.wallCool <= 0.1 && this.findWall(w);
     if (n) {                                          // 壁キック
-      const l = this.look();
+      const l = View.bird && (w[0] || w[2]) ? w : this.look();
       this.setV([n[0] * 17 + l[0] * 9, 25, n[2] * 17 + l[2] * 9]);
       this.wall = null; this.wallCool = 0.28; this.wallStamina = TUNE.wallTime; this.canDouble = true; this.slamming = false;
       this.dashes = TUNE.dashes;
@@ -253,7 +256,7 @@ const Player = {
     if (!moving || this.wallCool > 0 || this.wallStamina <= 0 || this.airTime < 0.1) return;
     const n = this.findWall(w);
     if (!n || V.dot(n, w) > 0.25) return;
-    const l = this.look(), into = -V.dot(l, n);
+    const l = View.bird ? w : this.look(), into = -V.dot(l, n);
     const d = V.norm([l[0] + n[0] * into, l[1] + Math.max(0, into) * 0.9, l[2] + n[2] * into]);
     if (!was) { this.wallSpeed = clamp(V.len(this.v), TUNE.wallRun, 45); Game.onWallStart(); }
     this.wall = n;

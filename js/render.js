@@ -14,8 +14,8 @@ void main(){ vL = aP*iH; vH = iH; vC = iC; vM = iM; vN = aN; vNW = rot(iQ,aN); v
 const FS = `#version 300 es
 precision highp float; precision highp sampler2D;
 in vec3 vL; in vec3 vW; in vec3 vNW; flat in vec3 vN; flat in vec3 vH; flat in vec3 vC; flat in vec2 vM;
-uniform vec3 uEye, uSun; uniform mat4 uLVP; uniform sampler2D uSh; uniform float uTime, uIsland;
-uniform vec4 uMark, uAim; uniform vec4 uHit[8]; uniform float uHitAge[8];
+uniform vec3 uEye, uSun; uniform mat4 uLVP; uniform sampler2D uSh; uniform float uTime, uIsland, uDot;
+uniform vec4 uMark, uAim, uCut; uniform vec4 uHit[8]; uniform float uHitAge[8];
 out vec4 o;
 const vec3 INK = vec3(0.09,0.11,0.21);
 float h1(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
@@ -38,6 +38,12 @@ void main(){
   vec2 hs = an.x>0.5 ? vH.zy : an.y>0.5 ? vH.xz : vH.xy;
   vec2 fw2 = fwidth(uv); float fw = max(max(fw2.x,fw2.y),1e-5);
   float dist = length(vW-uEye); vec3 dir = (vW-uEye)/dist;
+  if(uCut.w>0.0 && mat!=2 && vW.y>uCut.y+0.7){                // 鳥瞰：主人公の手前をさえぎる建物を、網点で透かす
+    vec3 a = uCut.xyz+vec3(0,1,0)-uEye; float L = length(a), t = dot(vW-uEye,a)/L, r = length(vW-uEye-a/L*t)/max(t,0.1);
+    float k = smoothstep(uCut.w*1.12,uCut.w*0.88,r)*smoothstep(L-0.5,L-2.0,t);
+    vec2 g = mat2(0.707,-0.707,0.707,0.707)*gl_FragCoord.xy/uDot;
+    if(k>0.0 && length(fract(g)-0.5) > mix(0.75,-0.1,k)) discard;
+  }
   vec3 col = vC; float ink = 0.0;
 
   if(mat==1 && an.y<0.5){
@@ -180,6 +186,7 @@ void main(){
   for(int i=0;i<32;i++) probe(0.12*(pow(1.29,float(i))-1.0), q, d, best, at);          // 大まかに探して
   float mid = at+0.12;
   for(int i=-4;i<5;i++) probe(mid*pow(1.055,float(i))-0.12, q, d, best, at);            // その周りを細かく見る
+  float b = dot(uD,d); if(abs(b)<0.97) probe((b*dot(q,d)-dot(q,uD))/(1.0-b*b), q, d, best, at);   // 横から見た時もつながって見えるように
   vec2 c = vec2(dot(q+uD*uLen,uR), dot(q+uD*uLen,uU))/max(dot(q+uD*uLen,uF),0.01)/uTan;
   float a = atan(v.y-c.y,(v.x-c.x)*uTan.x/uTan.y);
   float spike = uLen<=0.0 ? 1.0 : 0.6+3.0*smoothstep(6.0,20.0,at);       // 先端は火花のように尖らせる
@@ -294,7 +301,7 @@ const Render = {
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.dyn, 0, this.count * STRIDE);
 
     const lr = V.norm(V.cross([0, 1, 0], A)), lu = V.cross(A, lr), ext = 130, tex = 2 * ext / 2048;
-    const a = Math.round(V.dot(cam.p, lr) / tex) * tex, b = Math.round(V.dot(cam.p, lu) / tex) * tex, c = V.dot(cam.p, A);
+    const at = cam.focus || cam.p, a = Math.round(V.dot(at, lr) / tex) * tex, b = Math.round(V.dot(at, lu) / tex) * tex, c = V.dot(at, A);
     const center = [0, 1, 2].map((i) => lr[i] * a + lu[i] * b + A[i] * c);
     const lvp = M4.mul(M4.ortho(ext, ext, 420), M4.view(lr, lu, A.map((x) => -x), center));
 
@@ -315,7 +322,9 @@ const Render = {
     gl.uniform3fv(u.uEye, cam.p); gl.uniform3fv(u.uSun, A); gl.uniform1f(u.uTime, time); gl.uniform1f(u.uIsland, ISLAND); gl.uniform1i(u.uSh, 0);
     gl.uniform4fv(u.uMark, fx.mark); gl.uniform4fv(u.uAim, fx.aim); gl.uniform4fv(u.uHit, fx.hits); gl.uniform1fv(u.uHitAge, fx.ages);
     gl.bindTexture(gl.TEXTURE_2D, this.shTex);
-    this.draw(this.statics, this.statics.n); this.draw(this.dynamics, this.count - shadowOnly);
+    gl.uniform4fv(u.uCut, fx.cut); gl.uniform1f(u.uDot, 7 * H / Math.max(1, this.canvas.clientHeight));
+    this.draw(this.statics, this.statics.n);
+    gl.uniform4f(u.uCut, 0, 0, 0, 0); this.draw(this.dynamics, this.count - shadowOnly);
 
     const tan = Math.tan(cam.fov / 2);
     gl.bindVertexArray(this.empty);

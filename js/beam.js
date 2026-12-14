@@ -47,10 +47,26 @@ const Beam = {
   live(t) { return !!t && (t.item ? t.t < 25 && Game.hp < 100 : Enemies.alive(t)); },
   mid(t) { return t.item ? t.p : Enemies.center(t); },
 
+  // 鳥瞰：まわり全部から、近い敵を狙う。進む方向にいる敵を少し優先
+  findAround() {
+    const o = this.eye(), f = Player.look(), found = [];
+    const add = (e, c, extra) => {
+      const s = Game.toScreen(c), d = [c[0] - o[0], c[1] - o[1], c[2] - o[2]], l = V.len(d), n = V.norm(d);
+      if (l > BEAM.lockRange || (e.kind !== 'boss' && l > 22 && (!s || Math.abs(s.x) > 1 || Math.abs(s.y) > 1))) return;
+      found.push({ e, n, l, score: l * 0.03 - V.dot(n, f) * 0.35 + extra - (e === this.target ? 0.15 : 0) + (this.on && this.hurt.has(e) ? 9 : 0) });
+    };
+    for (const e of Enemies.list) if (Enemies.alive(e)) add(e, Enemies.center(e), 0);
+    if (Game.hp < 100) for (const i of Items.list) add(i, i.p, 0.6);
+    found.sort((p, q) => p.score - q.score);
+    const hit = found.find((h) => this.cast(o, h.n, h.l) >= h.l - 0.6);
+    return hit ? hit.e : null;
+  },
+
   // 射程内で画面に映っている敵から、照準にいちばん近いものを自動で狙う（建物の陰の敵は除く）
   findTarget() {
     const o = this.eye(), cam = Game.cam, found = [];
     if (!cam) return null;
+    if (View.bird) return this.findAround();
     for (const e of Enemies.list) {
       if (!Enemies.alive(e)) continue;
       const c = Enemies.center(e), s = Game.toScreen(c);

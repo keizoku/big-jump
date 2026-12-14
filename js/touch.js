@@ -19,7 +19,7 @@ const Touch = {
   setMode(on) { this.on = on; document.body.classList.toggle('touch', on); },
 
   down(e) {
-    if (!Game.running) return;
+    if (!Game.running || e.target.closest('#pause, #eye')) return;   // この2つは普通のボタンとして扱う
     e.preventDefault();
     const b = e.target.closest('[data-b]'), used = [...this.fingers.values()].some((f) => f.kind === 'stick');
     const kind = b ? b.dataset.b : e.clientX < innerWidth * 0.45 && !used ? 'stick' : 'look';
@@ -51,6 +51,7 @@ const Touch = {
     }
     // ボタンを押したまま指を動かしても視点が動く（溜めながら狙える）
     f.x = e.clientX; f.y = e.clientY;
+    if (View.bird && f.kind !== 'look') return;      // 鳥瞰では、ボタンの上で指がずれても向きを変えない
     lookBy(dx, dy, 0.0058);
   },
 

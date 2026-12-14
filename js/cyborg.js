@@ -17,7 +17,7 @@ const Cyborg = {
 
   // ゆるい弧を描いて滑る。刃が届く所では、まわりを回りながら隙をうかがう
   glide(e, face, flat, dt) {
-    const c = Game.cam, seen = c && (e.p[0] - c.eye[0]) * c.fwd[0] + (e.p[2] - c.eye[2]) * c.fwd[2] > 0.5 * flat;
+    const c = View.bird ? { eye: Player.p, fwd: Player.look() } : Game.cam, seen = c && (e.p[0] - c.eye[0]) * c.fwd[0] + (e.p[2] - c.eye[2]) * c.fwd[2] > 0.5 * flat;
     const sp = (CYBORG.speed + Math.min(5, Level.n * 0.4)) * (seen ? 1 : CYBORG.unseen), wait = e.cool > 0 && flat < 10;
     if (!e.side) e.side = Math.random() < 0.5 ? -1 : 1;
     const a = wait ? face + e.side * (1.57 - clamp((flat - 6.5) * 0.3, -0.8, 0.8)) : face + Math.sin(Game.time * 1.1 + e.step) * clamp(flat / 30, 0, 0.6), v = e.gv || [0, 0], k = 1 - Math.exp(-3.5 * dt), f = wait ? 0.55 : 1;

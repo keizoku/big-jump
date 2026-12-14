@@ -159,27 +159,31 @@ const Game = {
 
     const P = Player, sp = V.len(P.v), right = [Math.cos(P.yaw), 0, -Math.sin(P.yaw)], fx = this.effects;
     this.shake = Math.max(0, this.shake - dt * 1.8); this.dip = damp(this.dip, 0, 8, dt);
-    this.roll = damp(this.roll, P.wall ? V.dot(P.wall, right) * -0.22 : fx ? -V.dot(P.v, right) * 0.0012 : 0, 9, dt);
-    this.fov = damp(this.fov, 80 + (fx ? clamp(sp - 10, 0, 80) * 0.36 : 0) - Math.max(P.charge, Beam.charge * 0.7) * 9, 8, dt);
-    this.lines = damp(this.lines, fx ? clamp((sp - 24) / 55, 0, 1) : 0, 10, dt);
+    const still = View.calm || View.bird;             // 酔い止め中は、揺れ・傾き・視野の変化・上下動を止める
+    View.update(dt);
+    this.roll = still ? 0 : damp(this.roll, P.wall ? V.dot(P.wall, right) * -0.22 : fx ? -V.dot(P.v, right) * 0.0012 : 0, 9, dt);
+    this.fov = still ? 80 : damp(this.fov, 80 + (fx ? clamp(sp - 10, 0, 80) * 0.36 : 0) - Math.max(P.charge, Beam.charge * 0.7) * 9, 8, dt);
+    this.lines = damp(this.lines, fx && !still ? clamp((sp - 24) / 55, 0, 1) : 0, 10, dt);
     if (P.grounded) this.bob += Math.hypot(P.v[0], P.v[2]) * dt;
     this.best = Math.max(this.best, P.p[1] - P.hh);
     Sound.update(sp, Math.max(P.charge, Beam.charge));
   },
 
   draw() {
-    const P = Player, t = this.time, sh = this.effects ? this.shake * this.shake : 0, wob = (k) => Math.sin(t * 61 * k + k * 9) * Math.cos(t * 37 + k);
-    const bob = P.grounded && this.effects ? Math.sin(this.bob * 1.3) * 0.035 * clamp(Math.hypot(P.v[0], P.v[2]) / 9, 0, 1) : 0;
-    const yaw = P.yaw + wob(1.1) * sh * 0.03, pitch = P.pitch + wob(1.7) * sh * 0.04, roll = this.roll + (this.dead ? Math.min(1, this.deadT * 1.6) * 0.5 : 0) + wob(0.8) * sh * 0.03;
-    const cp = Math.cos(pitch), fwd = [-Math.sin(yaw) * cp, Math.sin(pitch), -Math.cos(yaw) * cp];
+    const P = Player, t = this.time, still = View.calm || View.bird, at = P.at(clamp(this.acc * 120, 0, 1)), sh = this.effects && !still ? this.shake * this.shake : 0, wob = (k) => Math.sin(t * 61 * k + k * 9) * Math.cos(t * 37 + k);
+    const bob = P.grounded && this.effects && !still ? Math.sin(this.bob * 1.3) * 0.035 * clamp(Math.hypot(P.v[0], P.v[2]) / 9, 0, 1) : 0;
+    const yaw = P.yaw + wob(1.1) * sh * 0.03, pitch = P.pitch + wob(1.7) * sh * 0.04, roll = this.roll + (this.dead && !still ? Math.min(1, this.deadT * 1.6) * 0.5 : 0) + wob(0.8) * sh * 0.03;
+    const cp = Math.cos(pitch); let fwd = [-Math.sin(yaw) * cp, Math.sin(pitch), -Math.cos(yaw) * cp];
     const r0 = [Math.cos(yaw), 0, -Math.sin(yaw)], u0 = V.cross(r0, fwd), c = Math.cos(roll), s = Math.sin(roll);
-    const right = r0.map((x, i) => x * c + u0[i] * s), up = u0.map((x, i) => x * c - r0[i] * s);
-    const eye = [P.p[0] + wob(1.3) * sh * 0.1, P.p[1] + 0.72 + P.eye + bob - this.dip - P.charge * 0.5 - (this.dead ? Math.min(1, this.deadT * 1.6) * 1.1 : 0) + wob(0.6) * sh * 0.15, P.p[2]];
+    let right = r0.map((x, i) => x * c + u0[i] * s), up_ = u0.map((x, i) => x * c - r0[i] * s); let up = up_;
+    let eye = [at[0] + wob(1.3) * sh * 0.1, at[1] + 0.72 + P.eye + bob - this.dip * (still ? 0.2 : 1) - P.charge * (still ? 0.12 : 0.5) - (this.dead ? Math.min(1, this.deadT * 1.6) * 1.1 : 0) + wob(0.6) * sh * 0.15, at[2]];
 
     let fov = this.fov * Math.PI / 180;
     if (Touch.on) fov = Math.min(fov, 2 * Math.atan(Math.tan((this.fov + 26) * Math.PI / 360) / Math.max(1, innerWidth / innerHeight)));   // 横長の画面で広がりすぎないように
+    if (View.bird) { const b = View.camera(); ({ eye, right, up, fwd } = b); fov = b.fov * Math.PI / 180; }
     this.cam = { eye, right, up, fwd, ty: Math.tan(fov / 2), tx: Math.tan(fov / 2) * innerWidth / innerHeight };
     Render.begin();
+    if (View.bird) View.floors();
     for (const b of Props.list) {
       if (!b.car) { Render.push(...b.p, ...b.h, b.color, 0, b.q); continue; }
       const part = (x, y, z, hx, hy, hz, col) => { const o = Q.rot(b.q, [x, y, z]); Render.push(b.p[0] + o[0], b.p[1] + o[1], b.p[2] + o[2], hx, hy, hz, col, 0, b.q); };
@@ -197,21 +201,22 @@ const Game = {
     let aim = [0, 0, 0, 0];
     if (P.charging && P.charge > 0.18) {
       const { path, end } = P.predict(P.launchVelocity(P.charge, input));
-      for (let i = 5; i < path.length; i += 3) { const k = 0.07 + i * 0.0022; Render.push(...path[i], k, k, k, C.yellow, 5, [0, 0, 0, 1]); }
+      for (let i = 5; i < path.length; i += 3) { const k = View.bird ? 0.2 : 0.07 + i * 0.0022; Render.push(...path[i], k, k, k, C.yellow, 5, [0, 0, 0, 1]); }
       if (end) aim = [...end, 1];
     }
 
-    // 自分の影（本体は描かない）
+    if (View.bird) View.body(at, t);
+    // 一人称では、自分の影だけを描く
     const q = Q.yaw(P.yaw), sw = P.grounded ? Math.sin(this.bob * 1.3) * 0.35 * clamp(V.len(P.v) / 9, 0, 1) : 0.25, base = this.count0 = Render.count;
-    for (const [x, y, z, a, b, d] of [[0, 0.68, 0, 0.16, 0.18, 0.16], [0, 0.2, 0, 0.24, 0.3, 0.14], [-0.13, -0.5, sw, 0.1, 0.4, 0.12], [0.13, -0.5, -sw, 0.1, 0.4, 0.12], [-0.34, 0.2, -sw, 0.08, 0.3, 0.1], [0.34, 0.2, sw, 0.08, 0.3, 0.1]]) {
+    if (!View.bird) for (const [x, y, z, a, b, d] of [[0, 0.68, 0, 0.16, 0.18, 0.16], [0, 0.2, 0, 0.24, 0.3, 0.14], [-0.13, -0.5, sw, 0.1, 0.4, 0.12], [0.13, -0.5, -sw, 0.1, 0.4, 0.12], [-0.34, 0.2, -sw, 0.08, 0.3, 0.1], [0.34, 0.2, sw, 0.08, 0.3, 0.1]]) {
       const o = Q.rot(q, [x, y, z]);
       Render.push(P.p[0] + o[0], P.p[1] + o[1], P.p[2] + o[2], a, b, d, C.navy, 0, q);
     }
 
     const fl = World.floorBelow(P.p[0], P.p[1] - P.hh, P.p[2]), hits = new Float32Array(32), ages = new Float32Array(8);
     this.hits.forEach((h, i) => { if (t - h.t < 12) hits.set([...h.p, h.r], i * 4); ages[i] = t - h.t; });
-    Render.frame({ p: eye, right, up, fwd, fov },
-      { mark: [P.p[0], fl, P.p[2], P.grounded ? 0 : P.p[1] - P.hh - fl], aim, hits, ages, lines: this.lines, focus: V.norm(P.v), beam: this.beamView(eye, right, up, fwd, fov) }, t, Render.count - base);
+    Render.frame({ p: eye, right, up, fwd, fov, focus: View.bird && at },
+      { cut: View.bird ? [at[0], P.p[1] - P.hh, at[2], 0.5] : [0, 0, 0, 0], mark: [P.p[0], fl, P.p[2], P.grounded ? 0 : P.p[1] - P.hh - fl], aim, hits, ages, lines: this.lines, focus: V.norm(P.v), beam: this.beamView(eye, right, up, fwd, fov) }, t, Render.count - base);
     this.hud();
   },
 
@@ -221,9 +226,24 @@ const Game = {
     return z < 0.1 ? null : { x: V.dot(d, c.right) / z / c.tx, y: V.dot(d, c.up) / z / c.ty, z };
   },
 
+  // 鳥瞰：場所の札。画面の外なら、その方向のふちに矢印つきで出す
+  birdMark(el, p, name) {
+    const s = this.toScreen(p), P = Player.p, r = this.cam.right, d = [p[0] - P[0], 0, p[2] - P[2]], dx = V.dot(d, r), dy = d[0] * r[2] - d[2] * r[0];
+    const out = !s || Math.abs(s.x) > 0.84 || s.y > 0.5 || s.y < -0.7, l = Math.hypot(d[0], d[2]) || 1;
+    const k = 1 / Math.max(Math.abs(dx) / l / 0.84, Math.abs(dy) / l / (dy > 0 ? 0.42 : 0.66)), x = out ? dx / l * k : s.x, y = out ? dy / l * k : s.y;
+    el.style.transform = `translate(${clamp((x + 1) / 2 * innerWidth, 72, innerWidth - 72)}px, ${(1 - y) / 2 * innerHeight}px)`;
+    el.firstElementChild.textContent = (out ? (Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? '▶ ' : '◀ ') : dy > 0 ? '▲ ' : '▼ ') : '') + name + ' ' + V.len([0, 1, 2].map((i) => p[i] - P[i])).toFixed(0) + 'm';
+  },
+
   // 画面の手前下から伸びるビームと、溜めている間の光の玉
   beamView(eye, right, up, fwd, fov) {
     if (!Beam.on && !(Beam.charging && Beam.charge > 0.06)) return null;
+    if (View.bird) {                                  // 鳥瞰では主人公の手から出る
+      const f = Player.look(), h = [0, 1, 2].map((i) => Player.p[i] + f[i] * 1.1 + (i === 1 ? 0.3 : 0)), e = Beam.eye(), k = Beam.swell();
+      if (!Beam.on) return { o: h, d: f, len: 0, ball: 0.2 + Beam.charge * 0.6, r: 1 };
+      const d = e.map((x, i) => x + Beam.dir[i] * Beam.len - h[i]);
+      return { o: h, d: V.norm(d), len: V.len(d), ball: (0.35 + Beam.c * 0.8) * k, r: Beam.radius() * k };
+    }
     const dn = Math.tan(fov / 2) * 0.75 * (Beam.on ? 1.3 : 0.66), o = eye.map((x, i) => x + fwd[i] * 0.75 - up[i] * dn);
     if (!Beam.on) return { o, d: fwd, len: 0, ball: 0.03 + Beam.charge * 0.075, r: 1 };
     const e = Beam.eye(), end = e.map((x, i) => x + Beam.dir[i] * Beam.len), d = end.map((x, i) => x - o[i]), k = Beam.swell();
@@ -240,6 +260,9 @@ const Game = {
       L.style.setProperty('--s', size + 'px');
       if (this.locked !== e) { this.locked = e; L.firstElementChild.getAnimations().forEach((a) => { a.cancel(); a.play(); }); }
     }
+    const me = View.bird && this.toScreen(P.p);         // 鳥瞰では、溜めの輪を主人公のまわりに出す
+    $('reticle').style.transform = me ? `translate(${me.x / 2 * innerWidth}px, ${-me.y / 2 * innerHeight}px) scale(1.3)` : '';
+    $('tunnel').style.opacity = View.tunnel;
     $('alt').textContent = Math.max(0, P.p[1] - P.hh).toFixed(0);
     $('spd').textContent = (V.len(P.grounded ? [P.v[0], 0, P.v[2]] : P.v) * 3.6).toFixed(0);
     $('best').textContent = this.best.toFixed(0);
@@ -256,9 +279,13 @@ const Game = {
     const cell = en <= CELL.low && !this.dead && Cells.nearest(), mk = $('cell');   // 電池の場所。画面の外なら、ふちに出して向きを知らせる
     if (mk.hidden = !cell) ; else {
       const s = this.toScreen(cell.p), d = [cell.p[0] - this.cam.eye[0], 0, cell.p[2] - this.cam.eye[2]], side = Math.sign(V.dot(d, this.cam.right)) || 1, out = !s || Math.abs(s.x) > 0.86;
+      if (View.bird) this.birdMark(mk, cell.p, '電池'); else {
       mk.style.transform = `translate(${clamp(((out ? side * 0.86 : s.x) + 1) / 2 * innerWidth, 72, innerWidth - 72)}px, ${(1 - (out ? 0 : clamp(s.y, -0.5, 0.45))) / 2 * innerHeight}px)`;
       mk.firstElementChild.textContent = (out && side < 0 ? '◀ ' : '') + '電池 ' + V.len([0, 1, 2].map((i) => cell.p[i] - P.p[i])).toFixed(0) + 'm' + (out && side > 0 ? ' ▶' : '');
+      }
     }
+    const foe = View.lost(); $('foe').hidden = !foe;
+    if (foe) this.birdMark($('foe'), Enemies.center(foe), '敵');
     const g = Level.guide(); $('guide').hidden = !g;
     if (g && set('guide', g)) this.replay($('guide'));
     $('ring').style.strokeDashoffset = 100 - charge * 100;
@@ -295,7 +322,7 @@ function pause() { if (!Game.running) return; Game.running = false; keys.clear()
 
 // level から始める。keep なら撃破数などを引き継ぐ（やられた後のやりなおし）
 function restart(level = Level.n ? 1 : 0, keep = false) {
-  Level.set(level); Player.reset(); Props.spawn(); Beam.reset();
+  Level.set(level); Player.reset(); View.reset(); Props.spawn(); Beam.reset();
   if (keep) Enemies.stage(); else { Enemies.spawn(); Game.best = 0; }
   Shots.list = []; Attacks.list = []; Attacks.waves = []; Items.list = []; Game.hits = []; Game.stars = [];
   Cells.reset(); Level.low = 0;
@@ -326,7 +353,8 @@ function gameOver() {
   if (document.pointerLockElement) document.exitPointerLock();
 }
 function lookBy(dx, dy, k) {
-  Player.yaw -= dx * k * Game.sens;
+  Player.yaw -= dx * k * Game.sens * (View.bird ? 0.7 : 1);
+  if (View.bird) return;
   Player.pitch = clamp(Player.pitch - dy * k * Game.sens, -1.55, 1.55);
 }
 
@@ -353,6 +381,7 @@ document.addEventListener('keydown', (e) => {
   if (e.code === 'KeyF') input.hitPressed = true;
   if (e.code === 'KeyE') input.beamPressed = true;
   if (e.code === 'KeyM') Sound.toggle();
+  if (e.code === 'KeyV') View.set(!View.bird);
   if (e.code === 'KeyR') restart();
 });
 document.addEventListener('keyup', (e) => keys.delete(e.code));
@@ -382,6 +411,11 @@ function boot() {
   $('sens').value = Game.sens; $('fx').checked = Game.effects;
   $('sens').addEventListener('input', (e) => { Game.sens = +e.target.value; store.set('sens', Game.sens); });
   $('fx').addEventListener('change', (e) => { Game.effects = e.target.checked; store.set('effects', Game.effects ? '1' : '0'); });
+  View.calm = store.get('calm', '1') === '1'; $('calm').checked = View.calm;
+  $('calm').addEventListener('change', (e) => { View.calm = e.target.checked; store.set('calm', View.calm ? '1' : '0'); });
+  View.set(store.get('view', 'first') === 'bird');
+  $('v1').addEventListener('click', () => View.set(false)); $('v2').addEventListener('click', () => View.set(true));
+  $('eye').addEventListener('click', () => View.set(!View.bird));
   $('go').addEventListener('click', play);
   $('again').addEventListener('click', () => { restart(); play(); });
   Touch.init();
