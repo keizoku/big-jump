@@ -55,6 +55,8 @@ const Sound = {
   roar() { this.tone(0.5, 95, 48, 1.1, 'sawtooth'); this.tone(0.3, 140, 60, 0.9, 'square'); this.burst(0.5, 700, 160, 1, 'lowpass'); },
   good() { this.notes([[784, 0], [1175, 0.09]], 0.1, 0.18); },
   levelUp() { this.notes([[523, 0], [659, 0.1], [784, 0.2], [1047, 0.3]], 0.12, 0.3); },
+  cell() { this.notes([[440, 0], [660, 0.06], [990, 0.12]], 0.12, 0.2, 'triangle'); },
+  empty() { this.tone(0.2, 220, 140, 0.09, 'square'); },
   heal() { this.notes([[880, 0], [1320, 0.08]], 0.14, 0.25, 'sine'); },
   hurt() { this.thud(0.8); this.tone(0.25, 420, 110, 0.25, 'sawtooth'); },
   shot(p) { this.tone(0.2 * p, 900, 250, 0.18, 'square'); },

@@ -128,6 +128,7 @@ const Enemies = {
   ko(e, v) {
     if (!this.alive(e)) return;
     if (Level.n && (e.kind === 'big' || Math.random() < (e.kind === 'cyborg' ? 0.4 : 0.08))) Items.add(e.p);
+    if (!Beam.on && Level.n && this.near(e) > 0.5) Cells.add(CELL.body);                  // 体を使って倒すと、エネルギーが少し戻る
     e.p = this.center(e);                               // ここからは体の中心で扱う
     e.state = 'fly'; e.mark = null; e.t = 0; e.hits = 0; e.alert = 0; e.v = v.slice(); e.q = Q.yaw(e.yaw);
     if (e.kind === 'bomb') {                            // 爆弾ロボは、飛ばした先にいる敵へ向かう

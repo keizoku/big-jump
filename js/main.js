@@ -48,6 +48,11 @@ const Game = {
     this.hpMove(-damage);
     if (this.hp <= 0) { this.dead = true; this.deadT = 0; Beam.reset(); Player.charging = false; Player.charge = 0; Sound.over(); }
   },
+  onCell(n, p) { Sound.cell(); this.dust(p, 12, 7, CELL_COLOR); this.sfx('ギュイン!', 1); this.replay($('en')); },
+  onEmpty() {                                      // エネルギー切れで撃とうとした
+    Sound.empty(); Level.low = Math.max(Level.low, 2.5);
+    if ($('en').animate) $('en').animate([0, -8, 7, -5, 3, 0].map((x) => ({ transform: `translateX(${x}px)` })), 300);
+  },
   heal(n) { const up = Math.min(100, this.hp + n) - this.hp; this.hp += up; if (up > 0) this.hpMove(up); },
   hpMove(d) {                                      // HPの増減を、画面のふち・数字・バーの揺れで知らせる
     const f = $('flash'), n = $('delta');
@@ -140,7 +145,7 @@ const Game = {
       this.acc -= H; this.time += H;
       Player.step(H, input); Beam.input(H, input);
       input.jumpPressed = input.dashPressed = input.hitPressed = input.beamPressed = false;
-      if (this.tick++ & 1) { Props.step(H * 2); Enemies.step(H * 2); Beam.step(H * 2); Shots.step(H * 2); Attacks.step(H * 2); Items.step(H * 2); Level.tick(H * 2); }
+      if (this.tick++ & 1) { Props.step(H * 2); Enemies.step(H * 2); Beam.step(H * 2); Shots.step(H * 2); Attacks.step(H * 2); Items.step(H * 2); Cells.step(H * 2); Level.tick(H * 2); }
     }
     for (const p of this.parts) {
       p.t += dt; const d = Math.exp(-3 * dt);
@@ -182,7 +187,7 @@ const Game = {
       for (const x of [-0.85, 0.85]) for (const z of [-1.3, 1.3]) part(x, -0.4, z, 0.14, 0.3, 0.3, C.navy);
     }
     for (const p of this.parts) { const k = p.s * (1 - (p.t / p.life) ** 2); Render.push(...p.p, k, k, k, p.c, 0, p.q); }
-    Enemies.draw(); Shots.draw(t); Attacks.draw(t); Items.draw(t);
+    Enemies.draw(); Shots.draw(t); Attacks.draw(t); Items.draw(t); Cells.draw(t);
     for (const s of this.stars) {                      // 空の彼方でキラーン
       const k = Math.sin(Math.min(1, s.t / 0.7) * Math.PI) * clamp(Math.hypot(s.p[0] - P.p[0], s.p[1] - P.p[1], s.p[2] - P.p[2]) * 0.06, 1, 6), a = s.t * 2.5, c = Math.cos(a / 2), n = Math.sin(a / 2), y = Q.yaw(yaw);
       const q = [y[1] * n, y[1] * c, y[3] * n, y[3] * c];   // カメラの方を向けて回す
@@ -247,6 +252,13 @@ const Game = {
     const b = Boss.e; $('boss').hidden = !b; $('hud').classList.toggle('fight', !!b);
     if (b) { set('bname', Boss.name()); $('bhp').style.transform = $('blag').style.transform = `scaleX(${b.hp / b.max})`; $('boss').classList.toggle('open', b.state === 'tired'); }
     $('dread').style.opacity = this.effects || Cyborg.dread < 0.02 ? Cyborg.dread : 0.3 * Cyborg.dread;
+    const en = Cells.energy; $('ebar').style.transform = `scaleX(${en / CELL.max})`; $('en').classList.toggle('low', en <= CELL.low); $('beam').classList.toggle('empty', en < CELL.tap);
+    const cell = en <= CELL.low && !this.dead && Cells.nearest(), mk = $('cell');   // 電池の場所。画面の外なら、ふちに出して向きを知らせる
+    if (mk.hidden = !cell) ; else {
+      const s = this.toScreen(cell.p), d = [cell.p[0] - this.cam.eye[0], 0, cell.p[2] - this.cam.eye[2]], side = Math.sign(V.dot(d, this.cam.right)) || 1, out = !s || Math.abs(s.x) > 0.86;
+      mk.style.transform = `translate(${clamp(((out ? side * 0.86 : s.x) + 1) / 2 * innerWidth, 72, innerWidth - 72)}px, ${(1 - (out ? 0 : clamp(s.y, -0.5, 0.45))) / 2 * innerHeight}px)`;
+      mk.firstElementChild.textContent = (out && side < 0 ? '◀ ' : '') + '電池 ' + V.len([0, 1, 2].map((i) => cell.p[i] - P.p[i])).toFixed(0) + 'm' + (out && side > 0 ? ' ▶' : '');
+    }
     const g = Level.guide(); $('guide').hidden = !g;
     if (g && set('guide', g)) this.replay($('guide'));
     $('ring').style.strokeDashoffset = 100 - charge * 100;
@@ -286,6 +298,7 @@ function restart(level = Level.n ? 1 : 0, keep = false) {
   Level.set(level); Player.reset(); Props.spawn(); Beam.reset();
   if (keep) Enemies.stage(); else { Enemies.spawn(); Game.best = 0; }
   Shots.list = []; Attacks.list = []; Attacks.waves = []; Items.list = []; Game.hits = []; Game.stars = [];
+  Cells.reset(); Level.low = 0;
   Game.hp = 100; Game.inv = 0; Game.dead = false;
   $('banner').hidden = $('flash').hidden = $('delta').hidden = true;
   Game.intro = level > 0;

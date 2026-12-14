@@ -20,14 +20,15 @@ const Beam = {
 
   // ボタンの処理（120Hz）
   input(dt, input) {
-    if (input.beamPressed) { this.charging = true; this.charge = 0; }
+    if (input.beamPressed) { if (Cells.energy < CELL.tap) { Game.onEmpty(); return; } this.charging = true; this.charge = 0; }
     if (!this.charging) return;
-    if (input.beam) this.charge = Math.min(1, this.charge + dt / BEAM.chargeTime);
+    if (input.beam) this.charge = Math.min(Cells.limit(), this.charge + dt / BEAM.chargeTime);
     else this.fire();
   },
 
   fire() {
     this.c = this.charge < 0.2 ? 0 : this.charge;
+    if (Level.n || Level.STEPS[Level.step].on === 'cell') Cells.energy = Math.max(0, Cells.energy - Cells.cost(this.c));   // 練習中は減らない
     this.charging = false; this.charge = 0;
     this.on = true; this.t = 0; this.boomT = 0; this.kicked.clear(); this.hurt.clear();
     this.dur = lerp(BEAM.time, BEAM.timeCharged, this.c);

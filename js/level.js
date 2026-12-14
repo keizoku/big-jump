@@ -9,26 +9,26 @@ const NEWS = {                    // そのレベルから出る敵の紹介
 
 
 const Level = {
-  bossT: 0, winT: 0, n: 0, got: 0, step: 0, moved: 0, wait: 0, tip: 0, c: null,
+  bossT: 0, winT: 0, low: 0, n: 0, got: 0, step: 0, moved: 0, wait: 0, tip: 0, c: null,
 
   rule(n) {
     if (n === 0) return { count: 3, quota: Infinity, passive: true, chase: 0, sight: 0, windup: 1, gap: 9, damage: 0, kinds: {}, bigHp: 3, respawn: Infinity };
-    const from = (lv, max) => n < lv ? 0 : Math.min(max, 1 + Math.floor((n - lv) / 2));
+    const from = (lv, max) => n < lv ? 0 : Math.min(max, 1 + Math.floor((n - lv) / 4));
     const boss = n % BOSS.every === 0;
     return {
       boss,                                            // 巨大ロボの出るレベル
-      count: boss ? 5 : Math.min(24, 10 + n * 2),                 // 周りにいる敵の数
-      quota: 6 + n * 4,                                // 次のレベルまでに倒す数
+      count: boss ? 3 : Math.min(12, 4 + n),                 // 周りにいる敵の数
+      quota: Math.min(30, 5 + n * 2),                                // 次のレベルまでに倒す数
       chase: Math.min(14, 5.5 + n * 0.9),              // 追いかける速さ
       sight: Math.min(90, 40 + n * 8),                 // 気づく距離
       windup: Math.max(0.22, 0.55 - n * 0.05),         // たいあたりの溜め
       gap: Math.max(0.25, 1.3 - n * 0.18),             // 次の敵が仕掛けるまでの間
       damage: Math.min(24, 9 + n),                     // たいあたりのダメージ（デカいロボは2倍）
       kinds: boss ? { bomb: 1, jump: 1, gun: 1 } : {   // 種類ごとの数 from(出始めるレベル, 上限)。残りは紫のロボ
-        cyborg: from(3, 4), shield: from(6, 4), fly: from(4, 4), jump: from(4, 4), bomb: from(2, 4), gun: from(2, 4), big: from(1, 4),
+        cyborg: from(3, 2), shield: from(6, 2), fly: from(4, 2), jump: from(4, 2), bomb: from(2, 2), gun: from(2, 2), big: from(1, 2),
       },
       bigHp: 3 + Math.floor(Math.max(0, n - 4) / 3),
-      respawn: Math.max(1.5, 4 - n * 0.3),             // 倒してから補充されるまで（秒）
+      respawn: Math.max(3, 6 - n * 0.3),             // 倒してから補充されるまで（秒）
     };
   },
 
@@ -39,13 +39,14 @@ const Level = {
     { text: ['「ジャンプ」を長押しして、離すと大ジャンプ！', 'スペースを長押しして、離すと大ジャンプ！'], on: 'jump' },
     { text: ['「ビーム」を押そう。赤い枠のロボに飛んでいく', '左クリックでビーム。赤い枠のロボに飛んでいく'], on: 'kill', foe: 'small' },
     { text: ['デカいロボは3発。「ビーム」を長押しで溜めると2発ぶん！', 'デカいロボは3発。左クリックを長押しで溜めると2発ぶん！'], on: 'big', foe: 'big' },
+    { text: ['ビームはエネルギーを使う。青い光の柱の電池を取ろう', 'ビームはエネルギーを使う。青い光の柱の電池を取ろう'], on: 'cell' },
     { text: ['高く跳んで、空中で「急降下」！', '高く跳んで、空中で右クリックか F で急降下！'], on: 'slam' },
   ],
-  guide() { return Boss.alive() && Boss.e.state === 'tired' ? '<b>チャンス</b>胸のコアを撃て！ 2倍効く' : this.n ? (this.tip > 0 ? '<b>回復</b>救急箱は撃つか近づくと取れる' : null) : `<b>${this.step + 1}/${this.STEPS.length}</b>${this.STEPS[this.step].text[Touch.on ? 0 : 1]}`; },
+  guide() { return Boss.alive() && Boss.e.state === 'tired' ? '<b>チャンス</b>胸のコアを撃て！ 2倍効く' : this.n ? (this.low > 0 ? '<b>残りわずか</b>青い光の柱の電池で、ビームを補充しよう' : this.tip > 0 ? '<b>回復</b>救急箱は撃つか近づくと取れる' : null) : `<b>${this.step + 1}/${this.STEPS.length}</b>${this.STEPS[this.step].text[Touch.on ? 0 : 1]}`; },
 
   event(name) { if (this.n === 0 && this.STEPS[this.step].on === name) this.next(); },
   next() {
-    if (++this.step < this.STEPS.length) { this.wait = 0.6; Sound.good(); return; }
+    if (++this.step < this.STEPS.length) { if (this.STEPS[this.step].on === 'cell') Cells.energy = 20; this.wait = 0.6; Sound.good(); return; }
     this.step = 0; store.set('learned', '1'); this.up();
   },
 
@@ -59,7 +60,7 @@ const Level = {
   up() {
     this.set(this.n + 1);
     if (this.n > +store.get('bestLevel', 0)) store.set('bestLevel', this.n);
-    Enemies.fit(); Game.heal(30); Sound.levelUp();
+    Enemies.fit(); Game.heal(30); Cells.add(40); Sound.levelUp();
     Game.banner('LEVEL ' + this.n, this.n === 1 ? `ここから本番！ デカいロボに注意。${this.c.quota}体倒そう` : this.c.boss ? Boss.name() + 'が来る！ 倒せば次のレベルへ' : NEWS[this.n] || '敵がさらに強くなった！');
   },
 
@@ -67,7 +68,8 @@ const Level = {
     if (this.bossT > 0 && (this.bossT -= dt) <= 0) Boss.enter();
     if (this.winT > 0 && !Game.dead && (this.winT -= dt) <= 0) { this.up(); return; }
     if (this.n) {                                       // 初めて必要になった時に、救急箱の取り方を出す
-      this.tip -= dt;
+      this.tip -= dt; this.low -= dt;
+      if (!this.warned && Cells.energy <= CELL.low) { this.warned = true; this.low = 6; }
       if (!this.tipped && Game.hp < 100 && Items.list.length) { this.tipped = true; this.tip = 5; }
       return;
     }
