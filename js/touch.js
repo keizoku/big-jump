@@ -28,6 +28,7 @@ const Touch = {
     if (b) b.classList.add('down');
     if (kind === 'jump') { this.jump = true; input.jumpPressed = true; }
     if (kind === 'dash') input.dashPressed = true;
+    if (kind === 'ride') Ride.toggle();
     if (kind === 'hit') input.hitPressed = true;
     if (kind === 'beam') { this.beam = true; input.beamPressed = true; }
     if (kind === 'stick') { const s = $('stick'); s.hidden = false; this.stick(e.clientX, e.clientY, 0, 0); }

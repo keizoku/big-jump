@@ -15,13 +15,13 @@ const FS = `#version 300 es
 precision highp float; precision highp sampler2D;
 in vec3 vL; in vec3 vW; in vec3 vNW; flat in vec3 vN; flat in vec3 vH; flat in vec3 vC; flat in vec2 vM;
 uniform vec3 uEye, uSun; uniform mat4 uLVP; uniform sampler2D uSh; uniform float uTime, uIsland, uDot;
-uniform vec4 uMark, uAim, uCut; uniform vec4 uHit[8]; uniform float uHitAge[8];
+uniform vec4 uMark, uAim, uCut, uRiver; uniform vec3 uLake, uH, uM, uLit, uShade; uniform float uFog; uniform int uScene; uniform vec4 uHit[8]; uniform float uHitAge[8];
 out vec4 o;
 const vec3 INK = vec3(0.09,0.11,0.21);
 float h1(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
 float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
   return mix(mix(h1(i),h1(i+vec2(1,0)),f.x), mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x), f.y); }
-vec3 horizon(vec3 d){ return mix(vec3(0.99,0.90,0.74), vec3(0.62,0.85,0.90), smoothstep(-0.02,0.30,d.y)); }
+vec3 horizon(vec3 d){ return mix(uH, uM, smoothstep(-0.02,0.30,d.y)); }
 float shadow(vec3 n){
   vec4 q = uLVP*vec4(vW+n*0.16,1.0); vec3 s = q.xyz*0.5+0.5;
   if(s.x<0.01||s.x>0.99||s.y<0.01||s.y>0.99||s.z>1.0) return 1.0;
@@ -44,7 +44,7 @@ void main(){
     vec2 g = mat2(0.707,-0.707,0.707,0.707)*gl_FragCoord.xy/uDot;
     if(k>0.0 && length(fract(g)-0.5) > mix(0.75,-0.1,k)) discard;
   }
-  vec3 col = vC; float ink = 0.0;
+  vec3 col = vC, glow = vec3(0.0); float ink = 0.0;
 
   if(mat==1 && an.y<0.5){
     float fromTop = hs.y-uv.y;
@@ -59,6 +59,7 @@ void main(){
     vec3 glass = mix(vec3(0.24,0.42,0.55), vec3(0.45,0.68,0.76), step(0.55,r));
     glass = mix(glass, vec3(0.99,0.80,0.42), step(0.93,r));
     glass += 0.16*step(0.78,fract((f.x+f.y)*0.6+r))*step(r,0.8);
+    if(uScene==3) glow = step(0.5,r)*mix(vec3(1.0,0.80,0.45),vec3(0.55,0.85,1.0),step(0.86,r))*mix(win,area*0.45,smoothstep(0.25,1.1,fw))*(1.0-0.5*h1(id*1.7));
     float far = smoothstep(0.25,1.1,fw);
     col = mix(mix(col,glass,win), mix(col,vec3(0.36,0.56,0.66),area*0.8), far);
     vec3 acc = sty<0.25 ? vec3(0.93,0.29,0.18) : sty<0.5 ? vec3(0.10,0.56,0.58) : sty<0.75 ? vec3(0.98,0.77,0.20) : vec3(0.20,0.25,0.42);
@@ -66,7 +67,30 @@ void main(){
     ink = max(ink, (1.0-smoothstep(0.03,0.03+fw,abs(fromTop-1.3)))*0.8);
   } else if(mat==2){
     vec2 q = vW.xz; float edge = max(abs(q.x),abs(q.y));
-    if(edge>uIsland){
+    float bank = 99.0;                                     // 川岸・湖岸までの距離。マイナスなら水の中
+    if(uScene==1||uScene==2){
+      float k = uRiver.y*uRiver.z*cos(q.y*uRiver.z);
+      bank = min(abs(q.x-uRiver.x-uRiver.y*sin(q.y*uRiver.z))/sqrt(1.0+k*k)-uRiver.w, length(q-uLake.xy)-uLake.z)+1.2*(vn(q*0.3)-0.5);
+    }
+    if(edge<=uIsland && bank<0.0){                          // 川の流れ
+      vec2 p = vec2(q.x*0.5,q.y*0.14+uTime*0.9); float n = vn(p)+0.5*vn(p*2.3+4.0);
+      col = mix(vec3(0.16,0.56,0.68), vec3(0.30,0.74,0.80), step(0.75,n)); if(uScene==2) col = mix(col, vec3(0.16,0.62,0.62), 0.5);
+      col = mix(col, vec3(0.95,0.99,0.97), (1.0-smoothstep(0.02,0.04+fw*0.2,abs(n-0.98)))*(1.0-smoothstep(0.2,1.2,fw)));
+      col = mix(col, vec3(0.97), smoothstep(-0.9,-0.5,bank+0.3*sin(uTime*2.0+q.y*0.6)));
+    } else if(edge<=uIsland && (uScene==1||uScene==2)){
+      float n = vn(q*0.09)+0.5*vn(q*0.31), g = h1(floor(q*1.1)), far = 1.0-smoothstep(0.15,0.7,fw);
+      if(uScene==1){
+        col = mix(vec3(0.44,0.68,0.36), vec3(0.54,0.77,0.40), step(0.78,n));
+        vec2 f = fract(q*1.1)-0.5; col = mix(col, vec3(0.28,0.52,0.30), step(0.72,g)*step(abs(f.x+f.y*0.4),0.07)*step(abs(f.y),0.3)*far);       // 草
+        col = mix(col, g>0.985?vec3(0.98,0.80,0.25):vec3(0.97,0.95,0.92), step(0.965,g)*step(length(f),0.16)*far);                             // 花
+        float pd = abs(q.y-22.0*sin(q.x*0.02))-3.2+1.5*(vn(q*0.4)-0.5); col = mix(col, vec3(0.80,0.67,0.48), 1.0-smoothstep(0.0,0.05+fw,pd));
+      } else {
+        col = mix(vec3(0.94,0.74,0.50), vec3(0.97,0.81,0.58), step(0.75,n));
+        float w = abs(fract(q.y*0.22+vn(q*0.07)*3.0)-0.5); col = mix(col, vec3(0.82,0.58,0.40), (1.0-smoothstep(0.02,0.03+fw*0.3,w))*far*0.7);      // 風紋
+      }
+      col = mix(col, uScene==1?vec3(0.86,0.78,0.58):vec3(0.74,0.55,0.40), 1.0-smoothstep(1.6,1.6+fw,bank));
+      ink = max(1.0-smoothstep(0.08,0.08+fw,abs(bank)), 1.0-smoothstep(0.1,0.1+fw,abs(edge-uIsland)));
+    } else if(edge>uIsland){
       float n = vn(q*0.11+vec2(uTime*0.25,uTime*0.1))+0.5*vn(q*0.27-vec2(uTime*0.3,0.0));
       col = mix(vec3(0.10,0.52,0.62), vec3(0.18,0.66,0.72), step(0.8,n));
       float wv = abs(n-0.78); col = mix(col, vec3(0.95,0.98,0.95), (1.0-smoothstep(0.015,0.03+fw*0.2,wv))*(1.0-smoothstep(0.2,1.2,fw)));
@@ -84,6 +108,11 @@ void main(){
       }
       ink = 1.0-smoothstep(0.1,0.1+fw,abs(edge-uIsland));
     }
+  } else if(mat==6){                                       // 岩の地層
+    float y = vW.y+1.5*vn(vW.xz*0.12), b = floor(y/2.6), f = abs(fract(y/2.6)-0.5);
+    if(an.y<0.5){ col *= 0.86+0.24*h1(vec2(b,3.0)); ink = max(ink,(1.0-smoothstep(0.012,0.012+fw/2.6,0.5-f))*0.55*(1.0-smoothstep(0.3,1.2,fw))); } else col = mix(col, vec3(0.97,0.80,0.56), 0.55);
+  } else if(mat==7){                                       // 滝
+    float n = vn(vec2(uv.x*1.6, vW.y*0.22+uTime*3.2)); col = mix(vec3(0.36,0.76,0.86), vec3(0.97,0.99,0.98), step(0.52,n));
   } else if(mat==3){
     float a = atan(uv.y+hs.y*0.6, uv.x); float s = step(0.5,fract(a*3.5));
     col = mix(vC, vec3(0.98,0.95,0.86), s);
@@ -97,19 +126,20 @@ void main(){
   }
 
   // 主線
-  if(mat!=2 && mat!=5){
+  if(mat!=2 && mat!=5 && mat!=7){
     vec2 ed = hs-abs(uv); float e = min(ed.x,ed.y), w = min(max(0.045,1.1*fw), 0.4*min(hs.x,hs.y));
     ink = max(ink, 1.0-smoothstep(w,w+fw,e));
   }
 
   // 光は2段階。影の中に網点トーン
   float ndl = dot(N,uSun);
-  float lit = mat==5 ? 1.0 : smoothstep(0.02,0.08,ndl)*shadow(N);
-  vec3 shade = col*vec3(0.56,0.60,0.80);
+  float lit = mat==5||mat==7 ? 1.0 : smoothstep(0.02,0.08,ndl)*shadow(N);
+  vec3 shade = col*uShade;
   float dots = length(fract(mat2(0.707,-0.707,0.707,0.707)*uv/0.42)-0.5);
   float tone = (1.0-smoothstep(0.26,0.26+fw*3.0,dots))*(1.0-smoothstep(0.04,0.14,fw));
   shade *= 1.0-0.16*tone;
-  col = mix(shade, col*(N.y>0.5?1.04:0.97), lit);
+  col = mix(shade, col*(mat==5?vec3(1.0):uLit)*(N.y>0.5?1.04:0.97), lit);
+  col = max(col, glow);
 
   if(N.y>0.5 && mat!=5){
     for(int i=0;i<8;i++){                                    // 着地のひび割れ
@@ -130,7 +160,7 @@ void main(){
     if(uMark.w>1.5){ float r = 0.7+uMark.w*0.018; col = mix(col, vec3(0.95,0.25,0.15), max(ring(uMark,r,0.05+uMark.w*0.0025), ring(uMark,0.0,0.12+uMark.w*0.003))); }
     if(uAim.w>0.0) col = mix(col, vec3(1.0,0.82,0.15), max(ring(uAim,1.6+0.2*sin(uTime*12.0),0.22), ring(uAim,0.0,0.35)));
   }
-  float fog = 1.0-exp(-pow(dist/620.0,1.7));
+  float fog = 1.0-exp(-pow(dist/uFog,1.7));
   col = mix(col, INK, ink*(1.0-smoothstep(120.0,650.0,dist)*0.85));
   o = vec4(mix(col, horizon(dir), fog), 1.0);
 }`;
@@ -139,20 +169,23 @@ const QUAD_VS = `#version 300 es
 out vec2 v; void main(){ v = vec2(gl_VertexID==1?3.0:-1.0, gl_VertexID==2?3.0:-1.0); gl_Position = vec4(v,0.9999,1.0); }`;
 
 const SKY_FS = `#version 300 es
-precision highp float; in vec2 v; out vec4 o; uniform vec3 uR,uU,uF,uSun; uniform vec2 uTan; uniform float uTime;
+precision highp float; in vec2 v; out vec4 o; uniform vec3 uR,uU,uF,uSun,uH,uM,uZ; uniform vec2 uTan; uniform float uTime; uniform int uScene;
 float h1(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
 float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
   return mix(mix(h1(i),h1(i+vec2(1,0)),f.x), mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x), f.y); }
 float fbm(vec2 p){ return vn(p)*0.5+vn(p*2.1+3.0)*0.28+vn(p*4.3+9.0)*0.14+vn(p*8.9)*0.08; }
 void main(){
   vec3 d = normalize(uF+uR*v.x*uTan.x+uU*v.y*uTan.y);
-  vec3 c = mix(vec3(0.99,0.90,0.74), vec3(0.62,0.85,0.90), smoothstep(-0.02,0.30,d.y));
-  c = mix(c, vec3(0.16,0.55,0.80), smoothstep(0.2,0.95,d.y));
+  vec3 c = mix(uH, uM, smoothstep(-0.02,0.30,d.y));
+  c = mix(c, uZ, smoothstep(0.2,0.95,d.y));
   float s = dot(d,uSun); c = mix(c, vec3(1.0,0.97,0.82), smoothstep(0.9955,0.9962,s)*0.95+0.35*smoothstep(0.96,1.0,s));
   if(d.y>0.02){
     vec2 p = d.xz/(d.y+0.18)*1.5+uTime*0.006; float n = fbm(p), m = fbm(p+uSun.xz*0.16);
     float a = smoothstep(0.53,0.545,n)*smoothstep(0.03,0.16,d.y);
-    c = mix(c, mix(vec3(1.0,0.99,0.95), vec3(0.74,0.84,0.92), smoothstep(0.56,0.575,m)), a);
+    if(uScene==3){ vec2 g = d.xz/(d.y+0.3)*60.0; float st = h1(floor(g)); c = mix(c, vec3(1.0,0.97,0.85), step(0.985,st)*step(length(fract(g)-0.5),0.18+0.14*sin(uTime*2.0+st*900.0))); }
+    vec3 hi = vec3(1.0,0.99,0.95), lo = vec3(0.74,0.84,0.92);
+    if(uScene==2){ hi = vec3(1.0,0.90,0.74); lo = vec3(0.86,0.56,0.56); } if(uScene==3){ hi = vec3(0.34,0.32,0.60); lo = vec3(0.22,0.21,0.46); }
+    c = mix(c, mix(hi, lo, smoothstep(0.56,0.575,m)), a);
   }
   o = vec4(c,1.0);
 }`;
@@ -223,9 +256,7 @@ const Render = {
     gl.bindBuffer(gl.ARRAY_BUFFER, this.cube);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
 
-    const rnd = makeRng(3), st = new Float32Array(World.boxes.length * STRIDE);
-    World.boxes.forEach((b, i) => st.set([b.x, b.y, b.z, b.hx, b.hy, b.hz, ...b.color, b.mat, rnd(), 0, 0, 0, 1], i * STRIDE));
-    this.statics = this.batch(st, gl.STATIC_DRAW); this.statics.n = World.boxes.length;
+    this.load();
     this.dyn = new Float32Array(3000 * STRIDE);
     this.dynamics = this.batch(this.dyn, gl.DYNAMIC_DRAW);
 
@@ -240,6 +271,21 @@ const Render = {
 
     this.sun = V.norm([0.5, 0.78, 0.42]);
     return true;
+  },
+
+  // 動かない箱を、いまの場所のものに入れ替える
+  load() {
+    const gl = this.gl, rnd = makeRng(3), st = new Float32Array(World.boxes.length * STRIDE);
+    if (this.statics) { gl.deleteBuffer(this.statics.buf); gl.deleteVertexArray(this.statics.vao); }
+    World.boxes.forEach((b, i) => st.set([b.x, b.y, b.z, b.hx, b.hy, b.hz, ...b.color, b.mat, rnd(), 0, 0, 0, 1], i * STRIDE));
+    this.statics = this.batch(st, gl.STATIC_DRAW); this.statics.n = World.boxes.length;
+  },
+
+  // 壊れた箱を見えなくする
+  hide(i) {
+    if (!this.statics || i < 0) return;
+    const gl = this.gl; gl.bindBuffer(gl.ARRAY_BUFFER, this.statics.buf);
+    gl.bufferSubData(gl.ARRAY_BUFFER, (i * STRIDE + 3) * 4, new Float32Array(3));
   },
 
   program(vs, fs) {
@@ -320,10 +366,14 @@ const Render = {
     gl.useProgram(this.box.p);
     gl.uniformMatrix4fv(u.uVP, false, vp); gl.uniformMatrix4fv(u.uLVP, false, lvp);
     gl.uniform3fv(u.uEye, cam.p); gl.uniform3fv(u.uSun, A); gl.uniform1f(u.uTime, time); gl.uniform1f(u.uIsland, ISLAND); gl.uniform1i(u.uSh, 0);
+    const S = SCENES[World.scene], night = S.id === 3;
+    gl.uniform1i(u.uScene, S.id); gl.uniform4fv(u.uRiver, S.river || [0, 0, 0, 0]); gl.uniform3fv(u.uLake, S.lake || [0, 0, 0]); gl.uniform1f(u.uFog, S.fog);
+    gl.uniform3fv(u.uH, S.sky[0]); gl.uniform3fv(u.uM, S.sky[1]); gl.uniform3fv(u.uLit, S.lit); gl.uniform3fv(u.uShade, S.shade);
     gl.uniform4fv(u.uMark, fx.mark); gl.uniform4fv(u.uAim, fx.aim); gl.uniform4fv(u.uHit, fx.hits); gl.uniform1fv(u.uHitAge, fx.ages);
     gl.bindTexture(gl.TEXTURE_2D, this.shTex);
     gl.uniform4fv(u.uCut, fx.cut); gl.uniform1f(u.uDot, 7 * H / Math.max(1, this.canvas.clientHeight));
     this.draw(this.statics, this.statics.n);
+    if (night) { gl.uniform3f(u.uLit, 1, 1, 1); gl.uniform3f(u.uShade, 0.66, 0.66, 0.88); }      // 夜でも敵や主人公は見やすく
     gl.uniform4f(u.uCut, 0, 0, 0, 0); this.draw(this.dynamics, this.count - shadowOnly);
 
     const tan = Math.tan(cam.fov / 2);
@@ -332,6 +382,7 @@ const Render = {
     gl.useProgram(this.sky.p);
     const s = this.sky.u;
     gl.uniform3fv(s.uR, cam.right); gl.uniform3fv(s.uU, cam.up); gl.uniform3fv(s.uF, cam.fwd); gl.uniform3fv(s.uSun, A);
+    gl.uniform1i(s.uScene, S.id); gl.uniform3fv(s.uH, S.sky[0]); gl.uniform3fv(s.uM, S.sky[1]); gl.uniform3fv(s.uZ, S.sky[2]);
     gl.uniform2f(s.uTan, tan * aspect, tan); gl.uniform1f(s.uTime, time);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 

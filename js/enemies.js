@@ -53,12 +53,6 @@ const Enemies = {
     return Object.keys(Level.c.kinds).find((k) => n(k) < Level.c.kinds[k]) || 'small';
   },
 
-  // 練習用：主人公の前の方に降らせる
-  drop(kind) {
-    const e = this.list.find((o) => o.state === 'gone') || this.list.find((o) => o.state !== 'fly');
-    if (e) this.place(e, true, kind, [12, 24], Player.yaw);
-  },
-
   // p は足もと。state: walk(うろつく) chase wind(溜め) lunge(突進) fly(吹っ飛び中) gone(補充待ち)
   make(x, y, z, kind = 'small') {
     const hp = kind === 'boss' ? BOSS.hp + (Level.n - BOSS.every) * BOSS.hpUp : kind === 'big' ? Level.c.bigHp : kind === 'cyborg' ? (Level.n < 7 ? 2 : 3) : 1;
@@ -67,9 +61,9 @@ const Enemies = {
 
   // 主人公の近くの、平らで空いた場所に置く。fall なら空から降ってくる
   place(e, fall, kind = this.pick(e), range = [Math.max(20, 34 - Level.n * 2), Math.max(48, 90 - Level.n * 7)], yaw = null) {
-    const P = Player.p, w = kind === 'big' ? 2.6 : 1.6;
+    const P = Player.p, w = kind === 'big' ? 2.6 : 1.6, pv = Player.v, fast = yaw === null && Math.hypot(pv[0], pv[2]) > 16;   // 飛ばしている時は、行く手に出す
     for (let n = 0; n < 60; n++) {
-      const a = yaw === null || n > 40 ? Math.random() * 6.283 : yaw + (Math.random() - 0.5) * 1.2, d = range[0] + Math.random() * (range[1] - range[0]), x = P[0] - Math.sin(a) * d, z = P[2] - Math.cos(a) * d;
+      const a = fast && n < 40 ? Math.atan2(-pv[0], -pv[2]) + (Math.random() - 0.5) * 2 : yaw === null || n > 40 ? Math.random() * 6.283 : yaw + (Math.random() - 0.5) * 1.2, d = range[0] + Math.random() * (range[1] - range[0]), x = P[0] - Math.sin(a) * d, z = P[2] - Math.cos(a) * d;
       if (Math.max(Math.abs(x), Math.abs(z)) > ISLAND - 8) continue;
       const y = World.floorBelow(x, 300, z, 0.8);
       if (yaw !== null ? Math.abs(y - P[1]) > 12 && n < 50 : n < 40 && (n % 3 === 0) !== (y > 3)) continue;   // 3体に1体は屋上
@@ -84,7 +78,7 @@ const Enemies = {
 
   blocked(e, x, y, z) {
     const r = 0.5 * e.s, h = 1.5 * e.s;
-    return World.query(x - r, y + 0.5, z - r, x + r, y + h, z + r).length > 0 ||
+    return World.query(x - r, y + 0.5, z - r, x + r, y + h, z + r).some((b) => b.hx > 1.2 || b.hz > 1.2) ||   // 細い木は気にせず進む
       Props.list.some((b) => b.asleep && b.x0 < x + r && b.x1 > x - r && b.z0 < z + r && b.z1 > z - r && b.y0 < y + h && b.y1 > y + 0.1);
   },
 
@@ -127,8 +121,8 @@ const Enemies = {
 
   ko(e, v) {
     if (!this.alive(e)) return;
-    if (Level.n && (e.kind === 'big' || Math.random() < (e.kind === 'cyborg' ? 0.4 : 0.08))) Items.add(e.p);
-    if (!Beam.on && Level.n && this.near(e) > 0.5) Cells.add(CELL.body);                  // 体を使って倒すと、エネルギーが少し戻る
+    if ((e.kind === 'big' || Math.random() < (e.kind === 'cyborg' ? 0.4 : 0.08))) Items.add(e.p);
+    if (!Beam.on && this.near(e) > 0.5) Cells.add(CELL.body);                  // 体を使って倒すと、エネルギーが少し戻る
     e.p = this.center(e);                               // ここからは体の中心で扱う
     e.state = 'fly'; e.mark = null; e.t = 0; e.hits = 0; e.alert = 0; e.v = v.slice(); e.q = Q.yaw(e.yaw);
     if (e.kind === 'bomb') {                            // 爆弾ロボは、飛ばした先にいる敵へ向かう
@@ -207,7 +201,7 @@ const Enemies = {
   think(e, dt) {
     const d = [Player.p[0] - e.p[0], Player.p[1] - Player.hh - e.p[1], Player.p[2] - e.p[2]], flat = Math.hypot(d[0], d[2]);
     const L = Level.c, K = KINDS[e.kind], gun = e.kind === 'gun', near = 1.5 + Math.max(0, e.s - 1.25) * 0.9;
-    if (flat > 150) { this.place(e, true); return; }                     // 遠く離れたら近くに出し直す
+    if (flat > 115) { this.place(e, true); return; }                     // 遠く離れたら近くに出し直す
     if (e.kind === 'fly') { this.hover(e, d, flat, dt); return; }
     if (e.state === 'leap') { this.leap(e, dt); return; }
 
@@ -221,7 +215,7 @@ const Enemies = {
     }
     e.p[1] = floor;
 
-    const face = Math.atan2(-d[0], -d[2]), sees = !L.passive && !Game.dead && (gun ? flat < FOE.gunRange + 10 : flat < L.sight && Math.abs(d[1]) < (e.kind === 'jump' || e.kind === 'cyborg' ? 60 : e.kind === 'big' ? 25 : 5));
+    const face = Math.atan2(-d[0], -d[2]), sees = !Game.dead && (gun ? flat < FOE.gunRange + 10 : flat < L.sight && Math.abs(d[1]) < (e.kind === 'jump' || e.kind === 'cyborg' ? 60 : e.kind === 'big' ? 25 : 5));
     const skill = e.cool <= 0 && this.skillCalm <= 0;
     const turn = (to, rate) => { e.yaw += Math.atan2(Math.sin(to - e.yaw), Math.cos(to - e.yaw)) * (1 - Math.exp(-rate * dt)); };
     const go = (sp) => { e.step += sp * dt * 3.2; return this.walk(e, -Math.sin(e.yaw) * sp * dt, -Math.cos(e.yaw) * sp * dt); };

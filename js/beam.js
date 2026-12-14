@@ -28,9 +28,10 @@ const Beam = {
 
   fire() {
     this.c = this.charge < 0.2 ? 0 : this.charge;
-    if (Level.n || Level.STEPS[Level.step].on === 'cell') Cells.energy = Math.max(0, Cells.energy - Cells.cost(this.c));   // 練習中は減らない
+    Cells.energy = Math.max(0, Cells.energy - Cells.cost(this.c));
     this.charging = false; this.charge = 0;
     this.on = true; this.t = 0; this.boomT = 0; this.kicked.clear(); this.hurt.clear();
+    this.broke = false;
     this.dur = lerp(BEAM.time, BEAM.timeCharged, this.c);
     this.lookT = 0; this.look(0); this.dir = Player.look(); this.aim(1);
     if (!this.c && this.target && this.target.kind === 'cyborg' && Cyborg.evade(this.target)) { this.target = null; this.lookT = this.dur; }   // サイボーグはちょん押しをかわす
@@ -44,8 +45,8 @@ const Beam = {
   },
 
   // 狙う相手（敵か救急箱）がまだ有効か、その中心
-  live(t) { return !!t && (t.item ? t.t < 25 && Game.hp < 100 : Enemies.alive(t)); },
-  mid(t) { return t.item ? t.p : Enemies.center(t); },
+  live(t) { return !!t && (t.item ? t.t < 25 && Game.hp < 100 : t.car ? !t.burnt && t.fuse === undefined : t.spot ? !!t.p : Enemies.alive(t)); },
+  mid(t) { return t.item || t.car || t.spot ? t.p : Enemies.center(t); },
 
   // 鳥瞰：まわり全部から、近い敵を狙う。進む方向にいる敵を少し優先
   findAround() {
@@ -57,6 +58,11 @@ const Beam = {
     };
     for (const e of Enemies.list) if (Enemies.alive(e)) add(e, Enemies.center(e), 0);
     if (Game.hp < 100) for (const i of Items.list) add(i, i.p, 0.6);
+    for (const b of Wreck.cars()) {                        // 敵のそばの車。まとめて吹き飛ばせる時や、手ごわい敵のそばなら優先
+      const n = Math.hypot(b.p[0] - o[0], b.p[2] - o[2]) > 6 ? Wreck.crowd(b.p, WRECK.blast - 1.5, 6) : 0;
+      if (n) add(b, b.p, n > 1 ? -0.3 : 0.15);
+    }
+    const w = Wreck.above(o); if (w) add(w, w.p, -0.4);
     found.sort((p, q) => p.score - q.score);
     const hit = found.find((h) => this.cast(o, h.n, h.l) >= h.l - 0.6);
     return hit ? hit.e : null;
@@ -82,6 +88,16 @@ const Beam = {
       if (!s || Math.abs(s.x) > 0.92 || Math.abs(s.y) > 0.92) continue;
       const d = [i.p[0] - o[0], i.p[1] - o[1], i.p[2] - o[2]], l = V.len(d), n = V.norm(d), a = Math.acos(clamp(V.dot(n, cam.fwd), -1, 1));
       if (l < BEAM.lockRange && a < BEAM.lockAngle) found.push({ e: i, n, l, score: a + l * 0.004 + (a < 0.1 ? 0 : 0.3) - (i === this.target ? 0.1 : 0) });
+    }
+    for (const b of Wreck.cars()) {                        // 車。敵のそばなら自動で、そうでなければ照準を合わせた時だけ
+      const s = Game.toScreen(b.p);
+      if (!s || Math.abs(s.x) > 0.92 || Math.abs(s.y) > 0.92) continue;
+      const d = [b.p[0] - o[0], b.p[1] - o[1], b.p[2] - o[2]], l = V.len(d), n = V.norm(d), a = Math.acos(clamp(V.dot(n, cam.fwd), -1, 1)), k = l > 6 ? Wreck.crowd(b.p, WRECK.blast - 1.5, 6) : 0;
+      if (l < BEAM.lockRange && a < (k ? BEAM.lockAngle : 0.07)) found.push({ e: b, n, l, score: a + l * 0.004 + (a < 0.07 ? -0.05 : k > 1 ? -0.1 : 0.2) - (b === this.target ? 0.1 : 0) });
+    }
+    if (!found.some((f) => Math.acos(clamp(V.dot(f.n, cam.fwd), -1, 1)) < 0.16)) {      // 敵から目を離して壁を見上げているなら、その壁
+      const w = Wreck.looking(o, cam.fwd, this.cast(o, cam.fwd, BEAM.lockRange));
+      if (w) return w;
     }
     found.sort((p, q) => p.score - q.score);
     const hit = found.find((f) => this.cast(o, f.n, f.l) >= f.l - 0.6);
@@ -133,11 +149,14 @@ const Beam = {
       const h = this.off(o, b.p);
       if (!h || h.r > R + b.r * 0.7) continue;
       this.kicked.add(b);
+      if (b.car && !b.burnt) { Wreck.light(b); continue; }                 // 車は爆発する
       const f = (20 + c * 22) * (b.car ? 0.7 : 1);
       Props.kick(b, [d[0] * f, 5 + c * 5 + Math.max(0, d[1]) * f, d[2] * f]);
     }
     if (this.len < BEAM.range && this.boomT <= 0) {       // 当たった所で爆発
       this.boomT = 0.16;
+      const aimed = this.target && !this.target.spot && this.live(this.target);      // 敵を狙った軽いビームでは、後ろの壁は崩さない
+      if (!this.broke && (c > 0.3 || (!aimed && !this.hurt.size && !this.kicked.size))) this.broke = Wreck.smash([0, 1, 2].map((i) => o[i] + d[i] * this.len), d, c);
       Game.onBeamHit([0, 1, 2].map((i) => o[i] + d[i] * (this.len - 0.6)), c, this.t < 0.1);
     }
     this.boomT -= dt;

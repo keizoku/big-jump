@@ -1,5 +1,5 @@
 'use strict';
-// レベル、Level 0 の練習、回復アイテム、敵の弾。難しさは Level.rule の式を変えると調整できる。
+// レベル、回復アイテム、敵の弾。難しさは Level.rule の式を変えると調整できる。
 const NEWS = {                    // そのレベルから出る敵の紹介
   2: '撃つロボと、走ってきて爆発するロボ！',
   3: 'サイボーグが来る… 目を離すな',
@@ -9,10 +9,9 @@ const NEWS = {                    // そのレベルから出る敵の紹介
 
 
 const Level = {
-  bossT: 0, winT: 0, low: 0, n: 0, got: 0, step: 0, moved: 0, wait: 0, tip: 0, c: null,
+  bossT: 0, winT: 0, low: 0, n: 1, got: 0, tip: 0, noteT: 0, note: '', seen: {}, c: null,
 
   rule(n) {
-    if (n === 0) return { count: 3, quota: Infinity, passive: true, chase: 0, sight: 0, windup: 1, gap: 9, damage: 0, kinds: {}, bigHp: 3, respawn: Infinity };
     const from = (lv, max) => n < lv ? 0 : Math.min(max, 1 + Math.floor((n - lv) / 4));
     const boss = n % BOSS.every === 0;
     return {
@@ -32,54 +31,37 @@ const Level = {
     };
   },
 
-  set(n) { this.n = n; this.c = this.rule(n); this.got = 0; this.step = 0; this.moved = 0; this.wait = 0; this.bossT = this.c.boss ? 1.8 : 0; this.winT = 0; },
+  set(n) { this.n = n; this.c = this.rule(n); this.got = 0; this.bossT = this.c.boss ? 1.8 : 0; this.winT = 0; },
 
-  STEPS: [
-    { text: ['左側をなぞって走ろう。右側をなぞると見回せる', 'W A S D で走ろう。マウスか ← → で見回せる'] },
-    { text: ['「ジャンプ」を長押しして、離すと大ジャンプ！', 'スペースを長押しして、離すと大ジャンプ！'], on: 'jump' },
-    { text: ['「ビーム」を押そう。赤い枠のロボに飛んでいく', '左クリックでビーム。赤い枠のロボに飛んでいく'], on: 'kill', foe: 'small' },
-    { text: ['デカいロボは3発。「ビーム」を長押しで溜めると2発ぶん！', 'デカいロボは3発。左クリックを長押しで溜めると2発ぶん！'], on: 'big', foe: 'big' },
-    { text: ['ビームはエネルギーを使う。青い光の柱の電池を取ろう', 'ビームはエネルギーを使う。青い光の柱の電池を取ろう'], on: 'cell' },
-    { text: ['高く跳んで、空中で「急降下」！', '高く跳んで、空中で右クリックか F で急降下！'], on: 'slam' },
-  ],
-  guide() { return Boss.alive() && Boss.e.state === 'tired' ? '<b>チャンス</b>胸のコアを撃て！ 2倍効く' : this.n ? (this.low > 0 ? '<b>残りわずか</b>青い光の柱の電池で、ビームを補充しよう' : this.tip > 0 ? '<b>回復</b>救急箱は撃つか近づくと取れる' : null) : `<b>${this.step + 1}/${this.STEPS.length}</b>${this.STEPS[this.step].text[Touch.on ? 0 : 1]}`; },
-
-  event(name) { if (this.n === 0 && this.STEPS[this.step].on === name) this.next(); },
-  next() {
-    if (++this.step < this.STEPS.length) { if (this.STEPS[this.step].on === 'cell') Cells.energy = 20; this.wait = 0.6; Sound.good(); return; }
-    this.step = 0; store.set('learned', '1'); this.up();
+  guide() { return Boss.alive() && Boss.e.state === 'tired' ? '<b>チャンス</b>胸のコアを撃て！ 2倍効く' : Math.max(Math.abs(Player.p[0]), Math.abs(Player.p[2])) > ISLAND + 25 ? '<b>海の上</b>敵は陸にいる。引き返そう' : this.low > 0 && Cells.energy <= CELL.low && !Cells.spare ? '<b>残りわずか</b>青い光の柱の電池で、ビームを補充しよう' : this.tip > 0 ? '<b>回復</b>救急箱は撃つか近づくと取れる' : this.noteT > 0 ? this.note : null; },
+  // 車や壁を初めて狙った時に、どうなるかを知らせる
+  found(t) {
+    const k = t.car ? 'car' : 'wall';
+    if (this.seen[k] || this.noteT > 0) return;
+    this.seen[k] = true; this.noteT = 4; this.note = t.car ? '<b>車</b>撃つと爆発して、まわりの敵を吹き飛ばす' : '<b>壁</b>撃つと瓦礫が崩れて、下の敵に当たる';
   },
 
   killed(e) {
-    if (e.kind === 'big') this.event('big');
-    if (Beam.on) this.event('kill');
     if (this.c.boss) { if (e.kind === 'boss') this.winT = 2.6; return; }
-    if (this.n && ++this.got >= this.c.quota) this.up();
+    if (++this.got >= this.c.quota) this.up();
   },
 
   up() {
     this.set(this.n + 1);
     if (this.n > +store.get('bestLevel', 0)) store.set('bestLevel', this.n);
-    Enemies.fit(); Game.heal(30); Cells.add(40); Sound.levelUp();
-    Game.banner('LEVEL ' + this.n, this.n === 1 ? `ここから本番！ デカいロボに注意。${this.c.quota}体倒そう` : this.c.boss ? Boss.name() + 'が来る！ 倒せば次のレベルへ' : NEWS[this.n] || '敵がさらに強くなった！');
+    if (World.sceneFor(this.n) !== World.scene) Game.trip = 1; else Enemies.fit();
+    Game.heal(30); Cells.add(40); Sound.levelUp();
+    const go = Game.trip > 0 ? SCENES[World.sceneFor(this.n)].name + 'へ！ ' : '';
+    Game.banner('LEVEL ' + this.n, go + (this.c.boss ? Boss.name() + 'が来る！ 倒せば次のレベルへ' : NEWS[this.n] || '敵がさらに強くなった！'));
   },
 
   tick(dt) {
     if (this.bossT > 0 && (this.bossT -= dt) <= 0) Boss.enter();
     if (this.winT > 0 && !Game.dead && (this.winT -= dt) <= 0) { this.up(); return; }
-    if (this.n) {                                       // 初めて必要になった時に、救急箱の取り方を出す
-      this.tip -= dt; this.low -= dt;
-      if (!this.warned && Cells.energy <= CELL.low) { this.warned = true; this.low = 6; }
-      if (!this.tipped && Game.hp < 100 && Items.list.length) { this.tipped = true; this.tip = 5; }
-      return;
-    }
-    const s = this.STEPS[this.step];
-    if (this.step === 0) { if (Player.grounded) this.moved += Math.hypot(Player.v[0], Player.v[2]) * dt; if (this.moved > 14) this.next(); return; }
-    this.wait -= dt;
-    if (s.foe && this.wait <= 0) {                      // 練習相手がいなければ、目の前に降らせる
-      this.wait = 2.5;
-      if (!Enemies.list.some((e) => Enemies.alive(e) && e.kind === s.foe && Math.hypot(e.p[0] - Player.p[0], e.p[2] - Player.p[2]) < 40 && (e.air || Math.abs(e.p[1] - Player.p[1]) < 30))) Enemies.drop(s.foe);
-    }
+    // 初めて必要になった時に、電池と救急箱の取り方を出す
+    this.tip -= dt; this.noteT -= dt; this.low -= dt;
+    if (!this.warned && Cells.energy <= CELL.low && !Cells.spare) { this.warned = true; this.low = 6; }
+    if (!this.tipped && Game.hp < 100 && Items.list.length) { this.tipped = true; this.tip = 5; }
   },
 };
 

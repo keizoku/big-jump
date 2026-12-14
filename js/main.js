@@ -10,7 +10,7 @@ const TURN_SPEED = 2.6;   // 矢印キーで見回す速さ（ラジアン/秒�
 
 const Game = {
   running: false, time: 0, turn: 0, shake: 0, dip: 0, roll: 0, fov: 80, bob: 0, lines: 0, parts: [], stars: [], stop: 0, hp: 100, inv: 0, dead: false, deadT: 0, hits: [], hitIdx: 0, best: 0,
-  effects: true, sens: 1,
+  effects: true, sens: 1, trip: 0,
 
   feet() { return [Player.p[0], Player.p[1] - Player.hh, Player.p[2]]; },
 
@@ -38,17 +38,19 @@ const Game = {
     if (broken) { Sound.ko(0.6); this.stop = 0.06; }
     this.sfx(broken ? 'バリーン!!' : 'カキン!', broken ? 1.4 : 0.9);
   },
+  onRide(kind) { Sound.mount(kind); this.sfx(kind === 'bike' ? 'ブォォン!!' : kind ? 'スイッ' : 'スタッ', kind === 'bike' ? 1.4 : 0.9); this.dust(this.feet(), kind ? 14 : 5, 6, kind ? JET : C.white); },
   onStomp() { Sound.whoosh(0.5); this.sfx('ムギュッ', 1); },
 
   // ---- 体力 ----
   hurt(damage, push) {                             // ダッシュ中と急降下中、当たった直後は無敵
-    if (this.dead || this.inv > 0 || !Level.n || Player.dashT > 0 || Player.slamming) return;
+    if (this.dead || this.inv > 0 || Player.dashT > 0 || Player.slamming) return;
     damage = Math.round(damage); this.hp = Math.max(0, this.hp - damage); this.inv = 1.1;
     Player.shove(push); Sound.hurt(); this.addShake(0.6); this.sfx(damage > 20 ? 'ドガァッ!!' : 'ボコッ!', damage > 20 ? 1.4 : 1);
     this.hpMove(-damage);
     if (this.hp <= 0) { this.dead = true; this.deadT = 0; Beam.reset(); Player.charging = false; Player.charge = 0; Sound.over(); }
   },
-  onCell(n, p) { Sound.cell(); this.dust(p, 12, 7, CELL_COLOR); this.sfx('ギュイン!', 1); this.replay($('en')); },
+  onSpare() { Sound.cell(); this.sfx('ガシャッ!', 1); this.replay($('en')); },             // 予備の電池に入れ替えた
+  onCell(kept, p) { Sound.cell(); this.dust(p, 12, 7, CELL_COLOR); this.sfx(kept ? '予備 +1' : 'ギュイン!', 1); this.replay($('en')); },
   onEmpty() {                                      // エネルギー切れで撃とうとした
     Sound.empty(); Level.low = Math.max(Level.low, 2.5);
     if ($('en').animate) $('en').animate([0, -8, 7, -5, 3, 0].map((x) => ({ transform: `translateX(${x}px)` })), 300);
@@ -64,7 +66,7 @@ const Game = {
   replay(el) { el.hidden = false; el.getAnimations().forEach((a) => { a.cancel(); a.play(); }); },
   onJump(c) {
     Sound.whoosh(c);
-    if (c) { Sound.thud(c * 0.8); this.dust(this.feet(), 10 + c * 30, 5 + c * 12); this.addShake(c * 0.5); this.sfx(c > 0.75 ? 'ドンッ!!' : 'ダンッ', 0.8 + c * 0.6); this.crack(this.feet(), c > 0.5 ? 2 + c * 4 : 0); if (c > 0.6) Level.event('jump'); if (c > 0.5) this.blast(...this.feet(), 3 + c * 4, 8 * c); }
+    if (c) { Sound.thud(c * 0.8); this.dust(this.feet(), 10 + c * 30, 5 + c * 12); this.addShake(c * 0.5); this.sfx(c > 0.75 ? 'ドンッ!!' : 'ダンッ', 0.8 + c * 0.6); this.crack(this.feet(), c > 0.5 ? 2 + c * 4 : 0); if (c > 0.5) this.blast(...this.feet(), 3 + c * 4, 8 * c); }
   },
   onDouble() { Sound.whoosh(0.6); Sound.tone(0.2, 300, 700, 0.15, 'triangle'); this.dust(this.feet(), 10, 5); this.sfx('タンッ', 0.8); },
   onWallKick(n) { Sound.thud(0.4); Sound.whoosh(0.7); this.dust([Player.p[0] - n[0] * 0.4, Player.p[1] - 0.5, Player.p[2] - n[2] * 0.4], 14, 6); this.addShake(0.15); this.sfx('ダンッ!', 1); },
@@ -84,14 +86,14 @@ const Game = {
     if (first) { const f = World.floorBelow(p[0], p[1] + 1.2, p[2]); if (p[1] - f < 1.2) this.crack([p[0], f, p[2]], 2 + c * 5); }
   },
   onBump(speed, b) { Sound.thud(clamp(speed / 60, 0.2, 0.8)); this.addShake(speed / 120); if (speed > 16) this.sfx(b.car ? 'ガシャン!' : 'バキッ', 0.9); },
-  onStep(speed) { Sound.step(speed / 25); if (speed > 14) this.dust(this.feet(), 2, 2); },
+  onStep(speed) { if (Ride.kind) return; Sound.step(speed / 25); if (speed > 14) this.dust(this.feet(), 2, 2); },
   onLand(speed, drop, slam) {
     this.dip = Math.min(0.75, speed * 0.012);
     const power = clamp((speed - 12) / 70, 0, 1);
     Sound.thud(slam ? 1 : power);
     if (slam) {
       const r = clamp(7 + drop * 0.13, 7, 24);
-      this.blast(...this.feet(), r, clamp(14 + drop * 0.2, 14, 38), null, 2); Level.event('slam');
+      this.blast(...this.feet(), r, clamp(14 + drop * 0.2, 14, 38), null, 2);
       this.crack(this.feet(), r * 0.8); this.dust(this.feet(), 70, 10 + r); this.addShake(0.9); this.sfx('ズドォォン!!', 1.7);
     } else if (speed > 28) {
       this.blast(...this.feet(), 3 + power * 7, power * 16);
@@ -136,6 +138,10 @@ const Game = {
       if (this.deadT > 1.6) { gameOver(); return; }
     }
     this.inv -= dt;
+    if (this.trip > 0) {                           // 次の場所へ移る。画面が白くなっている間に入れ替える
+      const was = this.trip; this.trip -= dt * 1.1; this.inv = Math.max(this.inv, 1);
+      if (was > 0.5 && this.trip <= 0.5) travel();
+    }
     this.beatT = this.hp > 0 && this.hp <= 30 ? (this.beatT || 0) - dt : 0;       // 残りわずかになると鼓動が鳴る
     if (this.beatT < 0) { this.beatT = 1; Sound.beat(); }
     const H = 1 / 120;
@@ -145,7 +151,7 @@ const Game = {
       this.acc -= H; this.time += H;
       Player.step(H, input); Beam.input(H, input);
       input.jumpPressed = input.dashPressed = input.hitPressed = input.beamPressed = false;
-      if (this.tick++ & 1) { Props.step(H * 2); Enemies.step(H * 2); Beam.step(H * 2); Shots.step(H * 2); Attacks.step(H * 2); Items.step(H * 2); Cells.step(H * 2); Level.tick(H * 2); }
+      if (this.tick++ & 1) { Ride.step(H * 2); Props.step(H * 2); Wreck.step(H * 2); Enemies.step(H * 2); Beam.step(H * 2); Shots.step(H * 2); Attacks.step(H * 2); Items.step(H * 2); Cells.step(H * 2); Level.tick(H * 2); }
     }
     for (const p of this.parts) {
       p.t += dt; const d = Math.exp(-3 * dt);
@@ -166,6 +172,7 @@ const Game = {
     this.lines = damp(this.lines, fx && !still ? clamp((sp - 24) / 55, 0, 1) : 0, 10, dt);
     if (P.grounded) this.bob += Math.hypot(P.v[0], P.v[2]) * dt;
     this.best = Math.max(this.best, P.p[1] - P.hh);
+    Sound.engine(this.dead ? null : Ride.kind, Math.hypot(P.v[0], P.v[2]), Math.abs(Ride.lean));
     Sound.update(sp, Math.max(P.charge, Beam.charge));
   },
 
@@ -176,7 +183,7 @@ const Game = {
     const cp = Math.cos(pitch); let fwd = [-Math.sin(yaw) * cp, Math.sin(pitch), -Math.cos(yaw) * cp];
     const r0 = [Math.cos(yaw), 0, -Math.sin(yaw)], u0 = V.cross(r0, fwd), c = Math.cos(roll), s = Math.sin(roll);
     let right = r0.map((x, i) => x * c + u0[i] * s), up_ = u0.map((x, i) => x * c - r0[i] * s); let up = up_;
-    let eye = [at[0] + wob(1.3) * sh * 0.1, at[1] + 0.72 + P.eye + bob - this.dip * (still ? 0.2 : 1) - P.charge * (still ? 0.12 : 0.5) - (this.dead ? Math.min(1, this.deadT * 1.6) * 1.1 : 0) + wob(0.6) * sh * 0.15, at[2]];
+    let eye = [at[0] + wob(1.3) * sh * 0.1, at[1] + 0.72 + (Ride.kind ? Ride.stats().lift : 0) + P.eye + bob - this.dip * (still ? 0.2 : 1) - P.charge * (still ? 0.12 : 0.5) - (this.dead ? Math.min(1, this.deadT * 1.6) * 1.1 : 0) + wob(0.6) * sh * 0.15, at[2]];
 
     let fov = this.fov * Math.PI / 180;
     if (Touch.on) fov = Math.min(fov, 2 * Math.atan(Math.tan((this.fov + 26) * Math.PI / 360) / Math.max(1, innerWidth / innerHeight)));   // 横長の画面で広がりすぎないように
@@ -191,7 +198,7 @@ const Game = {
       for (const x of [-0.85, 0.85]) for (const z of [-1.3, 1.3]) part(x, -0.4, z, 0.14, 0.3, 0.3, C.navy);
     }
     for (const p of this.parts) { const k = p.s * (1 - (p.t / p.life) ** 2); Render.push(...p.p, k, k, k, p.c, 0, p.q); }
-    Enemies.draw(); Shots.draw(t); Attacks.draw(t); Items.draw(t); Cells.draw(t);
+    Wreck.draw(t); Enemies.draw(); Shots.draw(t); Attacks.draw(t); Items.draw(t); Cells.draw(t);
     for (const s of this.stars) {                      // 空の彼方でキラーン
       const k = Math.sin(Math.min(1, s.t / 0.7) * Math.PI) * clamp(Math.hypot(s.p[0] - P.p[0], s.p[1] - P.p[1], s.p[2] - P.p[2]) * 0.06, 1, 6), a = s.t * 2.5, c = Math.cos(a / 2), n = Math.sin(a / 2), y = Q.yaw(yaw);
       const q = [y[1] * n, y[1] * c, y[3] * n, y[3] * c];   // カメラの方を向けて回す
@@ -205,6 +212,7 @@ const Game = {
       if (end) aim = [...end, 1];
     }
 
+    Ride.draw(at, t);
     if (View.bird) View.body(at, t);
     // 一人称では、自分の影だけを描く
     const q = Q.yaw(P.yaw), sw = P.grounded ? Math.sin(this.bob * 1.3) * 0.35 * clamp(V.len(P.v) / 9, 0, 1) : 0.25, base = this.count0 = Render.count;
@@ -254,8 +262,8 @@ const Game = {
     const P = Player, charge = Math.max(P.charge, Beam.charge), e = Beam.target, s = Beam.live(e) && this.toScreen(Beam.mid(e)), L = $('lock');
     if (L.hidden = !s) this.locked = null;
     else {                                             // ロックオンの枠を敵に重ねる
-      L.classList.toggle('item', !!e.item);
-      const size = Math.max(34, (e.kind === 'boss' ? 1.2 : 2.3) * e.s / s.z / this.cam.ty * innerHeight / 2);
+      L.classList.toggle('item', !!e.item); L.classList.toggle('thing', !!(e.car || e.spot)); if (e.car || e.spot) Level.found(e);
+      const size = Math.max(34, (e.kind === 'boss' ? 1.2 : 2.3) * (e.s || 1.5) / s.z / this.cam.ty * innerHeight / 2);
       L.style.transform = `translate(${(s.x + 1) / 2 * innerWidth}px, ${(1 - s.y) / 2 * innerHeight}px)`;
       L.style.setProperty('--s', size + 'px');
       if (this.locked !== e) { this.locked = e; L.firstElementChild.getAnimations().forEach((a) => { a.cancel(); a.play(); }); }
@@ -263,20 +271,22 @@ const Game = {
     const me = View.bird && this.toScreen(P.p);         // 鳥瞰では、溜めの輪を主人公のまわりに出す
     $('reticle').style.transform = me ? `translate(${me.x / 2 * innerWidth}px, ${-me.y / 2 * innerHeight}px) scale(1.3)` : '';
     $('tunnel').style.opacity = View.tunnel;
+    $('wipe').style.opacity = this.trip > 0 ? clamp(1.6 - Math.abs(this.trip - 0.5) * 3.2, 0, 1) : 0;
+    $('ride').textContent = Ride.kind === 'bike' ? '降りる' : Ride.kind ? '歩く' : 'ボード';
     $('alt').textContent = Math.max(0, P.p[1] - P.hh).toFixed(0);
     $('spd').textContent = (V.len(P.grounded ? [P.v[0], 0, P.v[2]] : P.v) * 3.6).toFixed(0);
     $('best').textContent = this.best.toFixed(0);
     $('kills').textContent = Enemies.kills;
     const set = (id, v) => { if (this['_' + id] !== v) { this['_' + id] = v; $(id).innerHTML = v; return true; } };
-    set('lv', 'LEVEL ' + Level.n); set('left', Level.c.boss ? 'ボス戦' : Level.n ? `あと<b>${Level.c.quota - Level.got}</b>体` : '練習');
+    set('lv', 'LEVEL ' + Level.n); set('left', Level.c.boss ? 'ボス戦' : `あと<b>${Level.c.quota - Level.got}</b>体`);
     set('hpn', Math.ceil(this.hp));
     for (const id of ['hp', 'lag']) $(id).style.transform = `scaleX(${this.hp / 100})`;
     const low = this.hp <= 30; $('life').classList.toggle('mid', this.hp <= 60 && !low); $('life').classList.toggle('low', low); $('danger').hidden = !low;
     const b = Boss.e; $('boss').hidden = !b; $('hud').classList.toggle('fight', !!b);
     if (b) { set('bname', Boss.name()); $('bhp').style.transform = $('blag').style.transform = `scaleX(${b.hp / b.max})`; $('boss').classList.toggle('open', b.state === 'tired'); }
     $('dread').style.opacity = this.effects || Cyborg.dread < 0.02 ? Cyborg.dread : 0.3 * Cyborg.dread;
-    const en = Cells.energy; $('ebar').style.transform = `scaleX(${en / CELL.max})`; $('en').classList.toggle('low', en <= CELL.low); $('beam').classList.toggle('empty', en < CELL.tap);
-    const cell = en <= CELL.low && !this.dead && Cells.nearest(), mk = $('cell');   // 電池の場所。画面の外なら、ふちに出して向きを知らせる
+    const en = Cells.energy; $('ebar').style.transform = `scaleX(${en / CELL.max})`; $('en').classList.toggle('low', en <= CELL.low && !Cells.spare); set('spare', '<u></u>'.repeat(Cells.spare)); $('beam').classList.toggle('empty', en < CELL.tap);
+    const cell = en <= CELL.low && !Cells.spare && !this.dead && Cells.nearest(), mk = $('cell');   // 電池の場所。画面の外なら、ふちに出して向きを知らせる
     if (mk.hidden = !cell) ; else {
       const s = this.toScreen(cell.p), d = [cell.p[0] - this.cam.eye[0], 0, cell.p[2] - this.cam.eye[2]], side = Math.sign(V.dot(d, this.cam.right)) || 1, out = !s || Math.abs(s.x) > 0.86;
       if (View.bird) this.birdMark(mk, cell.p, '電池'); else {
@@ -321,28 +331,39 @@ function resume() { Game.running = true; last = 0; $('note').textContent = ''; $
 function pause() { if (!Game.running) return; Game.running = false; keys.clear(); Touch.clear(); Beam.reset(); Sound.pause(); document.body.classList.remove('playing'); menuText(); $('again').hidden = false; $('menu').hidden = false; $('menu').scrollTop = 0; $('go').focus(); }
 
 // level から始める。keep なら撃破数などを引き継ぐ（やられた後のやりなおし）
-function restart(level = Level.n ? 1 : 0, keep = false) {
-  Level.set(level); Player.reset(); View.reset(); Props.spawn(); Beam.reset();
+function restart(level = 1, keep = false) {
+  Game.trip = 0;
+  if (World.broken || World.scene !== World.sceneFor(level) || !World.boxes.length) World.load(World.sceneFor(level));
+  Level.set(level); Player.reset(); View.reset(); Props.spawn(); Wreck.reset(); Beam.reset();
   if (keep) Enemies.stage(); else { Enemies.spawn(); Game.best = 0; }
   Shots.list = []; Attacks.list = []; Attacks.waves = []; Items.list = []; Game.hits = []; Game.stars = [];
-  Cells.reset(); Level.low = 0;
+  if (!Ride.kind || !keep) Ride.kind = 'board';
+  Ride.reset(); Cells.reset(); Level.low = 0;
   Game.hp = 100; Game.inv = 0; Game.dead = false;
   $('banner').hidden = $('flash').hidden = $('delta').hidden = true;
-  Game.intro = level > 0;
+  Game.intro = true;
   menuText();
+}
+// 遊んでいる途中で次の場所へ移る。体力・エネルギー・乗り物はそのまま
+function travel() {
+  const { energy, spare } = Cells;
+  World.load(World.sceneFor(Level.n)); Player.reset(); View.reset(); Props.spawn(); Wreck.reset(); Beam.reset(); Enemies.stage();
+  Shots.list = []; Attacks.list = []; Attacks.waves = []; Items.list = []; Game.hits = []; Game.stars = []; Game.parts = [];
+  Ride.reset(); Cells.reset(); Cells.energy = energy; Cells.spare = spare;
 }
 // メニューの見出しとボタンを、いまの状況に合わせる
 function menuText() {
   const over = Game.dead, n = Level.n;
-  $('title').textContent = over ? 'やられた…' : '大ジャンプ試作';
+  $('logo').hidden = over; $('over').hidden = !over; $('over').textContent = over ? 'やられた…' : '';
   $('result').hidden = !over;
   $('result').textContent = `Level ${n} ・ 撃破 ${Enemies.kills}体 ・ これまでの最高 Level ${Math.max(n, +store.get('bestLevel', 0))}`;
   $('go').textContent = over ? `Level ${n} からもう一度` : everPlayed ? 'つづける' : 'はじめる';
   const top = clamp(Math.max(n, +store.get('bestLevel', 0)), 10, 50);   // 10 までは最初から選べる。その先は進んだ所まで
-  $('levels').replaceChildren(...Array.from({ length: top + 1 }, (_, i) => {
+  $('levels').replaceChildren(...Array.from({ length: top }, (_, k) => {
+    const i = k + 1;
     const b = document.createElement('button');
-    b.textContent = i || '練習'; b.setAttribute('aria-label', i ? `Level ${i} から始める` : '練習（Level 0）から始める');
-    b.classList.toggle('boss', i > 0 && i % BOSS.every === 0);
+    b.textContent = i; b.setAttribute('aria-label', `Level ${i} から始める`);
+    b.classList.toggle('boss', i % BOSS.every === 0);
     if (i === n) b.setAttribute('aria-current', 'true');
     b.addEventListener('click', () => { restart(i); play(); });
     return b;
@@ -381,6 +402,7 @@ document.addEventListener('keydown', (e) => {
   if (e.code === 'KeyF') input.hitPressed = true;
   if (e.code === 'KeyE') input.beamPressed = true;
   if (e.code === 'KeyM') Sound.toggle();
+  if (e.code === 'KeyQ') Ride.toggle();
   if (e.code === 'KeyV') View.set(!View.bird);
   if (e.code === 'KeyR') restart();
 });
@@ -403,7 +425,7 @@ function loop(now) {
 }
 
 function boot() {
-  World.build(); restart(store.get('learned', '0') === '1' ? 1 : 0);
+  World.choice = store.get('place', ''); restart(1);
   try { if (!Render.init($('view'))) throw new Error('WebGL2 を使えません'); }
   catch (e) { console.error(e); $('note').textContent = 'このブラウザでは3D表示を使えません。最新の Chrome か Safari で開いてください。'; $('go').disabled = true; return; }
   Game.sens = +store.get('sens', 1) || 1;
@@ -415,6 +437,14 @@ function boot() {
   $('calm').addEventListener('change', (e) => { View.calm = e.target.checked; store.set('calm', View.calm ? '1' : '0'); });
   View.set(store.get('view', 'first') === 'bird');
   $('v1').addEventListener('click', () => View.set(false)); $('v2').addEventListener('click', () => View.set(true));
+  Ride.auto = store.get('auto', '1') === '1'; $('auto').checked = Ride.auto;
+  $('auto').addEventListener('change', (e) => { Ride.auto = e.target.checked; store.set('auto', Ride.auto ? '1' : '0'); });
+  const places = [...$('places').children], mark = () => places.forEach((b) => b.setAttribute('aria-pressed', b.dataset.p === World.choice));
+  for (const b of places) b.addEventListener('click', () => {      // 場所を変えたら、いまのレベルをその場所で始め直す
+    World.choice = b.dataset.p; store.set('place', World.choice); mark();
+    if (World.sceneFor(Level.n) !== World.scene) restart(Level.n, true);
+  });
+  mark();
   $('eye').addEventListener('click', () => View.set(!View.bird));
   $('go').addEventListener('click', play);
   $('again').addEventListener('click', () => { restart(); play(); });

@@ -1,11 +1,11 @@
 'use strict';
 // 主人公の動き。ここの TUNE の数字を変えると手触りが変わる。
 const TUNE = {
-  walk: 9, sprint: 21,            // 走る速さ m/s
+  walk: 13, sprint: 28,           // 自分の足で走る速さ m/s
   hop: 10.5, megaJump: 52,        // ちょん跳び / 溜めきった時に上乗せされる上昇速度
   megaForward: 26, chargeTime: 0.9,
   doubleJump: 23,
-  airAccel: 34, airSpeed: 15,     // 空中での舵の効き
+  airAccel: 46, airSpeed: 22,     // 空中での舵の効き
   dash: 54, dashTime: 0.17, dashes: 2,
   slam: 95,
   wallRun: 20, wallTime: 2.6,
@@ -72,8 +72,14 @@ const Player = {
       this.v[i] *= hit.car ? 0.8 : 0.94;
       return null;
     }
+    // 細い木や柱は、勢いを落とさず横へかわす
+    if (hit.y1 - hit.y0 > 1.5 && hit.hx < 1.3 && hit.hz < 1.3 && !hit.r && Math.abs(this.v[i]) > 4) {
+      const j = 2 - i, c = j ? hit.z : hit.x, half = (j ? hit.hz : hit.hx) + this.hw + 0.02, off = this.p[j] - c, side = off < 0 ? -1 : 1;
+      this.moveAxis(j, side * Math.min(Math.abs(d), Math.max(0, half - Math.abs(off))), solids);
+      return null;
+    }
     const step = hit.y1 - (this.p[1] - this.hh);
-    if (step > 0 && step < 0.65 && this.v[1] < 3) {   // 低い段差は登る
+    if (step > 0 && step < (Ride.kind ? 1.1 : 0.65) && this.v[1] < 3) {   // 低い段差は登る
       const save = this.p.slice();
       this.p = start.slice();
       const up = this.moveAxis(1, step + 0.01, this.near(1));
@@ -174,7 +180,8 @@ const Player = {
       if (this.dashT <= 0) for (let i = 0; i < 3; i++) v[i] *= 0.72;
     } else if (this.slamming) {
       for (let i = 0; i < 3; i++) v[i] = this.dashDir[i] * TUNE.slam;
-    } else if (this.grounded) {
+    } else if (this.grounded && Ride.kind) Ride.drive(dt, w, moving, input);
+    else if (this.grounded) {
       const top = (input.sprint ? TUNE.sprint : TUNE.walk) * (this.charging ? 0.75 : 1);
       const dx = w[0] * top - v[0], dz = w[2] * top - v[2], d = Math.hypot(dx, dz);
       const fast = Math.hypot(v[0], v[2]) > top + 1, rate = (moving ? (fast ? 45 : 95) : 60) * dt;

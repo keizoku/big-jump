@@ -33,6 +33,18 @@ const World = {
     return b;
   },
 
+  // 箱を取り除く（撃って壊れた時）
+  remove(b) {
+    const S = this.CELL;
+    for (let i = Math.floor(b.x0 / S); i <= Math.floor(b.x1 / S); i++)
+      for (let k = Math.floor(b.z0 / S); k <= Math.floor(b.z1 / S); k++) {
+        const cell = this.grid.get(i * 4096 + k), n = cell ? cell.indexOf(b) : -1;
+        if (n >= 0) cell.splice(n, 1);
+      }
+    this.broken = true;                                  // やりなおす時に、元の地形へ戻す
+    Render.hide(this.boxes.indexOf(b));
+  },
+
   // 範囲に重なる箱を集める
   query(x0, y0, z0, x1, y1, z1, out = []) {
     const S = this.CELL;
@@ -70,12 +82,10 @@ const World = {
     return best;
   },
 
-  build() {
-    const rnd = makeRng(20261213), R = (a, b) => a + (b - a) * rnd(), pick = (a) => a[Math.floor(rnd() * a.length)];
+  city(night) {
+    const rnd = makeRng(night ? 90210 : 20261213), R = (a, b) => a + (b - a) * rnd(), pick = (a) => a[Math.floor(rnd() * a.length)];
     const add = this.add.bind(this), prop = (kind, x, y, z, s, yaw = 0) => this.spawns.push({ kind, x, y, z, s, yaw });
     const tops = {};
-
-    this.boxes.push({ x: 0, y: -1, z: 0, hx: 3000, hy: 1, hz: 3000, color: [0.5, 0.5, 0.55], mat: MAT.GROUND });
 
     const tree = (x, z) => {
       add(x, 0.2, z, 0.28, 3.2, 0.28, C.trunk);
@@ -174,5 +184,6 @@ const World = {
       if (this.spawns.some((s) => Math.hypot(s.x - x, s.z - z) < 6)) continue;
       prop('car', x, 0, z, 1, alongX ? Math.PI / 2 : 0);
     }
+    if (night) this.neon();
   },
 };

@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>大ジャンプ試作</title>
-<meta name="claude:search" content="漫画風のビル街を一人称視点で動き回る3Dアクションゲームの試作。溜めて数十メートルの大ジャンプ、壁走り、壁キック、空中ダッシュ、急降下の衝撃波、遠くまで届く溜め撃ちのビームで、ロボを吹っ飛ばして倒す。倒すほどレベルが上がり、敵が強くなる。キーボードとマウス、またはスマホのタッチ操作で遊ぶ。">
+<title>Big Jump</title>
+<meta name="claude:search" content="漫画風の街・森・渓谷を一人称視点で動き回る3Dアクションゲーム Big Jump。溜めて数十メートルの大ジャンプ、壁走り、壁キック、空中ダッシュ、急降下の衝撃波、遠くまで届く溜め撃ちのビームで、ロボを吹っ飛ばして倒す。倒すほどレベルが上がり、敵が強くなる。キーボードとマウス、またはスマホのタッチ操作で遊ぶ。">
 <style>
   :root { --ink: #171c36; --paper: #fbf3df; --red: #ed4a2e; --yellow: #fac533; }
   * { box-sizing: border-box; margin: 0; }
@@ -18,6 +18,7 @@
   #reticle .dot { fill: var(--paper); stroke: var(--ink); stroke-width: 1; }
   #lock { --c: var(--red); position: absolute; left: 0; top: 0; width: 0; height: 0; }
   #lock.item { --c: #1f9d57; }
+  #lock.thing { --c: var(--yellow); }
   #lock i { position: absolute; width: var(--s); height: var(--s); left: calc(var(--s) / -2); top: calc(var(--s) / -2); animation: lock .18s ease-out;
     --w: 4px; --l: 30%;
     background: linear-gradient(var(--c) 0 0) 0 0, linear-gradient(var(--c) 0 0) 0 0, linear-gradient(var(--c) 0 0) 100% 0, linear-gradient(var(--c) 0 0) 100% 0, linear-gradient(var(--c) 0 0) 0 100%, linear-gradient(var(--c) 0 0) 0 100%, linear-gradient(var(--c) 0 0) 100% 100%, linear-gradient(var(--c) 0 0) 100% 100%;
@@ -42,6 +43,10 @@
   #boss.open #bhp { background: var(--yellow); }
   #boss { top: 112px; }
   #ebar { background: #33b8fa; transition: transform .15s; }
+  #spare { display: flex; gap: 4px; margin-left: -2px; }
+  #spare:empty { display: none; }
+  #spare u { width: 9px; height: 15px; background: #33b8fa; border: 2px solid var(--ink); outline: 1px solid var(--paper); }
+  .touch #spare u, .bird #spare u { width: 7px; height: 12px; }
   #en.low #ebar { background: var(--red); }
   #en.low { animation: low .5s ease-in-out infinite alternate; }
   @keyframes low { from { opacity: .7; } }
@@ -54,6 +59,7 @@
   @keyframes delta { 0% { transform: scale(2); opacity: 0; } 15% { transform: none; opacity: 1; } 65% { opacity: 1; } 100% { transform: translateY(-12px); opacity: 0; } }
   #danger { position: absolute; inset: 0; box-shadow: inset 0 0 18vmin rgb(237 74 46 / .75); animation: danger 1s ease-in-out infinite alternate; }
   @keyframes danger { from { opacity: .35; } }
+  #wipe { position: absolute; inset: 0; opacity: 0; background: var(--paper); }
   #tunnel { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, rgb(23 28 54 / 0) 42%, rgb(23 28 54 / .95) 88%); }   /* 酔い止め：速い時に端を暗くする */
   .bird #reticle .dot { display: none; }
   .bird #dread { box-shadow: inset 0 0 20vmin rgb(10 4 14 / .8); }
@@ -96,6 +102,7 @@
   #touch .jump { width: 104px; height: 104px; font-size: 17px; right: calc(22px + env(safe-area-inset-right)); bottom: calc(22px + env(safe-area-inset-bottom)); }
   #touch .dash, #touch .beam, #touch .hit { width: 72px; height: 72px; font-size: 13px; }
   #touch .dash { right: calc(138px + env(safe-area-inset-right)); bottom: calc(20px + env(safe-area-inset-bottom)); }
+  #touch .ride { width: 60px; height: 60px; font-size: 12px; right: calc(222px + env(safe-area-inset-right)); bottom: calc(20px + env(safe-area-inset-bottom)); }
   #touch .hit { right: calc(30px + env(safe-area-inset-right)); bottom: calc(140px + env(safe-area-inset-bottom)); }
   #touch .beam { right: calc(112px + env(safe-area-inset-right)); bottom: calc(108px + env(safe-area-inset-bottom)); }
   #touch #eye { width: 62px; height: 40px; border-radius: 0; font-size: 13px; right: calc(14px + env(safe-area-inset-right)); top: calc(66px + env(safe-area-inset-top)); touch-action: manipulation; }
@@ -138,22 +145,37 @@
 
   #menu { position: fixed; inset: 0; display: flex; align-items: center; overflow: auto; padding: 24px clamp(20px, 6vw, 90px); }
   #card { background: var(--paper); border: 4px solid var(--ink); box-shadow: 10px 10px 0 var(--ink); padding: 28px 32px; width: min(470px, 100%); margin: auto 0; }
+  #logo svg { display: block; width: 100%; max-width: 400px; height: auto; margin: -8px 0 0 -8px; overflow: visible; }
+  @media (max-height: 500px) { #logo svg { max-width: 240px; margin-top: -4px; } }
+  #logo path { stroke-linejoin: round; }
+  #logo .d { fill: var(--ink); stroke: var(--ink); stroke-width: 9; }
+  #logo .f { stroke: var(--ink); stroke-width: 7; paint-order: stroke fill; }
+  #logo .big .f { fill: var(--yellow); }
+  #logo .jump .f { fill: var(--red); }
+  #logo .h { fill: url(#dots); }
+  #logo .lines { fill: none; stroke: var(--ink); stroke-width: 4; stroke-linecap: round; }
+  #logo .jump { animation: hop .5s calc(var(--i) * 60ms) cubic-bezier(.2, 1.7, .4, 1) backwards; }
+  @keyframes hop { from { transform: translateY(34px) scaleY(.7); } }
+  @media (prefers-reduced-motion: reduce) { #logo .jump { animation: none; } }
   h1 { font-size: 34px; font-weight: 900; line-height: 1.2; margin-bottom: 18px; }
   dl { display: grid; grid-template-columns: max-content 1fr; gap: 7px 18px; font-size: 14px; line-height: 1.55; }
   dt { font-weight: 800; white-space: nowrap; }
   #go { margin: 0 0 10px; width: 100%; font: inherit; font-size: 20px; font-weight: 800; padding: 13px; color: var(--paper); background: var(--ink); border: 0; cursor: pointer; }
+  .cap { font-size: 13px; font-weight: 800; margin-bottom: 6px; }
+  #places { display: grid; grid-template-columns: 1.4fr .8fr .8fr 1fr 1.2fr; gap: 6px; margin-bottom: 12px; }
   #views { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 2px 0 12px; }
-  #views button { font: inherit; font-size: 15px; font-weight: 800; padding: 9px 6px; color: var(--ink); background: none; border: 2px solid var(--ink); cursor: pointer; touch-action: manipulation; }
+  #views button, #places button { font: inherit; font-size: 15px; font-weight: 800; padding: 9px 6px; color: var(--ink); background: none; border: 2px solid var(--ink); cursor: pointer; touch-action: manipulation; }
+  #places button { font-size: 14px; padding: 9px 0; white-space: nowrap; }
+  @media (max-width: 400px) { #places button { font-size: 12px; } }
   #views button span { display: block; font-size: 12px; font-weight: 600; }
-  #views button:hover { box-shadow: inset 0 0 0 2px var(--ink); }
-  #views button[aria-pressed=true] { background: var(--yellow); }
+  #views button:hover, #places button:hover { box-shadow: inset 0 0 0 2px var(--ink); }
+  #views button[aria-pressed=true], #places button[aria-pressed=true] { background: var(--yellow); }
   #pick { margin: 6px 0 4px; }
   #pick p { font-size: 13px; font-weight: 800; margin-bottom: 6px; }
   #pick p span { color: #b52a12; margin-left: 12px; }
   #levels { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 6px; }
   #levels button { font: inherit; font-size: 17px; font-weight: 800; height: 44px; padding: 0; color: var(--ink); background: none; border: 2px solid var(--ink); cursor: pointer; font-variant-numeric: tabular-nums; touch-action: manipulation; }
   #levels button.boss { background: var(--red); color: #fff; }
-  #levels button:first-child { font-size: 14px; }
   #levels button:hover { box-shadow: inset 0 0 0 2px var(--ink); }
   #levels button[aria-current] { background: var(--yellow); color: var(--ink); }
   #again { margin-right: 8px !important; font: inherit; font-size: 14px; font-weight: 700; color: var(--ink); background: none; border: 2px solid var(--ink); padding: 10px 16px; margin: 4px 0; cursor: pointer; }
@@ -187,13 +209,14 @@
   <svg id="reticle" viewBox="0 0 56 56"><circle class="dot" cx="28" cy="28" r="2.6"/><circle id="ring" cx="28" cy="28" r="22" pathLength="100"/></svg>
   <div id="lock" hidden><i></i></div>
   <div id="tunnel"></div>
+  <div id="wipe"></div>
   <div id="dread"></div>
   <div id="danger" hidden></div>
   <div id="flash" hidden></div>
   <div id="guide" role="status" hidden></div>
   <div id="banner" role="status" hidden></div>
   <div id="life"><span id="lv"></span><div id="bar"><i id="lag"></i><i id="hp"></i><span>HP<b id="hpn">100</b></span></div><span id="left"></span></div>
-  <div id="en" class="gauge"><span>ビーム</span><div><i id="ebar"></i></div></div>
+  <div id="en" class="gauge"><span>ビーム</span><div><i id="ebar"></i></div><b id="spare" aria-label="予備の電池"></b></div>
   <div id="cell" class="mark" hidden><b></b></div>
   <div id="foe" class="mark" hidden><b></b></div>
   <div id="boss" class="gauge" hidden><span id="bname">巨大ロボ</span><div><i id="blag"></i><i id="bhp"></i></div></div>
@@ -205,64 +228,85 @@
   <div id="stick" hidden><i></i></div>
   <button class="beam" id="beam" data-b="beam">ビーム</button>
   <button class="hit" id="hit" data-b="hit" hidden>急降下</button>
+  <button class="ride" id="ride" data-b="ride">歩く</button>
   <button class="dash" data-b="dash">ダッシュ</button>
   <button class="jump" data-b="jump">ジャンプ</button>
   <button id="pause" aria-label="一時停止">II</button>
   <button id="eye">鳥瞰</button>
 </div>
 <div id="menu"><div id="card">
-  <h1 id="title">大ジャンプ試作</h1>
+  <h1 id="title"><span id="logo"><svg viewBox="0 0 466 156" role="img" aria-label="Big Jump">
+    <defs><pattern id="dots" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><circle cx="3.5" cy="3.5" r="1.9" fill="#171c36" opacity=".22"/></pattern></defs>
+    <path class="lines" d="M300 133l-3 15M326 128l-3 22M352 122l-3 18M392 102l-3 20M414 96l-3 30M436 90l-3 18"/>
+    <g transform="translate(12 76) rotate(-3) scale(0.92)"><g class="big" style="--i:0"><path class="d" d="M0 0H36L46 10V24L40 30L46 36V50L36 60H0ZM17 13V24H28V13ZM17 36V47H28V36Z" transform="translate(5 6)"/><path class="d" d="M0 0H36L46 10V24L40 30L46 36V50L36 60H0ZM17 13V24H28V13ZM17 36V47H28V36Z" transform="translate(2.5 3)"/><path class="f" d="M0 0H36L46 10V24L40 30L46 36V50L36 60H0ZM17 13V24H28V13ZM17 36V47H28V36Z"/><path class="h" d="M0 0H36L46 10V24L40 30L46 36V50L36 60H0ZM17 13V24H28V13ZM17 36V47H28V36Z"/></g></g>
+    <g transform="translate(63 76) rotate(-3) scale(0.92)"><g class="big" style="--i:1"><path class="d" d="M0 0H18V60H0Z" transform="translate(5 6)"/><path class="d" d="M0 0H18V60H0Z" transform="translate(2.5 3)"/><path class="f" d="M0 0H18V60H0Z"/><path class="h" d="M0 0H18V60H0Z"/></g></g>
+    <g transform="translate(89 76) rotate(-3) scale(0.92)"><g class="big" style="--i:2"><path class="d" d="M10 0H46V15H18V45H29V39H23V26H46V60H10L0 50V10Z" transform="translate(5 6)"/><path class="d" d="M10 0H46V15H18V45H29V39H23V26H46V60H10L0 50V10Z" transform="translate(2.5 3)"/><path class="f" d="M10 0H46V15H18V45H29V39H23V26H46V60H10L0 50V10Z"/><path class="h" d="M10 0H46V15H18V45H29V39H23V26H46V60H10L0 50V10Z"/></g></g>
+    <g transform="translate(153 58) rotate(-4) scale(1.36)"><g class="jump" style="--i:3"><path class="d" d="M22 0H40V50L30 60H10L0 50V36H16V45H22Z" transform="translate(5 6)"/><path class="d" d="M22 0H40V50L30 60H10L0 50V36H16V45H22Z" transform="translate(2.5 3)"/><path class="f" d="M22 0H40V50L30 60H10L0 50V36H16V45H22Z"/><path class="h" d="M22 0H40V50L30 60H10L0 50V36H16V45H22Z"/></g></g>
+    <g transform="translate(218 46) rotate(-6) scale(1.36)"><g class="jump" style="--i:4"><path class="d" d="M0 0H17V45H29V0H46V50L36 60H10L0 50Z" transform="translate(5 6)"/><path class="d" d="M0 0H17V45H29V0H46V50L36 60H10L0 50Z" transform="translate(2.5 3)"/><path class="f" d="M0 0H17V45H29V0H46V50L36 60H10L0 50Z"/><path class="h" d="M0 0H17V45H29V0H46V50L36 60H10L0 50Z"/></g></g>
+    <g transform="translate(290 30) rotate(-8) scale(1.36)"><g class="jump" style="--i:5"><path class="d" d="M0 0H18L29 19L40 0H58V60H41V31L29 50L17 31V60H0Z" transform="translate(5 6)"/><path class="d" d="M0 0H18L29 19L40 0H58V60H41V31L29 50L17 31V60H0Z" transform="translate(2.5 3)"/><path class="f" d="M0 0H18L29 19L40 0H58V60H41V31L29 50L17 31V60H0Z"/><path class="h" d="M0 0H18L29 19L40 0H58V60H41V31L29 50L17 31V60H0Z"/></g></g>
+    <g transform="translate(379 8) rotate(-11) scale(1.36)"><g class="jump" style="--i:6"><path class="d" d="M0 0H36L46 10V33L36 43H17V60H0ZM17 14V29H29V14Z" transform="translate(5 6)"/><path class="d" d="M0 0H36L46 10V33L36 43H17V60H0ZM17 14V29H29V14Z" transform="translate(2.5 3)"/><path class="f" d="M0 0H36L46 10V33L36 43H17V60H0ZM17 14V29H29V14Z"/><path class="h" d="M0 0H36L46 10V33L36 43H17V60H0ZM17 14V29H29V14Z"/></g></g>
+  </svg></span><span id="over" hidden></span></h1>
   <p id="result" hidden></p>
   <button id="go">はじめる</button>
   <button id="again" hidden>最初からやりなおす</button>
-  <div id="views" role="group" aria-label="視点"><button id="v1">一人称<span>自分の目で見る</span></button><button id="v2">鳥瞰<span>上から見る。酔いにくい</span></button></div>
+  <div id="views" role="group" aria-label="視点"><button id="v1">一人称<span>自分の目で見る</span></button><button id="v2">鳥瞰<span>酔いにくい</span></button></div>
+  <p class="cap">場所</p>
+  <div id="places" role="group" aria-label="場所を選ぶ"><button data-p="">おまかせ</button><button data-p="city">街</button><button data-p="forest">森</button><button data-p="canyon">渓谷</button><button data-p="night">夜の街</button></div>
   <div id="pick" role="group" aria-label="レベルを選んで始める"><p>レベルを選んで始める<span>赤はボス戦</span></p><div id="levels"></div></div>
   <p id="note" role="status"></p>
   <dl class="t">
-    <dt>左側をなぞる</dt><dd>移動。いっぱいに倒すと全力疾走</dd>
+    <dt>左側をなぞる</dt><dd>移動。いっぱいに倒すと加速。乗り物は指を離しても進み続け、逆向きでブレーキ</dd>
+    <dt>歩く / ボード</dt><dd>ボードに乗る・降りる。黄色い印のバイクは、触ると乗れる</dd>
     <dt>右側をなぞる</dt><dd>見回す</dd>
     <dt>ジャンプ</dt><dd>長押しで溜めて大ジャンプ。押したまま指を動かすと狙える。空中でもう1回</dd>
     <dt>ダッシュ</dt><dd>空中で、見ている方へダッシュ</dd>
     <dt>壁に向かって移動</dt><dd>壁を駆け上がる。ジャンプで壁キック</dd>
     <dt>ビーム</dt><dd>長押しで溜めて、離すと発射。赤い枠の敵を自動で狙う</dd>
+    <dt>車・ビル・岩</dt><dd>車は撃つと爆発。ビルや岩の高い所を撃つと、瓦礫が下の敵に当たる。黄色い枠が狙い目</dd>
     <dt>急降下</dt><dd>空中でボタンが出る。着地で衝撃波</dd>
     <dt>右上の「鳥瞰」</dt><dd>上から見下ろす視点に切り替え。まわりの敵を自動で狙い、ダッシュは進む方向へ出る</dd>
     <dt>敵のロボ</dt><dd>急降下、踏みつけ、ダッシュの体当たりでも倒せる。赤い輪は攻撃が落ちてくる印。救急箱は撃つか近づくと回復</dd>
-    <dt>エネルギー</dt><dd>ビームを撃つと減る。青い光の柱の電池を取るか、ビーム以外で敵を倒すと増える</dd>
+    <dt>エネルギー</dt><dd>ビームを撃つと減る。青い光の柱の電池は、近づくと飛んでくる。満タンの時は予備として5個まで持て、なくなると自動で入れ替わる。ビーム以外で敵を倒しても少し増える</dd>
   </dl>
   <dl class="d">
-    <dt>W A S D</dt><dd>移動</dd>
+    <dt>W A S D</dt><dd>移動。乗り物は手を離しても進み続け、進む向きと逆でブレーキ</dd>
+    <dt>Q</dt><dd>ボードに乗る・降りる。黄色い印のバイクは、触ると乗れる</dd>
     <dt>マウス / ← →</dt><dd>見回す（矢印キーは左右だけ）</dd>
     <dt>スペース</dt><dd>短く押すと小ジャンプ、長押しで溜めて大ジャンプ。空中でもう1回</dd>
-    <dt>Shift</dt><dd>地上で全力疾走、空中で見ている方へダッシュ</dd>
+    <dt>Shift</dt><dd>地上で加速、空中で見ている方へダッシュ</dd>
     <dt>壁に向かって W</dt><dd>壁を駆け上がる、横に走る。スペースで壁キック</dd>
     <dt>クリック / E</dt><dd>ビーム。長押しで溜めて、離すと発射。赤い枠の敵を自動で狙う</dd>
+    <dt>車・ビル・岩</dt><dd>車は撃つと爆発。ビルや岩の高い所を撃つと、瓦礫が下の敵に当たる。黄色い枠が狙い目</dd>
     <dt>右クリック / F</dt><dd>空中で急降下。着地で衝撃波</dd>
     <dt>敵のロボ</dt><dd>急降下、踏みつけ、ダッシュの体当たりでも倒せる。赤い輪は攻撃が落ちてくる印。救急箱は撃つか近づくと回復</dd>
-    <dt>エネルギー</dt><dd>ビームを撃つと減る。青い光の柱の電池を取るか、ビーム以外で敵を倒すと増える</dd>
+    <dt>エネルギー</dt><dd>ビームを撃つと減る。青い光の柱の電池は、近づくと飛んでくる。満タンの時は予備として5個まで持て、なくなると自動で入れ替わる。ビーム以外で敵を倒しても少し増える</dd>
     <dt>V</dt><dd>一人称と鳥瞰の切り替え。鳥瞰では、まわりの敵を自動で狙い、ダッシュは進む方向へ出る</dd>
     <dt>R / M / Esc</dt><dd>最初からやりなおす / 音の切り替え / 一時停止</dd>
   </dl>
   <label class="opt">視点の感度<input id="sens" type="range" min="0.3" max="3" step="0.1"></label>
+  <label class="opt"><input id="auto" type="checkbox">自動走行（乗り物で、手を離しても進み続ける）</label>
   <label class="opt"><input id="calm" type="checkbox">酔い止め（揺れと傾きを止め、速い時に画面の端を暗くする）</label>
   <label class="opt"><input id="fx" type="checkbox">擬音と迫力の演出を出す</label>
 </div></div>
 <script src="js/math.js?v=f2252527"></script>
-<script src="js/world.js?v=8abf805d"></script>
+<script src="js/world.js?v=44ea0254"></script>
+<script src="js/scenes.js?v=c2ae06e1"></script>
 <script src="js/physics.js?v=d9c46256"></script>
-<script src="js/view.js?v=62a0f0f0"></script>
-<script src="js/player.js?v=7550087b"></script>
-<script src="js/enemies.js?v=fddcc929"></script>
-<script src="js/attacks.js?v=ccf59467"></script>
+<script src="js/ride.js?v=0e075672"></script>
+<script src="js/view.js?v=de51cd8d"></script>
+<script src="js/player.js?v=167dcf9e"></script>
+<script src="js/enemies.js?v=e8bd85e8"></script>
+<script src="js/attacks.js?v=1e87b787"></script>
 <script src="js/boss.js?v=b835d8d9"></script>
 <script src="js/cyborg.js?v=b5515be2"></script>
 <script src="js/looks.js?v=fa84378b"></script>
-<script src="js/level.js?v=19cfe60e"></script>
-<script src="js/cells.js?v=b391e128"></script>
-<script src="js/beam.js?v=7ae958e3"></script>
-<script src="js/audio.js?v=f898f219"></script>
-<script src="js/render.js?v=298936ec"></script>
-<script src="js/touch.js?v=bdbac63a"></script>
-<script src="js/main.js?v=c9aa8a90"></script>
+<script src="js/level.js?v=380fbda2"></script>
+<script src="js/cells.js?v=3a6cc7a8"></script>
+<script src="js/beam.js?v=44efffa3"></script>
+<script src="js/wreck.js?v=79055f8e"></script>
+<script src="js/audio.js?v=dbb10fb7"></script>
+<script src="js/render.js?v=d48da228"></script>
+<script src="js/touch.js?v=a6088e96"></script>
+<script src="js/main.js?v=1ca0033f"></script>
 </body>
 </html>

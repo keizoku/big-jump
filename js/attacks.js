@@ -27,7 +27,7 @@ const Attacks = {
     Sound.thud((ground ? 0.5 : 0.9) * near); Game.addShake(0.5 * near * near);
     if (near > 0.6) Game.sfx(ground ? 'ズシン!!' : 'ドッカーン!!', ground ? 1 : 1.3);
     Props.blast(...p, r * 1.2, 16);
-    if (foes) Enemies.blast(...p, r, 26, null, 2);
+    if (foes) { Enemies.blast(...p, r, 26, null, 2); Wreck.chain(p, WRECK.chain * r / WRECK.blast); }
     if (damage && (ground ? flat < r && Math.abs(P.p[1] - P.hh - p[1]) < 1.5 : V.len(d) < r + 0.5)) {
       const n = flat > 0.1 ? [d[0] / flat, d[2] / flat] : [1, 0];
       Game.hurt(damage, [n[0] * 13, 10, n[1] * 13]);
