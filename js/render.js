@@ -15,7 +15,7 @@ const FS = `#version 300 es
 precision highp float; precision highp sampler2D;
 in vec3 vL; in vec3 vW; in vec3 vNW; flat in vec3 vN; flat in vec3 vH; flat in vec3 vC; flat in vec2 vM;
 uniform vec3 uEye, uSun; uniform mat4 uLVP; uniform sampler2D uSh; uniform float uTime, uIsland, uDot;
-uniform vec4 uMark, uAim, uCut, uRiver; uniform vec3 uLake, uH, uM, uLit, uShade; uniform float uFog; uniform int uScene; uniform vec4 uHit[8]; uniform float uHitAge[8];
+uniform vec4 uMark, uAim, uCut, uRiver; uniform vec3 uLake, uH, uM, uLit, uShade; uniform float uFog, uOnly; uniform int uScene; uniform vec4 uHit[8]; uniform float uHitAge[8];
 out vec4 o;
 const vec3 INK = vec3(0.09,0.11,0.21);
 float h1(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
@@ -38,9 +38,10 @@ void main(){
   vec2 hs = an.x>0.5 ? vH.zy : an.y>0.5 ? vH.xz : vH.xy;
   vec2 fw2 = fwidth(uv); float fw = max(max(fw2.x,fw2.y),1e-5);
   float dist = length(vW-uEye); vec3 dir = (vW-uEye)/dist;
-  if(uCut.w>0.0 && mat!=2 && vW.y>uCut.y+0.7){                // 鳥瞰：主人公の手前をさえぎる建物を、網点で透かす
+  if(uCut.w>0.0 && mat!=2 && (uOnly<0.5||mat==8) && vW.y>uCut.y+0.7){                // 鳥瞰：主人公の手前をさえぎる建物を、網点で透かす
     vec3 a = uCut.xyz+vec3(0,1,0)-uEye; float L = length(a), t = dot(vW-uEye,a)/L, r = length(vW-uEye-a/L*t)/max(t,0.1);
-    float k = smoothstep(uCut.w*1.12,uCut.w*0.88,r)*smoothstep(L-0.5,L-2.0,t);
+    float k = smoothstep(uCut.w*1.12,uCut.w*0.88,r); if(mat==8) k = max(k*0.5,smoothstep(0.17,0.11,r));       // 巨大ティラノは、主人公のまわりだけ抜いて、ほかは半分透かす
+    k *= smoothstep(L-0.5,L-2.0,t);
     vec2 g = mat2(0.707,-0.707,0.707,0.707)*gl_FragCoord.xy/uDot;
     if(k>0.0 && length(fract(g)-0.5) > mix(0.75,-0.1,k)) discard;
   }
@@ -371,10 +372,10 @@ const Render = {
     gl.uniform3fv(u.uH, S.sky[0]); gl.uniform3fv(u.uM, S.sky[1]); gl.uniform3fv(u.uLit, S.lit); gl.uniform3fv(u.uShade, S.shade);
     gl.uniform4fv(u.uMark, fx.mark); gl.uniform4fv(u.uAim, fx.aim); gl.uniform4fv(u.uHit, fx.hits); gl.uniform1fv(u.uHitAge, fx.ages);
     gl.bindTexture(gl.TEXTURE_2D, this.shTex);
-    gl.uniform4fv(u.uCut, fx.cut); gl.uniform1f(u.uDot, 7 * H / Math.max(1, this.canvas.clientHeight));
+    gl.uniform4fv(u.uCut, fx.cut); gl.uniform1f(u.uOnly, 0); gl.uniform1f(u.uDot, 7 * H / Math.max(1, this.canvas.clientHeight));
     this.draw(this.statics, this.statics.n);
     if (night) { gl.uniform3f(u.uLit, 1, 1, 1); gl.uniform3f(u.uShade, 0.66, 0.66, 0.88); }      // 夜でも敵や主人公は見やすく
-    gl.uniform4f(u.uCut, 0, 0, 0, 0); this.draw(this.dynamics, this.count - shadowOnly);
+    gl.uniform1f(u.uOnly, 1); this.draw(this.dynamics, this.count - shadowOnly);      // 動く物で透けるのは、巨大ティラノ（材質 8）だけ
 
     const tan = Math.tan(cam.fov / 2);
     gl.bindVertexArray(this.empty);

@@ -42,6 +42,8 @@ const View = {
     let far = 1 + clamp((sp - 12) / 60, 0, 1) * 0.3;                                // 速いほど引いて、進む先を広く見せる
     for (const i of [0, 2]) at[i] += P.v[i] * (0.11 + Math.min(0.2, 9 / Math.max(sp, 1) * 0.5));
     if (boss) { const d = [boss[0] - at[0], boss[2] - at[2]], l = Math.hypot(...d) || 1, k = Math.min(12, l * 0.4) / l; at[0] += d[0] * k; at[2] += d[1] * k; far = Math.max(far, 1.35); }
+    const rex = Dino.big(), away = rex ? Math.hypot(rex.p[0] - at[0], rex.p[2] - at[2]) : 999;
+    if (away < 90) { const k = Math.min(10, away * 0.3) / (away || 1); at[0] += (rex.p[0] - at[0]) * k; at[2] += (rex.p[2] - at[2]) * k; far = Math.max(far, 1.75); }   // 巨大ティラノが入るように引く
     this.zoom = damp(this.zoom, this.dist() * far + clamp(high, 0, 110) * VIEW.rise, 2.5, dt);
     if (!this.focus) { this.focus = at.slice(); this.zoom = this.dist() * far; }
     this.focus = this.focus.map((x, i) => damp(x, at[i], i === 1 ? 5 : 9, dt));

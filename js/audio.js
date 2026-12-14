@@ -21,32 +21,43 @@ const Sound = {
     this.chG = c.createGain(); this.chG.gain.value = 0;
     this.chOsc.connect(this.chG); this.chG.connect(this.out); this.chOsc.start();
   },
-  // 乗り物の音。バイクは、細かく震える低いうなりに、甲高い響きを重ねたSF風の音。ボードは静かなモーター音
+  // 乗り物の音。やわらかい和音が鳴り続け、走るほど明るく開く。進んだ距離に合わせて、鈴のような音がぽつぽつ鳴る。
+  // 音程は動かさず、どの音が重なっても濁らない5つの音だけを使う
   engine(kind, speed, turn = 0) {
     this.riding = !!kind;
     if (!this.ctx) return;
-    const t = this.ctx.currentTime, c = this.ctx, k = clamp(speed / 70, 0, 1);
-    const osc = (type, f, to, vol) => { const o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.value = f; g.gain.value = vol; o.connect(g); g.connect(to); o.start(); return { o, g }; };
-    if (!this.hum) {
-      this.hum = [[1, 'sine', 1], [1.006, 'sine', 0.8], [1.5, 'sine', 0.35], [0.5, 'triangle', 0.5]].map(([ratio, type, vol]) => ({ ...osc(type, 250 * ratio, this.out, 0), ratio, vol }));
-      const b = this.bk = { out: c.createGain(), trem: c.createGain(), f1: c.createBiquadFilter(), f2: c.createBiquadFilter(), cut: c.createBiquadFilter() };
-      b.out.gain.value = 0; b.trem.gain.value = 0.62; b.cut.type = 'lowpass'; b.cut.frequency.value = 2200;
-      for (const [f, q] of [[b.f1, 5], [b.f2, 7]]) { f.type = 'bandpass'; f.Q.value = q; f.connect(b.trem); }          // 声のような響きを2か所に作る
-      b.low = osc('sawtooth', 70, b.f1, 1); b.low2 = osc('sawtooth', 71, b.f2, 0.8); b.body = osc('triangle', 70, b.trem, 0.3);
-      b.lfo = osc('triangle', 20, b.trem.gain, 0.38);                                                              // 細かな震え
-      b.whine = osc('triangle', 600, b.cut, 0.09); b.wob = osc('sine', 6.5, b.whine.o.frequency, 16);              // 甲高い響きと、そのゆらぎ
-      b.trem.connect(b.cut); b.cut.connect(b.out); b.out.connect(this.out);
+    const t = this.ctx.currentTime, c = this.ctx, k = clamp(speed / 60, 0, 1);
+    if (!this.pads) {
+      const pad = (freqs) => {
+        const g = c.createGain(), f = c.createBiquadFilter(); g.gain.value = 0; f.type = 'lowpass'; f.frequency.value = 400; f.Q.value = 0.3; f.connect(g); g.connect(this.out);
+        const top = c.createGain(); top.gain.value = 0; top.connect(f);                                  // 速い時だけ重なる高い音
+        freqs.forEach(([hz, vol, high]) => { for (const d of [-0.13, 0.13]) { const o = c.createOscillator(), v = c.createGain(); o.type = 'triangle'; o.frequency.value = hz + d; v.gain.value = vol; o.connect(v); v.connect(high ? top : f); o.start(); } });
+        return { g, f, top };
+      };
+      this.pads = { bike: pad([[110, 0.5], [164.81, 0.34], [220, 0.3], [277.18, 0.16], [329.63, 0.16, 1], [493.88, 0.1, 1]]), board: pad([[220, 0.36], [329.63, 0.26], [369.99, 0.12], [554.37, 0.1, 1], [659.26, 0.08, 1]]) };
+      this.bellAt = 0; this.bellN = 4; this.went = 0; this.lastT = t;
     }
-    const v = kind === 'board' ? 0.02 * k : 0, f = 250 + 230 * Math.sqrt(k);
-    for (const h of this.hum) { h.g.gain.setTargetAtTime(v * h.vol, t, 0.25); h.o.frequency.setTargetAtTime(f * h.ratio, t, 0.3); }
-    const b = this.bk, on = kind === 'bike', set = (p, x, s = 0.18) => p.setTargetAtTime(x, t, s), p = 62 + 95 * Math.pow(k, 0.8) - turn * 22;      // 曲がると音程が少し下がる
-    set(b.out.gain, on ? 0.15 + 0.14 * k : 0, on ? 0.2 : 0.12);
-    set(b.low.o.frequency, p); set(b.low2.o.frequency, p * 1.012); set(b.body.o.frequency, p); set(b.lfo.o.frequency, 15 + 19 * k);
-    set(b.f1.frequency, 330 + 420 * k); set(b.f2.frequency, 880 + 760 * k); set(b.whine.o.frequency, 430 + 620 * k - turn * 120, 0.25);
+    for (const name in this.pads) {
+      const p = this.pads[name], on = name === kind;
+      p.g.gain.setTargetAtTime(on ? (name === 'bike' ? 0.028 + 0.03 * k : 0.024 + 0.034 * k) : 0, t, on ? 0.35 : 0.25);
+      p.f.frequency.setTargetAtTime(420 + 1500 * k - turn * 200, t, 0.4); p.top.gain.setTargetAtTime(clamp(k * 1.6 - 0.3, 0, 1), t, 0.5);
+    }
+    this.went += speed * Math.min(0.1, t - this.lastT); this.lastT = t;
+    if (kind && speed > 6 && this.went > (kind === 'bike' ? 24 : 13)) {
+      this.went = 0; this.bellN = clamp(this.bellN + [-2, -1, 1, 1, 2][Math.floor(Math.random() * 5)], 0, 9);
+      this.bell([440, 493.88, 554.37, 659.26, 739.99, 880, 987.77, 1108.73, 1318.51, 1479.98][this.bellN] * (kind === 'bike' ? 0.5 : 1), 0.035 + 0.02 * k, 1.1);
+    }
   },
-  mount(kind) {
-    if (kind === 'bike') { this.tone(0.1, 70, 420, 0.7, 'sawtooth'); this.tone(0.07, 300, 1150, 0.75, 'triangle'); } else this.notes(kind ? [[392, 0], [587, 0.09], [784, 0.18]] : [[587, 0], [392, 0.1]], 0.09, 0.35, 'sine');
+  bell(f, vol, len, wait = 0) {                          // 角のない、鈴のような音
+    if (!this.ctx) return;
+    const c = this.ctx, t = c.currentTime + wait;
+    for (const [r, v, l] of [[1, 1, len], [2, 0.22, len * 0.5]]) {
+      const o = c.createOscillator(), g = c.createGain(); o.frequency.value = f * r;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol * v, t + 0.015); g.gain.setTargetAtTime(0, t + 0.015, l / 4);
+      o.connect(g); g.connect(this.out); o.start(t); o.stop(t + l * 1.6);
+    }
   },
+  mount(kind) { (kind === 'bike' ? [220, 329.63, 440, 554.37, 659.26] : kind ? [440, 659.26, 880] : [659.26, 440]).forEach((f, i) => this.bell(f, 0.1, 1, i * 0.08)); },
   pause() { if (this.ctx) this.ctx.suspend(); },
   toggle() { this.muted = !this.muted; if (this.ctx) this.out.gain.value = this.muted ? 0 : 0.5; return this.muted; },
   update(speed, charge) {
@@ -74,6 +85,8 @@ const Sound = {
     o.connect(g); g.connect(this.out); o.start(t); o.stop(t + len);
   },
   thud(p) { this.tone(0.3 + p * 0.9, 80 + p * 60, 30, 0.2 + p * 0.5); this.burst(0.15 + p * 0.7, 900, 70, 0.15 + p * 0.6, 'lowpass'); },
+  raptor(p) { this.tone(0.16 * p, 1300, 2100, 0.09, 'sawtooth'); setTimeout(() => { this.tone(0.2 * p, 2300, 900, 0.22, 'sawtooth'); this.burst(0.16 * p, 3800, 1500, 0.2); }, 80); },
+  rex(p) { this.tone(0.5 * p, 170, 55, 1.2, 'sawtooth'); this.tone(0.4 * p, 118, 38, 1.4, 'sawtooth'); this.tone(0.14 * p, 620, 190, 0.8, 'square'); this.burst(0.8 * p, 1100, 180, 1.2, 'lowpass'); },
   explode(p) { this.tone(0.9 * p, 150, 24, 0.9); this.burst(1.1 * p, 2600, 60, 0.9, 'lowpass'); this.burst(0.5 * p, 5000, 900, 0.12); },
   crumble(p) { this.burst(0.6 * p, 1500, 120, 0.5, 'lowpass'); for (let i = 0; i < 5; i++) setTimeout(() => this.burst((0.3 + Math.random() * 0.25) * p, 900 + Math.random() * 900, 140, 0.12, 'lowpass'), 90 + i * 85 + Math.random() * 50); },
   whoosh(p) { this.burst(0.2 + p * 0.5, 350, 2200, 0.16 + p * 0.25); },

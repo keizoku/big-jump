@@ -1,10 +1,14 @@
 'use strict';
 // レベル、回復アイテム、敵の弾。難しさは Level.rule の式を変えると調整できる。
+// 恐竜のいる場所か
+const wild = (n) => ['forest', 'canyon'].includes(World.sceneFor(n));
+const DINO_NEWS = { 2: '恐竜ラプトルの群れ！ 低く構えたら飛びかかってくる', 3: 'サイボーグと恐竜の群れだ！', 4: '巨大ティラノサウルス！ 突進を岩にぶつけさせろ' };
 const NEWS = {                    // そのレベルから出る敵の紹介
   2: '撃つロボと、走ってきて爆発するロボ！',
   3: 'サイボーグが来る… 目を離すな',
   4: '跳ねるロボと、空から爆弾を落とすロボ！',
   6: '盾のロボ！ 溜めビームで盾を割ろう',
+  8: '街に巨大ティラノサウルスが現れた！',
 };
 
 
@@ -13,7 +17,7 @@ const Level = {
 
   rule(n) {
     const from = (lv, max) => n < lv ? 0 : Math.min(max, 1 + Math.floor((n - lv) / 4));
-    const boss = n % BOSS.every === 0;
+    const boss = n % BOSS.every === 0, dino = wild(n);
     return {
       boss,                                            // 巨大ロボの出るレベル
       count: boss ? 3 : Math.min(12, 4 + n),                 // 周りにいる敵の数
@@ -23,8 +27,9 @@ const Level = {
       windup: Math.max(0.22, 0.55 - n * 0.05),         // たいあたりの溜め
       gap: Math.max(0.25, 1.3 - n * 0.18),             // 次の敵が仕掛けるまでの間
       damage: Math.min(24, 9 + n),                     // たいあたりのダメージ（デカいロボは2倍）
-      kinds: boss ? { bomb: 1, jump: 1, gun: 1 } : {   // 種類ごとの数 from(出始めるレベル, 上限)。残りは紫のロボ
-        cyborg: from(3, 2), shield: from(6, 2), fly: from(4, 2), jump: from(4, 2), bomb: from(2, 2), gun: from(2, 2), big: from(1, 2),
+      kinds: boss ? (dino ? { raptor: 1, jump: 1, gun: 1 } : { bomb: 1, jump: 1, gun: 1 }) : {   // 種類ごとの数 from(出始めるレベル, 上限)。残りは紫のロボ
+        ...(dino ? { rex: n < 4 ? 0 : 1, raptor: Math.min(n < 10 ? 3 : 4, n) } : { rex: n < 8 ? 0 : 1 }),   // 恐竜
+        cyborg: from(3, 2), shield: from(6, 2), fly: from(4, 2), jump: from(4, 2), bomb: from(2, 2), gun: from(2, 2), big: dino && n > 3 ? 0 : from(1, 2),
       },
       bigHp: 3 + Math.floor(Math.max(0, n - 4) / 3),
       respawn: Math.max(3, 6 - n * 0.3),             // 倒してから補充されるまで（秒）
@@ -33,7 +38,7 @@ const Level = {
 
   set(n) { this.n = n; this.c = this.rule(n); this.got = 0; this.bossT = this.c.boss ? 1.8 : 0; this.winT = 0; },
 
-  guide() { return Boss.alive() && Boss.e.state === 'tired' ? '<b>チャンス</b>胸のコアを撃て！ 2倍効く' : Math.max(Math.abs(Player.p[0]), Math.abs(Player.p[2])) > ISLAND + 25 ? '<b>海の上</b>敵は陸にいる。引き返そう' : this.low > 0 && Cells.energy <= CELL.low && !Cells.spare ? '<b>残りわずか</b>青い光の柱の電池で、ビームを補充しよう' : this.tip > 0 ? '<b>回復</b>救急箱は撃つか近づくと取れる' : this.noteT > 0 ? this.note : null; },
+  guide() { return Boss.alive() && Boss.e.state === 'tired' ? '<b>チャンス</b>胸のコアを撃て！ 2倍効く' : Enemies.list.some((e) => e.kind === 'rex' && e.state === 'dizzy') ? '<b>チャンス</b>ティラノが目を回した！ 2倍効く' : Math.max(Math.abs(Player.p[0]), Math.abs(Player.p[2])) > ISLAND + 25 ? '<b>海の上</b>敵は陸にいる。引き返そう' : this.low > 0 && Cells.energy <= CELL.low && !Cells.spare ? '<b>残りわずか</b>青い光の柱の電池で、ビームを補充しよう' : this.tip > 0 ? '<b>回復</b>救急箱は撃つか近づくと取れる' : this.noteT > 0 ? this.note : null; },
   // 車や壁を初めて狙った時に、どうなるかを知らせる
   found(t) {
     const k = t.car ? 'car' : 'wall';
@@ -52,7 +57,7 @@ const Level = {
     if (World.sceneFor(this.n) !== World.scene) Game.trip = 1; else Enemies.fit();
     Game.heal(30); Cells.add(40); Sound.levelUp();
     const go = Game.trip > 0 ? SCENES[World.sceneFor(this.n)].name + 'へ！ ' : '';
-    Game.banner('LEVEL ' + this.n, go + (this.c.boss ? Boss.name() + 'が来る！ 倒せば次のレベルへ' : NEWS[this.n] || '敵がさらに強くなった！'));
+    Game.banner('LEVEL ' + this.n, go + (this.c.boss ? Boss.name() + 'が来る！ 倒せば次のレベルへ' : (wild(this.n) && DINO_NEWS[this.n]) || NEWS[this.n] || '敵がさらに強くなった！'));
   },
 
   tick(dt) {

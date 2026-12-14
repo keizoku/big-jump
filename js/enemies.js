@@ -7,6 +7,7 @@
 //   jump  : 大ジャンプで踏みつける。屋上にも来る
 //   fly   : 空から爆弾を落とす
 //   cyborg: 細身で素早い強敵。一気に間合いを詰めて斬る
+//   raptor, rex: 恐竜。js/dino.js
 //   shield: 盾で正面のビームを防ぎ、突進する。溜めビームで盾が割れる。突進の後は隙ができる
 const FOE = {
   walk: 1.6,                      // うろつく速さ m/s
@@ -55,18 +56,19 @@ const Enemies = {
 
   // p は足もと。state: walk(うろつく) chase wind(溜め) lunge(突進) fly(吹っ飛び中) gone(補充待ち)
   make(x, y, z, kind = 'small') {
-    const hp = kind === 'boss' ? BOSS.hp + (Level.n - BOSS.every) * BOSS.hpUp : kind === 'big' ? Level.c.bigHp : kind === 'cyborg' ? (Level.n < 7 ? 2 : 3) : 1;
+    const hp = kind === 'boss' ? BOSS.hp + (Level.n - BOSS.every) * BOSS.hpUp : kind === 'big' ? Level.c.bigHp : kind === 'rex' ? Dino.hp() : kind === 'raptor' ? (Level.n < 8 ? 1 : 2) : kind === 'cyborg' ? (Level.n < 7 ? 2 : 3) : 1;
     return { kind, hp, max: hp, inv: 0, flash: 0, guard: kind === 'shield', mark: null, push: [0, 0], p: [x, y, z], v: [0, 0, 0], yaw: Math.random() * 6.283, s: KINDS[kind].size(), state: 'walk', t: Math.random() * 2, air: false, step: Math.random() * 6, squash: 0, cool: 0, alert: 0, hits: 0, q: null, w: null };
   },
 
   // 主人公の近くの、平らで空いた場所に置く。fall なら空から降ってくる
   place(e, fall, kind = this.pick(e), range = [Math.max(20, 34 - Level.n * 2), Math.max(48, 90 - Level.n * 7)], yaw = null) {
+    if (kind === 'rex') return Dino.place(e, fall);
     const P = Player.p, w = kind === 'big' ? 2.6 : 1.6, pv = Player.v, fast = yaw === null && Math.hypot(pv[0], pv[2]) > 20;   // 飛ばしている時は、行く手に出す
     for (let n = 0; n < 60; n++) {
       const a = fast && n < 40 ? Math.atan2(-pv[0], -pv[2]) + (Math.random() - 0.5) * 2 : yaw === null || n > 40 ? Math.random() * 6.283 : yaw + (Math.random() - 0.5) * 1.2, d = range[0] + Math.random() * (range[1] - range[0]), x = P[0] - Math.sin(a) * d, z = P[2] - Math.cos(a) * d;
       if (Math.max(Math.abs(x), Math.abs(z)) > ISLAND - 8) continue;
       const y = World.floorBelow(x, 300, z, 0.8);
-      if (yaw !== null ? Math.abs(y - P[1]) > 12 && n < 50 : n < 40 && (n % 3 === 0) !== (y > 3)) continue;   // 3体に1体は屋上
+      if (yaw !== null ? Math.abs(y - P[1]) > 12 && n < 50 : n < 40 && (n % 3 === 0 && kind !== 'raptor') !== (y > 3)) continue;   // 3体に1体は屋上
       if ([[w, 0], [-w, 0], [0, w], [0, -w]].some(([i, k]) => Math.abs(World.floorBelow(x + i, 300, z + k, 0.3) - y) > 0.3)) continue;
       Object.assign(e, this.make(x, y + (fall ? 45 : kind === 'fly' ? 12 : 0), z, kind), { air: fall || kind === 'fly' });
       if (this.blocked(e, x, y, z)) continue;
@@ -96,7 +98,7 @@ const Enemies = {
     return ok;
   },
 
-  center(e) { return [e.p[0], e.p[1] + (e.kind === 'boss' ? Boss.mid(e) : 0.85 * e.s), e.p[2]]; },
+  center(e) { return [e.p[0], e.p[1] + (e.kind === 'boss' ? Boss.mid(e) : 0.85 * e.s + (e.lift || 0)), e.p[2]]; },
   alive(e) { return e.state !== 'fly' && e.state !== 'gone' && e.state !== 'dying'; },
 
   // ---- やっつける ----
@@ -110,18 +112,19 @@ const Enemies = {
       Game.onGuard(e, damage > 1);
       return true;
     }
+    if (e.kind === 'rex' && e.state === 'dizzy') { damage *= 2; Game.sfx('効いてる!!', 1.3); }
     e.hp -= damage;
     if (e.hp <= 0) { this.ko(e, v); return true; }
     const l = Math.hypot(v[0], v[2]) || 1;
-    e.inv = 0.25; e.flash = 0.18; e.push = [v[0] / l * 9, v[2] / l * 9]; e.cool = Math.max(e.cool, 0.5);
-    if (['wind', 'lunge', 'walk', 'slash', 'burst'].includes(e.state)) { e.state = 'chase'; e.t = 0; }
+    e.inv = 0.25; e.flash = 0.18; e.push = e.kind === 'rex' ? [0, 0] : [v[0] / l * 9, v[2] / l * 9]; e.cool = Math.max(e.cool, 0.5);
+    if (e.kind !== 'rex' && ['wind', 'lunge', 'walk', 'slash', 'burst'].includes(e.state)) { e.state = 'chase'; e.t = 0; }
     Game.onFoeHit(e);
     return true;
   },
 
   ko(e, v) {
     if (!this.alive(e)) return;
-    if ((e.kind === 'big' || Math.random() < (e.kind === 'cyborg' ? 0.4 : 0.08))) Items.add(e.p);
+    if ((e.kind === 'big' || e.kind === 'rex' || Math.random() < (e.kind === 'cyborg' ? 0.4 : 0.08))) Items.add(e.p);
     if (!Beam.on && this.near(e) > 0.5) Cells.add(CELL.body);                  // 体を使って倒すと、エネルギーが少し戻る
     e.p = this.center(e);                               // ここからは体の中心で扱う
     e.state = 'fly'; e.mark = null; e.t = 0; e.hits = 0; e.alert = 0; e.v = v.slice(); e.q = Q.yaw(e.yaw);
@@ -139,6 +142,7 @@ const Enemies = {
     this.kills++;
     this.combo = this.comboT > 0 ? this.combo + 1 : 1; this.comboT = 1.5;
     Game.onKo(e, this.combo);
+    if (e.kind === 'rex') Dino.fell(e, v);
     Level.killed(e);
   },
 
@@ -166,6 +170,7 @@ const Enemies = {
       else if (e.state === 'dying') Boss.dying(e, dt);
       else if (e.state === 'fly') this.fly(e, dt);
       else if (e.kind === 'boss') { Boss.think(e, dt); if (this.alive(e)) Boss.touch(e); }
+      else if (e.kind === 'rex') { Dino.rex(e, dt); if (this.alive(e)) Dino.touch(e); }
       else {
         if (Math.abs(e.push[0]) + Math.abs(e.push[1]) > 0.2) { this.walk(e, e.push[0] * dt, e.push[1] * dt); const k = Math.exp(-5 * dt); e.push[0] *= k; e.push[1] *= k; }
         this.think(e, dt); if (this.alive(e)) this.touch(e); }
@@ -210,22 +215,23 @@ const Enemies = {
       e.air = true;
       e.v[1] = Math.max(e.v[1] - GRAVITY * dt, -34); e.p[1] += e.v[1] * dt;
       if (e.p[1] > floor) return;
-      if (e.v[1] < -15) { e.squash = 1; if (flat < 60) { Game.dust([e.p[0], floor, e.p[2]], 8 * e.s, 5 * e.s); Sound.thud(0.35 * e.s * this.near(e)); if (e.kind === 'big') Game.addShake(0.3 * this.near(e)); } }
+      if (e.v[1] < -15) { e.squash = 1; if (flat < 60) { Game.dust([e.p[0], floor, e.p[2]], 8 * e.s, 5 * e.s); Sound.thud(0.35 * e.s * this.near(e)); if (e.s > 2) Game.addShake(0.3 * this.near(e)); } }
       e.air = false; e.v[1] = 0;
     }
     e.p[1] = floor;
 
-    const face = Math.atan2(-d[0], -d[2]), sees = !Game.dead && (gun ? flat < FOE.gunRange + 10 : flat < L.sight && Math.abs(d[1]) < (e.kind === 'jump' || e.kind === 'cyborg' ? 60 : e.kind === 'big' ? 25 : 5));
+    const face = Math.atan2(-d[0], -d[2]), sees = !Game.dead && (gun ? flat < FOE.gunRange + 10 : flat < L.sight && Math.abs(d[1]) < (e.kind === 'jump' || e.kind === 'cyborg' ? 60 : e.kind === 'big' || Dino.is(e) ? 25 : 5));
     const skill = e.cool <= 0 && this.skillCalm <= 0;
     const turn = (to, rate) => { e.yaw += Math.atan2(Math.sin(to - e.yaw), Math.cos(to - e.yaw)) * (1 - Math.exp(-rate * dt)); };
     const go = (sp) => { e.step += sp * dt * 3.2; return this.walk(e, -Math.sin(e.yaw) * sp * dt, -Math.cos(e.yaw) * sp * dt); };
     const to = (s) => { e.state = s; e.t = 0; };
 
     if (e.state === 'walk') {
-      if (sees && this.calm <= 0) { to('chase'); e.alert = 0.8; if (e.kind === 'cyborg') { Sound.screech(0.3 + 0.7 * this.near(e)); e.cool = 0.5; } else Sound.tone(0.06 * this.near(e), 500, 900, 0.12, 'square'); return; }
+      if (sees && this.calm <= 0) { to('chase'); e.alert = 0.8; if (e.kind === 'cyborg') { Sound.screech(0.3 + 0.7 * this.near(e)); e.cool = 0.5; } else if (e.kind === 'raptor') { Sound.raptor(0.3 + 0.7 * this.near(e)); e.cool = 0.6; } else Sound.tone(0.06 * this.near(e), 500, 900, 0.12, 'square'); return; }
       if (e.t > 3) { e.t = -Math.random() * 2; e.aim = Math.random() * 6.283; }
       if (e.t > 0) { turn(e.aim ?? e.yaw, 4); if (!go(FOE.walk)) { e.aim = e.yaw + 2 + Math.random() * 2; } }
     } else if (e.kind === 'cyborg' && e.state !== 'crouch') { Cyborg.think(e, d, flat, face, sees, dt);
+    } else if (Dino.is(e)) { Dino.think(e, d, flat, face, sees, dt);
     } else if (e.state === 'chase') {
       if (!sees && (flat > L.sight * 1.4 || e.t > 4)) { to('walk'); return; }
       if (sees) e.t = 0;
@@ -355,10 +361,11 @@ const Enemies = {
     const l = this.list.filter((e) => this.alive(e) && !e.air && e.state !== 'leap');
     for (let i = 0; i < l.length; i++) for (let k = i + 1; k < l.length; k++) {
       const a = l[i], b = l[k]; if (a.kind === 'boss' || b.kind === 'boss') continue;
-      const x = b.p[0] - a.p[0], z = b.p[2] - a.p[2], d = Math.hypot(x, z), r = 0.65 * (a.s + b.s);
+      const x = b.p[0] - a.p[0], z = b.p[2] - a.p[2], d = Math.hypot(x, z), r = a.kind === 'rex' || b.kind === 'rex' ? 6 : 0.65 * (a.s + b.s);
       if (d >= r || d < 0.01 || Math.abs(a.p[1] - b.p[1]) > 1.5) continue;
       const m = (r - d) * 0.15 / d;
-      this.walk(a, -x * m, -z * m); this.walk(b, x * m, z * m);
+      if (a.kind !== 'rex') this.walk(a, -x * m, -z * m);
+      if (b.kind !== 'rex') this.walk(b, x * m, z * m);
     }
   },
 
@@ -376,10 +383,10 @@ const Enemies = {
       if (e.mark) Attacks.ring(e.mark.p, e.mark.r, e.t / e.mark.T);
       const fuse = e.state === 'fuse' ? clamp(e.t / 0.75, 0, 1) : 0, s = e.s * (1 + fuse * 0.35), fly = e.state === 'fly', time = Game.time, dizzy = e.state === 'dizzy', thin = e.kind === 'cyborg';
       const wind = e.state === 'wind' ? clamp(e.t / (Level.c.windup * KINDS[e.kind].windup), 0, 1) : 0, aim = e.state === 'aim' ? clamp(e.t / 0.9, 0, 1) : 0, angry = e.state !== 'walk';
-      const tilt = fly || thin ? 0 : wind * 0.35 - (e.state === 'lunge' || e.state === 'rush' ? 0.4 : 0) + (dizzy ? Math.sin(time * 9) * 0.15 : 0), sw = fly ? 0.25 : Math.sin(e.step) * 0.22;
-      const sq = 1 - e.squash * (thin ? 0.2 : 0.45) - wind * 0.15, hop = fly || thin ? 0 : Math.abs(Math.sin(e.step)) * 0.06;
+      const tilt = fly || thin || e.kind === 'rex' ? 0 : wind * 0.35 - (e.state === 'lunge' || e.state === 'rush' ? 0.4 : 0) + (dizzy ? Math.sin(time * 9) * 0.15 : 0), sw = fly ? 0.25 : Math.sin(e.step) * 0.22;
+      const sq = 1 - e.squash * (thin ? 0.2 : 0.45) - wind * 0.15, hop = fly || thin ? 0 : Math.abs(Math.sin(e.step)) * (e.kind === 'rex' ? 0.03 : 0.06);
       const ty = Q.yaw(e.yaw), q = fly ? e.q : Q.mul(ty, [Math.sin(tilt / 2), 0, 0, Math.cos(tilt / 2)]);          // 向き × 前後の傾き
-      const o = fly ? e.p : [e.p[0], e.p[1] + (0.85 * sq + hop) * s, e.p[2]];
+      const o = fly ? e.p : [e.p[0], e.p[1] + (0.85 * sq + hop) * s + (e.lift || 0), e.p[2]];
       const { part, seg } = this.rig(o, q, s, sq);
       if (thin) { const g = e.state === 'burst' ? 1 : e.state === 'chase' ? clamp(Math.hypot(...(e.gv || [0, 0])) / 14, 0.05, 1) : 0.05; e.glide = fly ? 0 : lerp(e.glide || 0.05, g, 0.15); }
       const white = e.flash > 0 || (fuse && Math.sin(e.t * 45) > 0);
@@ -390,7 +397,7 @@ const Enemies = {
         for (let i = 1; i < tr.length; i++) { const a = tr[i - 1], b = tr[i], d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = V.len(d); if (l > 0.15 && l < 4) Render.push((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, 0.012 * i, l / 2, 0.012 * i, BLOOD, 5, Q.up(d)); }
       }
       if (dizzy) for (let k = 0; k < 3; k++) { const a = time * 5 + k * 2.1; part(Math.cos(a) * 0.6, 1.25, Math.sin(a) * 0.6, 0.09, 0.09, 0.09, C.yellow, 5); }
-      if (e.max > 1 && !fly && !(thin && e.hp === e.max)) for (let i = 0; i < e.max; i++) {                               // 残りの体力
+      if (e.max > 1 && !fly && e.kind !== 'rex' && !(thin && e.hp === e.max)) for (let i = 0; i < e.max; i++) {                               // 残りの体力
         const r = Q.rot(Q.yaw(Player.yaw), [(i - (e.max - 1) / 2) * 0.62, 0, 0]);
         Render.push(o[0] + r[0], e.p[1] + (thin ? 2.35 : 2.15) * s, o[2] + r[2], 0.25, 0.12, 0.05, i < e.hp ? C.vermilion : C.navy, 0, Q.yaw(Player.yaw));
       }

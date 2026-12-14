@@ -38,7 +38,7 @@ const Game = {
     if (broken) { Sound.ko(0.6); this.stop = 0.06; }
     this.sfx(broken ? 'バリーン!!' : 'カキン!', broken ? 1.4 : 0.9);
   },
-  onRide(kind) { Sound.mount(kind); this.sfx(kind === 'bike' ? 'ブォォン!!' : kind ? 'スイッ' : 'スタッ', kind === 'bike' ? 1.4 : 0.9); this.dust(this.feet(), kind ? 14 : 5, 6, kind ? JET : C.white); },
+  onRide(kind) { Sound.mount(kind); this.sfx(kind === 'bike' ? 'フワッ!!' : kind ? 'スイッ' : 'スタッ', kind === 'bike' ? 1.4 : 0.9); this.dust(this.feet(), kind ? 14 : 5, 6, kind ? JET : C.white); },
   onStomp() { Sound.whoosh(0.5); this.sfx('ムギュッ', 1); },
 
   // ---- 体力 ----
@@ -263,7 +263,7 @@ const Game = {
     if (L.hidden = !s) this.locked = null;
     else {                                             // ロックオンの枠を敵に重ねる
       L.classList.toggle('item', !!e.item); L.classList.toggle('thing', !!(e.car || e.spot)); if (e.car || e.spot) Level.found(e);
-      const size = Math.max(34, (e.kind === 'boss' ? 1.2 : 2.3) * (e.s || 1.5) / s.z / this.cam.ty * innerHeight / 2);
+      const size = Math.max(34, (e.kind === 'boss' ? 1.2 : e.kind === 'rex' ? 0.6 : 2.3) * (e.s || 1.5) / s.z / this.cam.ty * innerHeight / 2);
       L.style.transform = `translate(${(s.x + 1) / 2 * innerWidth}px, ${(1 - s.y) / 2 * innerHeight}px)`;
       L.style.setProperty('--s', size + 'px');
       if (this.locked !== e) { this.locked = e; L.firstElementChild.getAnimations().forEach((a) => { a.cancel(); a.play(); }); }
@@ -282,8 +282,8 @@ const Game = {
     set('hpn', Math.ceil(this.hp));
     for (const id of ['hp', 'lag']) $(id).style.transform = `scaleX(${this.hp / 100})`;
     const low = this.hp <= 30; $('life').classList.toggle('mid', this.hp <= 60 && !low); $('life').classList.toggle('low', low); $('danger').hidden = !low;
-    const b = Boss.e; $('boss').hidden = !b; $('hud').classList.toggle('fight', !!b);
-    if (b) { set('bname', Boss.name()); $('bhp').style.transform = $('blag').style.transform = `scaleX(${b.hp / b.max})`; $('boss').classList.toggle('open', b.state === 'tired'); }
+    const b = Boss.e || Dino.big(); $('boss').hidden = !b; $('hud').classList.toggle('fight', !!b);
+    if (b) { set('bname', b.kind === 'rex' ? 'ティラノサウルス' : Boss.name()); $('bhp').style.transform = $('blag').style.transform = `scaleX(${b.hp / b.max})`; $('boss').classList.toggle('open', b.state === 'tired' || b.state === 'dizzy'); }
     $('dread').style.opacity = this.effects || Cyborg.dread < 0.02 ? Cyborg.dread : 0.3 * Cyborg.dread;
     const en = Cells.energy; $('ebar').style.transform = `scaleX(${en / CELL.max})`; $('en').classList.toggle('low', en <= CELL.low && !Cells.spare); set('spare', '<u></u>'.repeat(Cells.spare)); $('beam').classList.toggle('empty', en < CELL.tap);
     const cell = en <= CELL.low && !Cells.spare && !this.dead && Cells.nearest(), mk = $('cell');   // 電池の場所。画面の外なら、ふちに出して向きを知らせる
