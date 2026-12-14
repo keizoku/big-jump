@@ -245,7 +245,8 @@ const Game = {
     for (const id of ['hp', 'lag']) $(id).style.transform = `scaleX(${this.hp / 100})`;
     const low = this.hp <= 30; $('life').classList.toggle('mid', this.hp <= 60 && !low); $('life').classList.toggle('low', low); $('danger').hidden = !low;
     const b = Boss.e; $('boss').hidden = !b; $('hud').classList.toggle('fight', !!b);
-    if (b) { $('bhp').style.transform = $('blag').style.transform = `scaleX(${b.hp / b.max})`; $('boss').classList.toggle('open', b.state === 'tired'); }
+    if (b) { set('bname', Boss.name()); $('bhp').style.transform = $('blag').style.transform = `scaleX(${b.hp / b.max})`; $('boss').classList.toggle('open', b.state === 'tired'); }
+    $('dread').style.opacity = this.effects || Cyborg.dread < 0.02 ? Cyborg.dread : 0.3 * Cyborg.dread;
     const g = Level.guide(); $('guide').hidden = !g;
     if (g && set('guide', g)) this.replay($('guide'));
     $('ring').style.strokeDashoffset = 100 - charge * 100;
@@ -276,7 +277,7 @@ function play() {
   try { const r = Render.canvas.requestPointerLock(); if (r && r.catch) r.catch(fail); } catch { fail(); }
 }
 function resume() { Game.running = true; last = 0; $('note').textContent = ''; $('menu').hidden = true; $('hud').hidden = false; document.body.classList.add('playing');
-  if (Game.intro) { Game.intro = false; Game.banner('LEVEL ' + Level.n, Level.c.boss ? BOSS_NEWS : `ロボを${Level.c.quota}体倒そう`); }
+  if (Game.intro) { Game.intro = false; Game.banner('LEVEL ' + Level.n, Level.c.boss ? Boss.name() + 'が来る！ 倒せば次のレベルへ' : `ロボを${Level.c.quota}体倒そう`); }
 }
 function pause() { if (!Game.running) return; Game.running = false; keys.clear(); Touch.clear(); Beam.reset(); Sound.pause(); document.body.classList.remove('playing'); menuText(); $('again').hidden = false; $('menu').hidden = false; $('menu').scrollTop = 0; $('go').focus(); }
 

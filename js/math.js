@@ -54,6 +54,9 @@ const Q = {
     const tx = 2 * (y * v[2] - z * v[1]), ty = 2 * (z * v[0] - x * v[2]), tz = 2 * (x * v[1] - y * v[0]);
     return [v[0] + w * tx + y * tz - z * ty, v[1] + w * ty + z * tx - x * tz, v[2] + w * tz + x * ty - y * tx];
   },
+  mul: (a, b) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0], a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]],
+  // 上向きの棒を d の向きに倒す回転
+  up(d) { const l = Math.hypot(...d) || 1, w = 1 + d[1] / l; if (w < 1e-4) return [1, 0, 0, 0]; const q = [d[2] / l, 0, -d[0] / l, w], n = Math.hypot(...q); return q.map((x) => x / n); },
   inv: (q) => [-q[0], -q[1], -q[2], q[3]],
   integrate(q, w, dt) {
     const [x, y, z, s] = q, h = dt / 2;

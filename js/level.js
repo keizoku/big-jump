@@ -2,12 +2,11 @@
 // レベル、Level 0 の練習、回復アイテム、敵の弾。難しさは Level.rule の式を変えると調整できる。
 const NEWS = {                    // そのレベルから出る敵の紹介
   2: '撃つロボと、走ってきて爆発するロボ！',
-  3: '跳ねるロボ！ 赤い輪から逃げよう',
-  4: '飛ぶロボが空から爆弾を落とす！',
+  3: 'サイボーグが来る… 止まった瞬間を撃て',
+  4: '跳ねるロボと、空から爆弾を落とすロボ！',
   6: '盾のロボ！ 溜めビームで盾を割ろう',
 };
 
-const BOSS_NEWS = '巨大ロボが来る！ 倒せば次のレベルへ';
 
 const Level = {
   bossT: 0, winT: 0, n: 0, got: 0, step: 0, moved: 0, wait: 0, tip: 0, c: null,
@@ -26,7 +25,7 @@ const Level = {
       gap: Math.max(0.25, 1.3 - n * 0.18),             // 次の敵が仕掛けるまでの間
       damage: Math.min(24, 9 + n),                     // たいあたりのダメージ（デカいロボは2倍）
       kinds: boss ? { bomb: 1, jump: 1, gun: 1 } : {   // 種類ごとの数 from(出始めるレベル, 上限)。残りは紫のロボ
-        shield: from(6, 4), fly: from(4, 4), jump: from(3, 4), bomb: from(2, 4), gun: from(2, 4), big: from(1, 4),
+        cyborg: from(3, 4), shield: from(6, 4), fly: from(4, 4), jump: from(4, 4), bomb: from(2, 4), gun: from(2, 4), big: from(1, 4),
       },
       bigHp: 3 + Math.floor(Math.max(0, n - 4) / 3),
       respawn: Math.max(1.5, 4 - n * 0.3),             // 倒してから補充されるまで（秒）
@@ -61,7 +60,7 @@ const Level = {
     this.set(this.n + 1);
     if (this.n > +store.get('bestLevel', 0)) store.set('bestLevel', this.n);
     Enemies.fit(); Game.heal(30); Sound.levelUp();
-    Game.banner('LEVEL ' + this.n, this.n === 1 ? `ここから本番！ デカいロボに注意。${this.c.quota}体倒そう` : this.c.boss ? BOSS_NEWS : NEWS[this.n] || '敵がさらに強くなった！');
+    Game.banner('LEVEL ' + this.n, this.n === 1 ? `ここから本番！ デカいロボに注意。${this.c.quota}体倒そう` : this.c.boss ? Boss.name() + 'が来る！ 倒せば次のレベルへ' : NEWS[this.n] || '敵がさらに強くなった！');
   },
 
   tick(dt) {

@@ -50,6 +50,8 @@ const Sound = {
   whoosh(p) { this.burst(0.2 + p * 0.5, 350, 2200, 0.16 + p * 0.25); },
   ko(p) { this.thud(0.7 * p); this.tone(0.35 * p, 900, 120, 0.22, 'square'); this.burst(0.6 * p, 2600, 500, 0.12); },
   notes(list, vol, len, type = 'square') { list.forEach(([f, at]) => setTimeout(() => this.tone(vol, f, f, len, type), at * 1000)); },
+  blade(p) { this.tone(0.14 * p, 2400, 3600, 0.3, 'sawtooth'); this.burst(0.35 * p, 5200, 2600, 0.25); },
+  screech(p) { this.tone(0.2 * p, 1900, 310, 0.55, 'sawtooth'); this.tone(0.16 * p, 2030, 290, 0.6, 'square'); this.burst(0.25 * p, 4200, 700, 0.5); },
   roar() { this.tone(0.5, 95, 48, 1.1, 'sawtooth'); this.tone(0.3, 140, 60, 0.9, 'square'); this.burst(0.5, 700, 160, 1, 'lowpass'); },
   good() { this.notes([[784, 0], [1175, 0.09]], 0.1, 0.18); },
   levelUp() { this.notes([[523, 0], [659, 0.1], [784, 0.2], [1047, 0.3]], 0.12, 0.3); },

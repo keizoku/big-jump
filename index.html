@@ -46,6 +46,7 @@
   @keyframes delta { 0% { transform: scale(2); opacity: 0; } 15% { transform: none; opacity: 1; } 65% { opacity: 1; } 100% { transform: translateY(-12px); opacity: 0; } }
   #danger { position: absolute; inset: 0; box-shadow: inset 0 0 18vmin rgb(237 74 46 / .75); animation: danger 1s ease-in-out infinite alternate; }
   @keyframes danger { from { opacity: .35; } }
+  #dread { position: absolute; inset: 0; opacity: 0; box-shadow: inset 0 0 38vmin 4vmin rgb(10 4 14 / .95); }
   #flash { position: absolute; inset: 0; box-shadow: inset 0 0 34vmin rgb(237 74 46 / .95); animation: flash .8s ease-out both; }
   #flash.good { box-shadow: inset 0 0 20vmin rgb(64 200 120 / .8); }
   @keyframes flash { to { opacity: 0; } }
@@ -150,12 +151,13 @@
 <div id="hud" hidden>
   <svg id="reticle" viewBox="0 0 56 56"><circle class="dot" cx="28" cy="28" r="2.6"/><circle id="ring" cx="28" cy="28" r="22" pathLength="100"/></svg>
   <div id="lock" hidden><i></i></div>
+  <div id="dread"></div>
   <div id="danger" hidden></div>
   <div id="flash" hidden></div>
   <div id="guide" role="status" hidden></div>
   <div id="banner" role="status" hidden></div>
   <div id="life"><span id="lv"></span><div id="bar"><i id="lag"></i><i id="hp"></i><span>HP<b id="hpn">100</b></span></div><span id="left"></span></div>
-  <div id="boss" hidden><span>巨大ロボ</span><div><i id="blag"></i><i id="bhp"></i></div></div>
+  <div id="boss" hidden><span id="bname">巨大ロボ</span><div><i id="blag"></i><i id="bhp"></i></div></div>
   <div id="delta" hidden></div>
   <div id="read"><span>高さ<b id="alt">0</b>m</span><span>速さ<b id="spd">0</b>km/h</span><span class="sub">最高<b id="best">0</b>m</span><span>撃破<b id="kills">0</b></span></div>
   <div id="pips">空中ジャンプ <i id="dj"></i>ダッシュ <i id="d1"></i><i id="d2"></i></div>
@@ -173,7 +175,7 @@
   <p id="result" hidden></p>
   <button id="go">はじめる</button>
   <button id="again" hidden>最初からやりなおす</button>
-  <div id="pick" role="group" aria-label="レベルを選んで始める"><p>レベルを選んで始める<span>赤は巨大ロボ</span></p><div id="levels"></div></div>
+  <div id="pick" role="group" aria-label="レベルを選んで始める"><p>レベルを選んで始める<span>赤はボス戦</span></p><div id="levels"></div></div>
   <p id="note" role="status"></p>
   <dl class="t">
     <dt>左側をなぞる</dt><dd>移動。いっぱいに倒すと全力疾走</dd>
@@ -199,18 +201,20 @@
   <label class="opt">視点の感度<input id="sens" type="range" min="0.3" max="3" step="0.1"></label>
   <label class="opt"><input id="fx" type="checkbox">画面の揺れ・集中線・擬音を出す（酔いやすい人はオフ）</label>
 </div></div>
-<script src="js/math.js?v=105c3b1b"></script>
+<script src="js/math.js?v=f2252527"></script>
 <script src="js/world.js?v=8abf805d"></script>
 <script src="js/physics.js?v=d9c46256"></script>
 <script src="js/player.js?v=27743872"></script>
-<script src="js/enemies.js?v=044e5c4e"></script>
+<script src="js/enemies.js?v=4eb9a6dd"></script>
 <script src="js/attacks.js?v=ccf59467"></script>
-<script src="js/boss.js?v=17e2a9eb"></script>
-<script src="js/level.js?v=eb6616f7"></script>
-<script src="js/beam.js?v=209d1c6d"></script>
-<script src="js/audio.js?v=a27c82cb"></script>
+<script src="js/boss.js?v=402ca3b8"></script>
+<script src="js/cyborg.js?v=81b95fd5"></script>
+<script src="js/looks.js?v=ab8b48bf"></script>
+<script src="js/level.js?v=b6115fa1"></script>
+<script src="js/beam.js?v=054ad88f"></script>
+<script src="js/audio.js?v=47c0def7"></script>
 <script src="js/render.js?v=17685031"></script>
 <script src="js/touch.js?v=246370c9"></script>
-<script src="js/main.js?v=04b341ef"></script>
+<script src="js/main.js?v=1948a97d"></script>
 </body>
 </html>

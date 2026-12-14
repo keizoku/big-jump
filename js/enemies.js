@@ -6,6 +6,7 @@
 //   bomb  : 走ってきて自爆。倒すと飛んだ先で爆発し、ほかの敵を巻き込む
 //   jump  : 大ジャンプで踏みつける。屋上にも来る
 //   fly   : 空から爆弾を落とす
+//   cyborg: 細身で素早い強敵。一気に間合いを詰めて斬る
 //   shield: 盾で正面のビームを防ぎ、突進する。溜めビームで盾が割れる。突進の後は隙ができる
 const FOE = {
   walk: 1.6,                      // うろつく速さ m/s
@@ -22,6 +23,7 @@ const KINDS = {
   jump: { color: [0.97, 0.76, 0.18], size: () => 1.15, speed: 0.9, windup: 1, damage: 1.3 },
   fly: { color: [0.93, 0.45, 0.62], size: () => 1.05, speed: 1, windup: 1, damage: 1.2 },
   shield: { color: [0.10, 0.56, 0.58], size: () => 1.35, speed: 0.7, windup: 1, damage: 1.5 },
+  cyborg: { color: [0.10, 0.10, 0.15], size: () => 1.55, speed: 1, windup: 1, damage: 1.5 },        // 動きは js/cyborg.js
   boss: { color: [0.36, 0.27, 0.58], size: () => BOSS.size, speed: 1, windup: 1, damage: 2 },      // 動きは js/boss.js
 };
 
@@ -59,7 +61,7 @@ const Enemies = {
 
   // p は足もと。state: walk(うろつく) chase wind(溜め) lunge(突進) fly(吹っ飛び中) gone(補充待ち)
   make(x, y, z, kind = 'small') {
-    const hp = kind === 'boss' ? BOSS.hp + (Level.n - BOSS.every) * BOSS.hpUp : kind === 'big' ? Level.c.bigHp : 1;
+    const hp = kind === 'boss' ? BOSS.hp + (Level.n - BOSS.every) * BOSS.hpUp : kind === 'big' ? Level.c.bigHp : kind === 'cyborg' ? (Level.n < 7 ? 2 : 3) : 1;
     return { kind, hp, max: hp, inv: 0, flash: 0, guard: kind === 'shield', mark: null, push: [0, 0], p: [x, y, z], v: [0, 0, 0], yaw: Math.random() * 6.283, s: KINDS[kind].size(), state: 'walk', t: Math.random() * 2, air: false, step: Math.random() * 6, squash: 0, cool: 0, alert: 0, hits: 0, q: null, w: null };
   },
 
@@ -100,7 +102,7 @@ const Enemies = {
     return ok;
   },
 
-  center(e) { return [e.p[0], e.p[1] + (e.kind === 'boss' ? BOSS.mid : 0.85 * e.s), e.p[2]]; },
+  center(e) { return [e.p[0], e.p[1] + (e.kind === 'boss' ? Boss.mid(e) : 0.85 * e.s), e.p[2]]; },
   alive(e) { return e.state !== 'fly' && e.state !== 'gone' && e.state !== 'dying'; },
 
   // ---- やっつける ----
@@ -118,14 +120,14 @@ const Enemies = {
     if (e.hp <= 0) { this.ko(e, v); return true; }
     const l = Math.hypot(v[0], v[2]) || 1;
     e.inv = 0.25; e.flash = 0.18; e.push = [v[0] / l * 9, v[2] / l * 9]; e.cool = Math.max(e.cool, 0.5);
-    if (e.state === 'wind' || e.state === 'lunge' || e.state === 'walk') { e.state = 'chase'; e.t = 0; }
+    if (['wind', 'lunge', 'walk', 'slash', 'burst'].includes(e.state)) { e.state = 'chase'; e.t = 0; }
     Game.onFoeHit(e);
     return true;
   },
 
   ko(e, v) {
     if (!this.alive(e)) return;
-    if (Level.n && (e.kind === 'big' || Math.random() < 0.08)) Items.add(e.p);
+    if (Level.n && (e.kind === 'big' || Math.random() < (e.kind === 'cyborg' ? 0.4 : 0.08))) Items.add(e.p);
     e.p = this.center(e);                               // ここからは体の中心で扱う
     e.state = 'fly'; e.mark = null; e.t = 0; e.hits = 0; e.alert = 0; e.v = v.slice(); e.q = Q.yaw(e.yaw);
     if (e.kind === 'bomb') {                            // 爆弾ロボは、飛ばした先にいる敵へ向かう
@@ -173,7 +175,7 @@ const Enemies = {
         if (Math.abs(e.push[0]) + Math.abs(e.push[1]) > 0.2) { this.walk(e, e.push[0] * dt, e.push[1] * dt); const k = Math.exp(-5 * dt); e.push[0] *= k; e.push[1] *= k; }
         this.think(e, dt); if (this.alive(e)) this.touch(e); }
     }
-    this.crowd();
+    this.crowd(); Cyborg.step(dt);
   },
 
   fly(e, dt) {
@@ -218,16 +220,17 @@ const Enemies = {
     }
     e.p[1] = floor;
 
-    const face = Math.atan2(-d[0], -d[2]), sees = !L.passive && !Game.dead && (gun ? flat < FOE.gunRange + 10 : flat < L.sight && Math.abs(d[1]) < (e.kind === 'jump' ? 60 : e.kind === 'big' ? 25 : 5));
+    const face = Math.atan2(-d[0], -d[2]), sees = !L.passive && !Game.dead && (gun ? flat < FOE.gunRange + 10 : flat < L.sight && Math.abs(d[1]) < (e.kind === 'jump' || e.kind === 'cyborg' ? 60 : e.kind === 'big' ? 25 : 5));
     const skill = e.cool <= 0 && this.skillCalm <= 0;
     const turn = (to, rate) => { e.yaw += Math.atan2(Math.sin(to - e.yaw), Math.cos(to - e.yaw)) * (1 - Math.exp(-rate * dt)); };
     const go = (sp) => { e.step += sp * dt * 3.2; return this.walk(e, -Math.sin(e.yaw) * sp * dt, -Math.cos(e.yaw) * sp * dt); };
     const to = (s) => { e.state = s; e.t = 0; };
 
     if (e.state === 'walk') {
-      if (sees && this.calm <= 0) { to('chase'); e.alert = 0.8; Sound.tone(0.06 * this.near(e), 500, 900, 0.12, 'square'); return; }
+      if (sees && this.calm <= 0) { to('chase'); e.alert = 0.8; if (e.kind === 'cyborg') { Sound.screech(0.3 + 0.7 * this.near(e)); e.cool = 0.5; } else Sound.tone(0.06 * this.near(e), 500, 900, 0.12, 'square'); return; }
       if (e.t > 3) { e.t = -Math.random() * 2; e.aim = Math.random() * 6.283; }
       if (e.t > 0) { turn(e.aim ?? e.yaw, 4); if (!go(FOE.walk)) { e.aim = e.yaw + 2 + Math.random() * 2; } }
+    } else if (e.kind === 'cyborg' && e.state !== 'crouch') { Cyborg.think(e, d, flat, face, sees, dt);
     } else if (e.state === 'chase') {
       if (!sees && (flat > L.sight * 1.4 || e.t > 4)) { to('walk'); return; }
       if (sees) e.t = 0;
@@ -343,7 +346,7 @@ const Enemies = {
         this.hit(e, [l[0] * f, 12 + Math.max(0, l[1]) * f, l[2] * f]);
         return;
       }
-      if (flat < reach && e.state !== 'lunge' && e.state !== 'rush' && e.kind !== 'fly') this.walk(e, n[0] * (reach - flat), n[2] * (reach - flat));   // ゆっくりなら押しのけるだけ
+      if (flat < reach && e.state !== 'lunge' && e.state !== 'rush' && e.state !== 'cut' && e.kind !== 'fly') this.walk(e, n[0] * (reach - flat), n[2] * (reach - flat));   // ゆっくりなら押しのけるだけ
     }
     for (const b of Props.list) {                       // 飛んできた木箱や車
       if (b.asleep || V.len(b.v) < 7) continue;
@@ -365,46 +368,35 @@ const Enemies = {
   },
 
   // ---- 描く ----
+  // 体の部品を置く道具。o は体の中心、q は向き、s は大きさ、sq は縦のつぶれ
+  rig(o, q, s, sq) {
+    const part = (x, y, z, a, b, c, col, mat = 0, spin = null) => { const r = Q.rot(q, [x * s, y * s * sq, z * s]); Render.push(o[0] + r[0], o[1] + r[1], o[2] + r[2], a * s, b * s * sq, c * s, col, mat, spin ? Q.mul(q, spin) : q); };
+    const seg = (a, b, w, col, mat = 0, depth = w) => { const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]]; part((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, w, Math.hypot(...d) / 2 + w * 0.5, depth, col, mat, Q.up(d)); };
+    return { part, seg };
+  },
   draw() {
     for (const e of this.list) {
       if (e.state === 'gone') continue;
       if (e.kind === 'boss') { Boss.draw(e); continue; }
       if (e.mark) Attacks.ring(e.mark.p, e.mark.r, e.t / e.mark.T);
-      const s = e.s * (1 + (e.state === 'fuse' ? clamp(e.t / 0.75, 0, 1) * 0.35 : 0)), fly = e.state === 'fly', wind = e.state === 'wind' ? clamp(e.t / (Level.c.windup * KINDS[e.kind].windup), 0, 1) : 0, aim = e.state === 'aim' ? clamp(e.t / 0.9, 0, 1) : 0, gun = e.kind === 'gun', bomb = e.kind === 'bomb', wing = e.kind === 'fly', dizzy = e.state === 'dizzy', fuse = e.state === 'fuse' ? clamp(e.t / 0.75, 0, 1) : 0, time = Game.time, lunge = e.state === 'lunge';
-      const angry = e.state !== 'walk', tilt = fly ? 0 : wind * 0.35 - (lunge || e.state === 'rush' ? 0.4 : 0) + (e.state === 'throw' ? 0.35 : 0) + (dizzy ? Math.sin(time * 9) * 0.15 : 0), sw = fly ? 0.25 : Math.sin(e.step) * 0.22;
-      const sq = 1 - e.squash * 0.45 - wind * 0.15, hop = fly ? 0 : Math.abs(Math.sin(e.step)) * 0.06;
-      const ty = Q.yaw(e.yaw), tq = [Math.sin(tilt / 2), 0, 0, Math.cos(tilt / 2)];
-      const q = fly ? e.q : [ty[3] * tq[0], ty[1] * tq[3], -ty[1] * tq[0], ty[3] * tq[3]];   // 向き × 前後の傾き
+      const fuse = e.state === 'fuse' ? clamp(e.t / 0.75, 0, 1) : 0, s = e.s * (1 + fuse * 0.35), fly = e.state === 'fly', time = Game.time, dizzy = e.state === 'dizzy', thin = e.kind === 'cyborg';
+      const wind = e.state === 'wind' ? clamp(e.t / (Level.c.windup * KINDS[e.kind].windup), 0, 1) : 0, aim = e.state === 'aim' ? clamp(e.t / 0.9, 0, 1) : 0, angry = e.state !== 'walk';
+      const tilt = fly || thin ? 0 : wind * 0.35 - (e.state === 'lunge' || e.state === 'rush' ? 0.4 : 0) + (dizzy ? Math.sin(time * 9) * 0.15 : 0), sw = fly ? 0.25 : Math.sin(e.step) * 0.22;
+      const sq = 1 - e.squash * (thin ? 0.2 : 0.45) - wind * 0.15, hop = fly || thin ? 0 : Math.abs(Math.sin(e.step)) * 0.06;
+      const ty = Q.yaw(e.yaw), q = fly ? e.q : Q.mul(ty, [Math.sin(tilt / 2), 0, 0, Math.cos(tilt / 2)]);          // 向き × 前後の傾き
       const o = fly ? e.p : [e.p[0], e.p[1] + (0.85 * sq + hop) * s, e.p[2]];
-      const part = (x, y, z, a, b, c, col, mat = 0) => { const r = Q.rot(q, [x * s, y * s * sq, z * s]); Render.push(o[0] + r[0], o[1] + r[1], o[2] + r[2], a * s, b * s * sq, c * s, col, mat, q); };
-      part(0, 0.12, 0, 0.56, 0.52, 0.46, e.flash > 0 || (fuse && Math.sin(e.t * 45) > 0) ? C.white : KINDS[e.kind].color, e.flash > 0 ? 5 : 0);                                          // 体
-      part(0, 0.7, 0, 0.05, 0.12, 0.05, C.navy); part(0, 0.9, 0, 0.12, 0.12, 0.12, angry ? C.vermilion : C.yellow);   // アンテナ
-      if (gun) {                                                                              // 一つ目と砲身。撃つ前に先が光ってふくらむ
-        part(0, 0.3, -0.47, 0.3, fly ? 0.06 : 0.17, 0.03, C.white);
-        if (!fly) part(0, 0.3, -0.51, 0.1, 0.12, 0.02, C.vermilion);
-        part(0, -0.12, -0.66, 0.13, 0.13, 0.24, C.metal);
-        if (aim) part(0, -0.12, -0.95, 0.06 + aim * 0.16, 0.06 + aim * 0.16, 0.06 + aim * 0.16, C.yellow, 5);
+      const { part, seg } = this.rig(o, q, s, sq);
+      const white = e.flash > 0 || (fuse && Math.sin(e.t * 45) > 0);
+      Looks[e.kind](e, { part, seg, sw, fly, angry, aim, dizzy, t: time, body: white ? C.white : KINDS[e.kind].color, mat: e.flash > 0 ? 5 : 0 });
+      if (thin && !fly) {                                                                      // 赤い目の残像
+        const eye = Q.rot(q, [0, 0.95 * s, -0.4 * s]).map((x, i) => x + o[i]), tr = e.trail = e.trail || [];
+        tr.push(eye); if (tr.length > 9) tr.shift();
+        for (let i = 1; i < tr.length; i++) { const a = tr[i - 1], b = tr[i], d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = V.len(d); if (l > 0.15 && l < 4) Render.push((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, 0.012 * i, l / 2, 0.012 * i, BLOOD, 5, Q.up(d)); }
       }
-      for (const i of [-1, 1]) {
-        if (!gun) part(i * 0.24, 0.28, -0.47, 0.17, fly ? 0.06 : 0.17, 0.03, C.white);                 // 目
-        if (!fly && !gun) part(i * 0.19, 0.25, -0.51, 0.07, 0.09, 0.02, C.navy);
-        if (angry && !fly) part(i * 0.24, 0.47, -0.5, 0.2, 0.05, 0.04, C.navy);               // まゆ
-        if (e.kind === 'jump') for (let k = 0; k < 3; k++) part(i * 0.27, -0.45 - k * 0.15, 0, 0.2 - (k & 1) * 0.07, 0.05, 0.2 - (k & 1) * 0.07, C.metal);   // ばねの足
-        else if (!wing) part(i * 0.27, -0.62, i * sw, 0.17, 0.23, 0.2, C.navy);                               // 足
-        part(i * 0.68, 0.02 + (angry ? 0.14 : 0), -0.1 - i * sw, 0.11, 0.2, 0.14, C.navy);     // 手
-      }
-      if (bomb) { part(0, 0.74, 0, 0.2, 0.1, 0.2, C.navy); part(0, 1.12, 0, 0.1, 0.1, 0.1, Math.sin(time * 25) > 0 ? C.yellow : C.vermilion, 5); }   // 導火線
-      if (wing) { const r = Q.yaw(time * 22 + e.step), y = Q.rot(q, [0, 0.98 * s, 0]); Render.push(o[0] + y[0], o[1] + y[1], o[2] + y[2], 1.15 * s, 0.04 * s, 0.1 * s, C.navy, 0, fly ? q : r); if (aim) part(0, -0.6, 0, 0.1 + aim * 0.2, 0.1 + aim * 0.2, 0.1 + aim * 0.2, C.navy); }
-      if (e.guard) {                                                                          // 盾。ふらついている間は下がる
-        const x = dizzy ? 0.75 : 0, y = dizzy ? -0.2 : 0.02, z = dizzy ? -0.3 : -0.78;
-        part(x, y, z, 0.66, 0.7, 0.07, e.flash > 0 ? C.white : C.metal); part(x, y, z - 0.08, 0.4, 0.1, 0.03, C.yellow); part(x, y, z - 0.08, 0.1, 0.42, 0.03, C.yellow);
-      }
-      if (dizzy) for (let k = 0; k < 3; k++) { const a = time * 5 + k * 2.1; part(Math.cos(a) * 0.6, 1.15, Math.sin(a) * 0.6, 0.09, 0.09, 0.09, C.yellow, 5); }
-      if (e.state === 'throw') part(0, 1.25, 0.1, 0.3, 0.3, 0.3, C.metal);
-      if (!gun) part(0, -0.14, -0.47, angry ? 0.3 : 0.16, fly ? 0.14 : 0.07, 0.03, angry ? C.white : C.navy);   // 口
-      if (e.max > 1 && !fly) for (let i = 0; i < e.max; i++) {                               // 残りの体力
+      if (dizzy) for (let k = 0; k < 3; k++) { const a = time * 5 + k * 2.1; part(Math.cos(a) * 0.6, 1.25, Math.sin(a) * 0.6, 0.09, 0.09, 0.09, C.yellow, 5); }
+      if (e.max > 1 && !fly && !(thin && e.hp === e.max)) for (let i = 0; i < e.max; i++) {                               // 残りの体力
         const r = Q.rot(Q.yaw(Player.yaw), [(i - (e.max - 1) / 2) * 0.62, 0, 0]);
-        Render.push(o[0] + r[0], e.p[1] + 2.15 * s, o[2] + r[2], 0.25, 0.12, 0.05, i < e.hp ? C.vermilion : C.navy, 0, Q.yaw(Player.yaw));
+        Render.push(o[0] + r[0], e.p[1] + (thin ? 2.35 : 2.15) * s, o[2] + r[2], 0.25, 0.12, 0.05, i < e.hp ? C.vermilion : C.navy, 0, Q.yaw(Player.yaw));
       }
       if (e.alert > 0) { const y = e.p[1] + 2.5 * s, k = Math.min(1, (0.8 - e.alert) * 8); for (const [h, c] of [[0.42, 0.28], [-0.18, 0.1]]) Render.push(e.p[0], y + h, e.p[2], 0.11 * k, c * k, 0.11 * k, C.yellow, 0, ty); }   // 「!」
     }

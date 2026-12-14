@@ -32,6 +32,7 @@ const Beam = {
     this.on = true; this.t = 0; this.boomT = 0; this.kicked.clear(); this.hurt.clear();
     this.dur = lerp(BEAM.time, BEAM.timeCharged, this.c);
     this.lookT = 0; this.look(0); this.dir = Player.look(); this.aim(1);
+    if (!this.c && this.target && this.target.kind === 'cyborg' && Cyborg.evade(this.target)) { this.target = null; this.lookT = this.dur; }   // サイボーグはちょん押しをかわす
     Game.onBeam(this.c, this.dur);
   },
 

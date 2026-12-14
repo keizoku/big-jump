@@ -5,6 +5,7 @@
 //   volley: 爆弾をまとめて投げる。ビームで撃ち落とせる
 //   laser : 目からビーム。走るか、建物の陰に隠れてかわす
 //   tired : 大技の後は動けなくなり、胸のコアが開く。ダメージ2倍
+// Level 10、20… は細身の「巨大サイボーグ」。同じ技を、ずっと速く仕掛けてくる。
 // 体力が半分になると怒って、攻撃が激しくなる。
 const BOSS = {
   every: 5,                       // 何レベルごとに出るか
@@ -19,6 +20,9 @@ const BOSS_COLOR = [0.36, 0.27, 0.58];
 const Boss = {
   e: null, laser: null,
 
+  slim: (n) => n % (BOSS.every * 2) === 0,               // 細身のボスが出るレベル
+  name: (n = Level.n) => Boss.slim(n) ? '巨大サイボーグ' : '巨大ロボ',
+  mid: (e) => e.slim ? 10 : BOSS.mid,
   reset() { this.e = this.laser = null; },
   alive() { return !!this.e && Enemies.alive(this.e); },
   angry(e) { return e.hp <= e.max / 2; },
@@ -47,7 +51,7 @@ const Boss = {
     const P = Player.p, f = [P[0] - Math.sin(Player.yaw) * 24, World.floorBelow(P[0], P[1], P[2]), P[2] - Math.cos(Player.yaw) * 24];
     const p = this.spot(f, 40) || this.spot([f[0], 0, f[2]], 60) || [0, 0.2, 0];
     const e = this.e = Enemies.make(p[0], p[1] + 75, p[2], 'boss');
-    e.yaw = Math.atan2(p[0] - P[0], p[2] - P[2]); e.last = ''; e.jumps = 0; e.rage = false; e.stagger = 0; e.arm = [0, 0]; e.open = 0;
+    e.yaw = Math.atan2(p[0] - P[0], p[2] - P[2]); e.slim = this.slim(Level.n); e.last = ''; e.jumps = 0; e.rage = false; e.stagger = 0; e.arm = [0, 0]; e.open = 0;
     Enemies.list.push(e);
     this.jump(e, p, 1.5); e.enter = true; Sound.whoosh(1);
   },
@@ -63,7 +67,7 @@ const Boss = {
     Game.dust([c[0] + d[0] * 3.4, c[1], c[2] + d[2] * 3.4], 4 + Math.min(12, n * 2), 9, weak ? C.yellow : C.white);
     if (weak) Game.sfx('効いてる!!', 1.2); else if (n > 2) Game.sfx('ガキィン!!', 1.2);
     if (e.hp <= 0) {
-      e.state = 'dying'; e.t = 0; e.boomT = 0; e.mark = null; this.laser = null; Attacks.list = []; Attacks.waves = [];
+      Sound.screech(e.slim ? 1 : 0); e.state = 'dying'; e.t = 0; e.boomT = 0; e.mark = null; this.laser = null; Attacks.list = []; Attacks.waves = [];
       Sound.over(); Game.stop = 0.15;
     } else if (!e.rage && this.angry(e) && e.state !== 'leap') { e.rage = true; this.to(e, 'roar'); this.laser = null; e.mark = null; Sound.roar(); Game.sfx('グオオオッ!!', 1.8); }
     return true;
@@ -83,7 +87,7 @@ const Boss = {
     this.e = null;
     Enemies.blast(p[0], p[1] + 2, p[2], 45, 24, null, 9);
     Game.crack(p, 16); Game.dust(p, 50, 22); Game.dust(p, 30, 18, C.yellow); Props.blast(...p, 26, 26);
-    Sound.ko(1); Game.addShake(1); Game.stop = 0.2; Game.sfx('ドッゴォォン!!', 2.2); Game.banner('撃破!!', '巨大ロボを吹っ飛ばした！');
+    Sound.ko(1); Game.addShake(1); Game.stop = 0.2; Game.sfx('ドッゴォォン!!', 2.2); Game.banner('撃破!!', `${this.name()}を吹っ飛ばした！`);
     for (let i = 0; i < 3; i++) Items.add([p[0] + Math.cos(i * 2.1) * 3, p[1], p[2] + Math.sin(i * 2.1) * 3]);
   },
 
@@ -94,10 +98,10 @@ const Boss = {
     e.v = [0, 1, 2].map((i) => (p[i] - e.p[i]) / T + (i === 1 ? GRAVITY * T / 2 : 0));
     e.mark = { p, r: 8, T }; this.to(e, 'leap');
   },
-  eye(e) { const r = Q.rot(Q.yaw(e.yaw), [0, 12, -2.2]); return [e.p[0] + r[0], e.p[1] + r[1], e.p[2] + r[2]]; },
+  eye(e) { const r = Q.rot(Q.yaw(e.yaw), [0, e.slim ? 13.8 : 12, -2.2]); return [e.p[0] + r[0], e.p[1] + r[1], e.p[2] + r[2]]; },
 
   think(e, dt) {
-    const P = Player, L = Level.c, rage = e.rage, d = [P.p[0] - e.p[0], P.p[1] - P.hh - e.p[1], P.p[2] - e.p[2]], flat = Math.hypot(d[0], d[2]);
+    const P = Player, L = Level.c, rage = e.rage, slim = e.slim, d = [P.p[0] - e.p[0], P.p[1] - P.hh - e.p[1], P.p[2] - e.p[2]], flat = Math.hypot(d[0], d[2]);
     e.stagger -= dt;
     const tired = e.state === 'tired', up = e.state === 'fist' ? (e.done ? -0.9 : clamp(e.t / 0.6, 0, 1) * 2.7) : e.state === 'volley' ? 2.4 : e.state === 'leap' ? 1.6 : e.state === 'roar' ? 2 : tired ? -0.25 : 0;
     e.arm = [0, 1].map((i) => damp(e.arm[i], e.state === 'fist' && i ? 0 : up, e.done ? 30 : 9, dt));
@@ -114,13 +118,13 @@ const Boss = {
       if (first) { e.cool = 1.2; this.to(e, 'roar'); Sound.roar(); Game.sfx('ズズゥゥン!!', 2); return; }
       Attacks.wave(m.p, L.damage);
       if (!e.rage && this.angry(e)) { e.rage = true; this.to(e, 'roar'); Sound.roar(); Game.sfx('グオオオッ!!', 1.8); }
-      else if (rage && e.jumps++ < 1) { this.to(e, 'crouch'); } else { e.jumps = 0; this.to(e, 'tired'); }
+      else if ((rage || slim) && e.jumps++ < (rage && slim ? 2 : 1)) { this.to(e, 'crouch'); } else { e.jumps = 0; this.to(e, 'tired'); }
     } else if (e.state === 'roar') {
       this.turn(e, 4, dt); Game.addShake(0.5 * dt);
       if (e.t > 1.1) { e.cool = 0.5; this.to(e, 'chase'); }
     } else if (e.state === 'chase' || e.state === 'walk') {
-      this.turn(e, 2.5, dt);
-      if (flat > 12) this.walk(e, BOSS.walk * (rage ? 1.35 : 1), dt);
+      this.turn(e, slim ? 6 : 2.5, dt);
+      e.run = slim && flat > 10; if (flat > (slim ? 10 : 12)) this.walk(e, (slim ? 17 : BOSS.walk) * (rage ? 1.35 : 1), dt);
       if (e.cool > 0 || Game.dead) return;
       let next;
       if (flat > 70) next = 'crouch';
@@ -131,12 +135,12 @@ const Boss = {
       }
       if (next === 'laser' && !this.sees(e)) next = 'crouch';                       // 隠れていたら、跳んで追いかける
       e.last = next; e.done = false; e.shots = 0; this.to(e, next);
-      if (next === 'fist') { const c = Attacks.ahead(0.8, 0.3), k = Math.min(1, 13 / Math.max(0.1, Math.hypot(c[0] - e.p[0], c[2] - e.p[2]))); e.mark = { p: [e.p[0] + (c[0] - e.p[0]) * k, c[1], e.p[2] + (c[2] - e.p[2]) * k], r: 5.5, T: rage ? 0.7 : 0.95 }; Sound.whoosh(0.5); }
+      if (next === 'fist') { const c = Attacks.ahead(0.8, 0.3), k = Math.min(1, 13 / Math.max(0.1, Math.hypot(c[0] - e.p[0], c[2] - e.p[2]))); e.mark = { p: [e.p[0] + (c[0] - e.p[0]) * k, c[1], e.p[2] + (c[2] - e.p[2]) * k], r: 5.5, T: (rage ? 0.7 : 0.95) * (slim ? 0.8 : 1) }; Sound.whoosh(0.5); }
       if (next === 'laser') Sound.tone(0.2, 120, 900, 1.1, 'sawtooth');
     } else if (e.state === 'crouch') {
       this.turn(e, 6, dt); e.squash = Math.max(e.squash, clamp(e.t * 2, 0, 1) * 0.5);
-      if (e.t < (rage ? 0.45 : 0.7)) return;
-      const T = 1.5 + Math.min(flat, 90) * 0.008 + Math.max(0, d[1]) * 0.02, c = Attacks.ahead(T, 0.35), p = this.spot(c) || this.spot([c[0], 0, c[2]], 40);
+      if (e.t < (rage ? 0.45 : 0.7) * (slim ? 0.7 : 1)) return;
+      const T = (slim ? 1.2 : 1.5) + Math.min(flat, 90) * 0.008 + Math.max(0, d[1]) * 0.02, c = Attacks.ahead(T, 0.35), p = this.spot(c) || this.spot([c[0], 0, c[2]], 40);
       if (!p) { e.cool = 1; e.last = 'crouch'; this.to(e, 'chase'); return; }
       e.squash = 0; this.jump(e, p, T); Sound.whoosh(1); Game.dust(e.p, 24, 14); Game.sfx('ダァンッ!!', 1.4);
     } else if (e.state === 'fist') {
@@ -144,7 +148,7 @@ const Boss = {
         const m = e.mark; e.done = true; e.mark = null;
         Attacks.boom(m.p, m.r, L.damage * 1.6); if (rage) Attacks.wave(m.p, L.damage);
       }
-      if (e.done && e.t > 1.7) this.rest(e);
+      if (e.done && e.t > (slim ? 1.2 : 1.7)) this.rest(e);
     } else if (e.state === 'volley') {
       this.turn(e, 4, dt);
       const n = rage ? 8 : 5;
@@ -161,7 +165,7 @@ const Boss = {
       if (e.t > BOSS.tired) this.rest(e);
     }
   },
-  rest(e) { e.cool = e.rage ? 0.5 + Math.random() * 0.5 : 1 + Math.random() * 0.8; this.to(e, 'chase'); },
+  rest(e) { e.cool = (e.rage ? 0.5 + Math.random() * 0.5 : 1 + Math.random() * 0.8) * (e.slim ? 0.7 : 1); this.to(e, 'chase'); },
   sees(e) { const o = this.eye(e), a = [0, 1, 2].map((i) => Player.p[i] - o[i]), l = V.len(a); return Beam.cast(o, V.norm(a), l) >= l - 1; },
 
   // 歩く。1歩ごとに地響き
@@ -169,7 +173,7 @@ const Boss = {
     const x = e.p[0] - Math.sin(e.yaw) * sp * dt, z = e.p[2] - Math.cos(e.yaw) * sp * dt, p = this.stand(x, e.p[1] + 1, z);
     if (!p || Math.abs(p[1] - e.p[1]) > 0.6) return;
     e.p = p;
-    const was = Math.sign(Math.sin(e.step)); e.step += sp * dt * 0.62;
+    const was = Math.sign(Math.sin(e.step)); e.step += sp * dt * (e.slim ? 0.36 : 0.62);
     if (Math.sign(Math.sin(e.step)) !== was) { const n = Enemies.near(e); Sound.thud(0.5 * n); Game.addShake(0.22 * n); Game.dust(e.p, 8, 7); Props.blast(...e.p, 7, 10); }
   },
 
@@ -217,7 +221,20 @@ const Boss = {
   },
 
   // ---- 描く ----
+  // 細身のボスは、サイボーグの体を大きくして描く
+  drawSlim(e) {
+    const fly = e.state === 'fly', t = Game.time, dying = e.state === 'dying', S = 7.6, sq = 1 - e.squash * 0.3;
+    if (e.mark) Attacks.ring(e.mark.p, e.mark.r, e.t / e.mark.T);
+    const st = e.state, pose = st === 'fist' ? (e.done ? 'cut' : 'slash') : st === 'volley' || st === 'roar' ? 'slash' : st === 'chase' ? (e.run ? 'burst' : 'chase') : st === 'leap' ? 'burst' : dying ? 'tired' : st;
+    const q = fly ? e.q : Q.yaw(e.yaw), o = fly ? e.p : [e.p[0] + (dying ? Math.sin(t * 70) * 0.25 : 0), e.p[1] + 0.85 * S * sq, e.p[2]], rig = Enemies.rig(o, q, S, sq), white = e.flash > 0 || (dying && Math.sin(e.t * 40) > 0);
+    Looks.cyborg({ state: pose, t: st === 'fist' && e.done ? Math.max(0, e.t - 0.6) : e.t, step: e.step, flash: white ? 1 : 0, hp: e.hp }, { ...rig, fly, mat: white ? 5 : 0, t });
+    if (st === 'laser') for (const i of [-1, 1]) rig.part(i * 0.05, 0.99, -0.36, 0.05, 0.05, 0.03, C.yellow, 5);
+    if (e.open > 0.05) { const k = (0.13 + Math.sin(t * 14) * 0.02) * e.open; rig.part(0, 0.2, -0.62, k, k, 0.05, C.yellow, 5); rig.part(0, 0.2, -0.68, k * 0.5, k * 0.5, 0.03, C.vermilion, 5); }   // むき出しのコア
+    if (st === 'tired') for (let k = 0; k < 4; k++) { const a = t * 4 + k * 1.57; rig.part(Math.cos(a) * 0.4, 0.95, -0.5 + Math.sin(a) * 0.4, 0.05, 0.05, 0.05, C.yellow, 5); }
+    this.drawLaser(e, t);
+  },
   draw(e) {
+    if (e.slim) { this.drawSlim(e); return; }
     const fly = e.state === 'fly', t = Game.time, dying = e.state === 'dying', tired = e.state === 'tired', jit = dying ? Math.sin(t * 70) * 0.25 : 0;
     const sq = 1 - e.squash * 0.35 - (tired ? 0.06 : 0), q = fly ? e.q : Q.yaw(e.yaw), o = fly ? e.p : [e.p[0] + jit, e.p[1] + BOSS.mid * sq, e.p[2]];
     const part = (x, y, z, a, b, c, col, mat = 0, spin = null) => { const r = Q.rot(q, [x, (y - BOSS.mid) * sq, z]); Render.push(o[0] + r[0], o[1] + r[1], o[2] + r[2], a, b * sq, c, col, mat, spin || q); };
@@ -241,6 +258,9 @@ const Boss = {
     if (op > 0.1) { const k = 1 + Math.sin(t * 14) * 0.12; part(0, 7.6, -2.6, 1.6, 1.5, 0.1, C.navy); part(0, 7.6, -2.8, 0.95 * k, 0.95 * k, 0.3, C.yellow, 5); part(0, 7.6, -3.05, 0.5 * k, 0.5 * k, 0.2, C.vermilion, 5); }
     for (const i of [-1, 1]) part(i * (0.85 + op), 7.6, -2.75, 0.83, 1.6, 0.16, C.metal), part(i * (0.85 + op), 7.6, -2.95, 0.4, 0.2, 0.06, C.vermilion);
     if (tired) for (let k = 0; k < 4; k++) { const a = t * 4 + k * 1.57; part(Math.cos(a) * 3, 15, Math.sin(a) * 3, 0.35, 0.35, 0.35, C.yellow, 5); }
+    this.drawLaser(e, t);
+  },
+  drawLaser(e, t) {
     const l = this.laser;
     if (l && e === this.e) {
       const ya = Math.atan2(-l.d[0], -l.d[2]) / 2, pa = Math.asin(clamp(l.d[1], -1, 1)) / 2, lq = [Math.cos(ya) * Math.sin(pa), Math.sin(ya) * Math.cos(pa), -Math.sin(ya) * Math.sin(pa), Math.cos(ya) * Math.cos(pa)];
