@@ -36,7 +36,7 @@ const View = {
     if (to) { const a = Math.atan2(-to[0], -to[2]); this.face += Math.atan2(Math.sin(a - this.face), Math.cos(a - this.face)) * (1 - Math.exp(-16 * dt)); }
 
     // カメラは主人公をなめらかに追い、高く跳ぶと引く
-    const high = P.p[1] - P.hh - World.floorBelow(P.p[0], P.p[1], P.p[2]);
+    const high = Course.on() ? 0 : P.p[1] - P.hh - World.floorBelow(P.p[0], P.p[1], P.p[2]);
     const at = P.p.slice(), boss = Boss.alive() && Boss.e.p;                       // ボス戦では、ボスも画面に入るように寄せて引く
     const sp = Math.hypot(P.v[0], P.v[2]);
     let far = 1 + clamp((sp - 12) / 60, 0, 1) * 0.3;                                // 速いほど引いて、進む先を広く見せる
@@ -85,10 +85,11 @@ const View = {
     part(0, 0.16, 0, 0.28, 0.3, 0.17, C.vermilion); part(0, 0.45, 0, 0.25, 0.07, 0.2, C.yellow);
     if (bike) for (const x of [-0.26, 0.26]) part(x, -0.22, -0.18, 0.1, 0.13, 0.34, C.navy);      // バイクではまたがる
     else { part(-0.12, -0.5, sw, 0.11, 0.38, 0.13, C.navy); part(0.12, -0.5, -sw, 0.11, 0.38, 0.13, C.navy); }
-    if (Beam.on || Beam.charging) for (const x of [-0.2, 0.2]) part(x, 0.28, -0.42, 0.09, 0.09, 0.34, C.white);
+    if (Course.on() && Course.fist > 0) for (const s of [-1, 1]) { const h = s === Course.side ? 0.62 : 0.12; part(s * 0.24, 0.26, -0.1 - h / 2, 0.09, 0.09, 0.1 + h / 2, C.white); part(s * 0.24, 0.26, -0.2 - h, 0.14, 0.13, 0.12, C.vermilion); }
+    else if (Beam.on || Beam.charging) for (const x of [-0.2, 0.2]) part(x, 0.28, -0.42, 0.09, 0.09, 0.34, C.white);
     else { part(-0.38, 0.16, -sw, 0.09, 0.3, 0.1, C.white); part(0.38, 0.16, sw, 0.09, 0.3, 0.1, C.white); }
     for (let i = 0; i < 3; i++) part(0.05 * Math.sin(t * 9 + i), 0.44 + Math.sin(t * 11 - i) * 0.05 * (1 + run), 0.28 + i * 0.22, 0.1, 0.05, 0.13, C.yellow);   // マフラー
     const h = p[1] - P.hh - World.floorBelow(p[0], p[1] - P.hh, p[2]);
-    if (air && h > 2) Render.push(p[0], p[1] - P.hh - h / 2, p[2], 0.05, h / 2, 0.05, C.vermilion, 5, [0, 0, 0, 1]);      // 真下に着地点までの線
+    if (air && h > 2 && !Course.on()) Render.push(p[0], p[1] - P.hh - h / 2, p[2], 0.05, h / 2, 0.05, C.vermilion, 5, [0, 0, 0, 1]);      // 真下に着地点までの線
   },
 };

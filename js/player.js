@@ -118,6 +118,7 @@ const Player = {
   },
   // 敵に押された時
   shove(v) {
+    if (Course.on()) { Course.blown(v); return; }
     this.setV(v);
     this.grounded = false; this.airTime = 0.2; this.dashT = 0; this.slamming = false; this.wall = null;
   },
@@ -143,6 +144,7 @@ const Player = {
   },
 
   step(dt, input) {
+    if (Course.on()) { Course.move(this, dt, input); return; }
     const w = this.wish(input), moving = w[0] || w[2], v = this.v;
     this.was = this.p.slice();
     this.wallCool -= dt; this.jumpGrace -= dt;

@@ -151,7 +151,7 @@ const Game = {
       this.acc -= H; this.time += H;
       Player.step(H, input); Beam.input(H, input);
       input.jumpPressed = input.dashPressed = input.hitPressed = input.beamPressed = false;
-      if (this.tick++ & 1) { Ride.step(H * 2); Props.step(H * 2); Wreck.step(H * 2); Enemies.step(H * 2); River.step(H * 2); Beam.step(H * 2); Shots.step(H * 2); Attacks.step(H * 2); Items.step(H * 2); Cells.step(H * 2); Level.tick(H * 2); }
+      if (Course.on()) { if (this.tick++ & 1) { Props.step(H * 2); Course.step(H * 2); Enemies.step(H * 2); Attacks.step(H * 2); Items.step(H * 2); Level.tick(H * 2); } } else if (this.tick++ & 1) { Ride.step(H * 2); Props.step(H * 2); Wreck.step(H * 2); Enemies.step(H * 2); River.step(H * 2); Beam.step(H * 2); Shots.step(H * 2); Attacks.step(H * 2); Items.step(H * 2); Cells.step(H * 2); Level.tick(H * 2); }
     }
     for (const p of this.parts) {
       p.t += dt; const d = Math.exp(-3 * dt);
@@ -212,7 +212,7 @@ const Game = {
       if (end) aim = [...end, 1];
     }
 
-    Ride.draw(at, t);
+    Ride.draw(at, t); if (Course.on()) Course.draw(at, t, this.cam);
     if (View.bird) View.body(at, t);
     // 一人称では、自分の影だけを描く
     const q = Q.yaw(P.yaw), sw = P.grounded ? Math.sin(this.bob * 1.3) * 0.35 * clamp(V.len(P.v) / 9, 0, 1) : 0.25, base = this.count0 = Render.count;
@@ -278,7 +278,7 @@ const Game = {
     $('best').textContent = this.best.toFixed(0);
     $('kills').textContent = Enemies.kills;
     const set = (id, v) => { if (this['_' + id] !== v) { this['_' + id] = v; $(id).innerHTML = v; return true; } };
-    set('lv', 'LEVEL ' + Level.n); set('left', Level.c.boss ? 'ボス戦' : `あと<b>${Level.c.quota - Level.got}</b>体`);
+    set('lv', 'LEVEL ' + Level.n); set('left', Course.on() ? `ゴールまで<b>${Course.left().toFixed(0)}</b>m` : Level.c.boss ? 'ボス戦' : `あと<b>${Level.c.quota - Level.got}</b>体`);
     set('hpn', Math.ceil(this.hp));
     for (const id of ['hp', 'lag']) $(id).style.transform = `scaleX(${this.hp / 100})`;
     const low = this.hp <= 30; $('life').classList.toggle('mid', this.hp <= 60 && !low); $('life').classList.toggle('low', low); $('danger').hidden = !low;
@@ -300,7 +300,8 @@ const Game = {
     if (g && set('guide', g)) this.replay($('guide'));
     $('ring').style.strokeDashoffset = 100 - charge * 100;
     $('reticle').classList.toggle('full', charge >= 1);
-    if (Touch.on) $('hit').hidden = P.grounded || P.airTime < 0.15;     // 急降下は空中でだけ出す
+    if (this.sky !== Course.on()) { this.sky = Course.on(); document.body.classList.toggle('course', this.sky); $('beam').textContent = this.sky ? 'なぐる' : 'ビーム'; }
+    if (Touch.on) $('hit').hidden = this.sky || P.grounded || P.airTime < 0.15;     // 急降下は空中でだけ出す
     $('d1').classList.toggle('off', P.dashes < 1); $('d2').classList.toggle('off', P.dashes < 2); $('dj').classList.toggle('off', !P.canDouble);
   },
 };
@@ -326,19 +327,20 @@ function play() {
   try { const r = Render.canvas.requestPointerLock(); if (r && r.catch) r.catch(fail); } catch { fail(); }
 }
 function resume() { Game.running = true; last = 0; $('note').textContent = ''; $('menu').hidden = true; $('hud').hidden = false; document.body.classList.add('playing');
-  if (Game.intro) { Game.intro = false; Game.banner('LEVEL ' + Level.n, Level.c.boss ? Boss.name() + 'が来る！ 倒せば次のレベルへ' : `ロボを${Level.c.quota}体倒そう`); }
+  if (Game.intro) { Game.intro = false; Game.banner('LEVEL ' + Level.n, Level.c.boss ? Boss.name() + 'が来る！ 倒せば次のレベルへ' : Course.on() ? '下のゴールまで逃げ切れ！ 殴られて落ちたらおしまい' : `ロボを${Level.c.quota}体倒そう`); }
 }
 function pause() { if (!Game.running) return; Game.running = false; keys.clear(); Touch.clear(); Beam.reset(); Sound.pause(); document.body.classList.remove('playing'); menuText(); $('again').hidden = false; $('menu').hidden = false; $('menu').scrollTop = 0; $('go').focus(); }
 
 // level から始める。keep なら撃破数などを引き継ぐ（やられた後のやりなおし）
 function restart(level = 1, keep = false) {
   Game.trip = 0;
-  if (World.broken || World.scene !== World.sceneFor(level) || !World.boxes.length) World.load(World.sceneFor(level));
-  Level.set(level); Player.reset(); View.reset(); Props.spawn(); Wreck.reset(); Beam.reset();
+  Level.set(level);
+  if (World.broken || World.scene !== World.sceneFor(level) || World.scene === 'sky' || !World.boxes.length) World.load(World.sceneFor(level));
+  Player.reset(); View.reset(); Props.spawn(); Wreck.reset(); Beam.reset();
   if (keep) Enemies.stage(); else { Enemies.spawn(); Game.best = 0; }
   Shots.list = []; Attacks.list = []; Attacks.waves = []; Items.list = []; Game.hits = []; Game.stars = [];
   Ride.kind = null;
-  Ride.reset(); Cells.reset(); Level.low = 0;
+  Ride.reset(); Cells.reset(); Level.low = 0; Game.sky = null;
   Game.hp = 100; Game.inv = 0; Game.dead = false;
   $('banner').hidden = $('flash').hidden = $('delta').hidden = true;
   Game.intro = true;
@@ -354,7 +356,7 @@ function travel() {
 // メニューの見出しとボタンを、いまの状況に合わせる
 function menuText() {
   const over = Game.dead, n = Level.n;
-  $('logo').hidden = over; $('over').hidden = !over; $('over').textContent = over ? 'やられた…' : '';
+  $('logo').hidden = over; $('over').hidden = !over; $('over').textContent = over ? (Course.on() && Course.mode === 'fall' ? '落ちた…' : 'やられた…') : '';
   $('result').hidden = !over;
   $('result').textContent = `Level ${n} ・ 撃破 ${Enemies.kills}体 ・ これまでの最高 Level ${Math.max(n, +store.get('bestLevel', 0))}`;
   $('go').textContent = over ? `Level ${n} からもう一度` : everPlayed ? 'つづける' : 'はじめる';
@@ -439,7 +441,7 @@ function boot() {
   $('v1').addEventListener('click', () => View.set(false)); $('v2').addEventListener('click', () => View.set(true));
   Ride.auto = store.get('auto', '1') === '1'; $('auto').checked = Ride.auto;
   $('auto').addEventListener('change', (e) => { Ride.auto = e.target.checked; store.set('auto', Ride.auto ? '1' : '0'); });
-  const places = [...$('places').children], mark = () => places.forEach((b) => b.setAttribute('aria-pressed', b.dataset.p === World.choice));
+  const places = [...$('places').children], mark = () => { places.forEach((b) => b.setAttribute('aria-pressed', b.dataset.p === World.choice)); $('pick').classList.toggle('calm', World.choice === 'sky'); };      // 空のコースにボスはいない
   for (const b of places) b.addEventListener('click', () => {      // 場所を変えたら、いまのレベルをその場所で始め直す
     World.choice = b.dataset.p; store.set('place', World.choice); mark();
     if (World.sceneFor(Level.n) !== World.scene) restart(Level.n, true);

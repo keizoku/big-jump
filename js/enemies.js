@@ -8,6 +8,7 @@
 //   fly   : 空から爆弾を落とす
 //   cyborg: 細身で素早い強敵。一気に間合いを詰めて斬る
 //   raptor, rex: 恐竜。js/dino.js
+//   wolf  : 狼の群れ。js/wolf.js
 //   shield: 盾で正面のビームを防ぎ、突進する。溜めビームで盾が割れる。突進の後は隙ができる
 const FOE = {
   walk: 1.6,                      // うろつく速さ m/s
@@ -37,7 +38,8 @@ const Enemies = {
   },
   // いまのレベルの敵を並べ直す。撃破数はそのまま
   stage() {
-    this.calm = 2.5; this.gunCalm = 3; this.skillCalm = 3; Boss.reset();
+    this.calm = 2.5; this.gunCalm = 3; this.skillCalm = 3; Boss.reset(); Wolf.hot = 0; Wolf.wait = 4;
+    if (Course.on()) { Course.begin(); return; }
     if (Level.c.boss) { this.list = []; this.fit(); return; }                            // ボス戦は1対1で始まり、後から手下が来る
     this.list = [[-5, 0], [1, -4], [7, 1]].map(([x, z]) => this.make(x, 0.2, z));   // 最初の3体は目の前に
     while (this.list.length < Level.c.count) { const e = this.make(0, 0, 0); this.list.push(e); this.place(e, false); }
@@ -68,7 +70,7 @@ const Enemies = {
       const a = fast && n < 40 ? Math.atan2(-pv[0], -pv[2]) + (Math.random() - 0.5) * 2 : yaw === null || n > 40 ? Math.random() * 6.283 : yaw + (Math.random() - 0.5) * 1.2, d = range[0] + Math.random() * (range[1] - range[0]), x = P[0] - Math.sin(a) * d, z = P[2] - Math.cos(a) * d;
       if (Math.max(Math.abs(x), Math.abs(z)) > ISLAND - 8) continue;
       const y = World.floorBelow(x, 300, z, 0.8);
-      if (yaw !== null ? Math.abs(y - P[1]) > 12 && n < 50 : n < 40 && (n % 3 === 0 && kind !== 'raptor') !== (y > 3)) continue;   // 3体に1体は屋上
+      if (yaw !== null ? Math.abs(y - P[1]) > 12 && n < 50 : n < 40 && (n % 3 === 0 && kind !== 'raptor' && kind !== 'wolf') !== (y > 3)) continue;   // 3体に1体は屋上
       if ([[w, 0], [-w, 0], [0, w], [0, -w]].some(([i, k]) => Math.abs(World.floorBelow(x + i, 300, z + k, 0.3) - y) > 0.3)) continue;
       Object.assign(e, this.make(x, y + (fall ? 45 : kind === 'fly' ? 12 : 0), z, kind), { air: fall || kind === 'fly' });
       if (this.blocked(e, x, y, z)) continue;
@@ -169,13 +171,14 @@ const Enemies = {
       if (e.state === 'gone') { if (e.t > Level.c.respawn && (!Level.c.boss || (Boss.alive() && this.list.filter((o) => this.alive(o)).length <= Level.c.count))) this.place(e, true); }
       else if (e.state === 'dying') Boss.dying(e, dt);
       else if (e.state === 'fly') this.fly(e, dt);
+      else if (e.course) Course.think(e, dt);
       else if (e.kind === 'boss') { Boss.think(e, dt); if (this.alive(e)) Boss.touch(e); }
       else if (e.kind === 'rex') { Dino.rex(e, dt); if (this.alive(e)) Dino.touch(e); }
       else {
         if (Math.abs(e.push[0]) + Math.abs(e.push[1]) > 0.2) { this.walk(e, e.push[0] * dt, e.push[1] * dt); const k = Math.exp(-5 * dt); e.push[0] *= k; e.push[1] *= k; }
         this.think(e, dt); if (this.alive(e)) this.touch(e); }
     }
-    this.crowd(); Cyborg.step(dt);
+    this.crowd(); Cyborg.step(dt); Wolf.step(dt);
   },
 
   fly(e, dt) {
@@ -220,18 +223,19 @@ const Enemies = {
     }
     e.p[1] = floor;
 
-    const face = Math.atan2(-d[0], -d[2]), sees = !Game.dead && (gun ? flat < FOE.gunRange + 10 : flat < L.sight && Math.abs(d[1]) < (e.kind === 'jump' || e.kind === 'cyborg' ? 60 : e.kind === 'big' || Dino.is(e) ? 25 : 5));
+    const face = Math.atan2(-d[0], -d[2]), sees = !Game.dead && (gun ? flat < FOE.gunRange + 10 : flat < L.sight && Math.abs(d[1]) < (e.kind === 'jump' || e.kind === 'cyborg' ? 60 : e.kind === 'big' || e.kind === 'wolf' || Dino.is(e) ? 25 : 5));
     const skill = e.cool <= 0 && this.skillCalm <= 0;
     const turn = (to, rate) => { e.yaw += Math.atan2(Math.sin(to - e.yaw), Math.cos(to - e.yaw)) * (1 - Math.exp(-rate * dt)); };
     const go = (sp) => { e.step += sp * dt * 3.2; return this.walk(e, -Math.sin(e.yaw) * sp * dt, -Math.cos(e.yaw) * sp * dt); };
     const to = (s) => { e.state = s; e.t = 0; };
 
     if (e.state === 'walk') {
-      if (sees && this.calm <= 0) { to('chase'); e.alert = 0.8; if (e.kind === 'cyborg') { Sound.screech(0.3 + 0.7 * this.near(e)); e.cool = 0.5; } else if (e.kind === 'raptor') { Sound.raptor(0.3 + 0.7 * this.near(e)); e.cool = 0.6; } else Sound.tone(0.06 * this.near(e), 500, 900, 0.12, 'square'); return; }
+      if (sees && this.calm <= 0) { to('chase'); e.alert = 0.8; if (e.kind === 'cyborg') { Sound.screech(0.3 + 0.7 * this.near(e)); e.cool = 0.5; } else if (e.kind === 'raptor') { Sound.raptor(0.3 + 0.7 * this.near(e)); e.cool = 0.6; } else if (e.kind === 'wolf') { Sound.bark(0.2 + 0.5 * this.near(e)); e.cool = 0.6; } else Sound.tone(0.06 * this.near(e), 500, 900, 0.12, 'square'); return; }
       if (e.t > 3) { e.t = -Math.random() * 2; e.aim = Math.random() * 6.283; }
       if (e.t > 0) { turn(e.aim ?? e.yaw, 4); if (!go(FOE.walk)) { e.aim = e.yaw + 2 + Math.random() * 2; } }
     } else if (e.kind === 'cyborg' && e.state !== 'crouch') { Cyborg.think(e, d, flat, face, sees, dt);
     } else if (Dino.is(e)) { Dino.think(e, d, flat, face, sees, dt);
+    } else if (e.kind === 'wolf') { Wolf.think(e, d, flat, face, sees, dt);
     } else if (e.state === 'chase') {
       if (!sees && (flat > L.sight * 1.4 || e.t > 4)) { to('walk'); return; }
       if (sees) e.t = 0;

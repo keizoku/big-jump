@@ -5,6 +5,7 @@ const SCENES = {
   forest: { name: '森', id: 1, sky: [[0.90, 0.95, 0.78], [0.58, 0.85, 0.80], [0.16, 0.56, 0.70]], lit: [1, 1.01, 0.94], shade: [0.46, 0.60, 0.66], fog: 330, river: [46, 22, 0.021, 10], lake: [-96, -88, 30] },
   canyon: { name: '渓谷', id: 2, sky: [[1.0, 0.82, 0.55], [0.97, 0.63, 0.48], [0.40, 0.38, 0.64]], lit: [1.04, 0.96, 0.86], shade: [0.60, 0.46, 0.62], fog: 520, river: [38, 12, 0.028, 14], lake: [0, 0, 0] },
   night: { name: '夜の街', id: 3, sky: [[0.40, 0.28, 0.55], [0.17, 0.18, 0.42], [0.05, 0.06, 0.20]], lit: [0.50, 0.55, 0.82], shade: [0.30, 0.33, 0.58], fog: 560 },
+  sky: { name: '空のコース', id: 4, sky: [[1.0, 0.90, 0.76], [0.66, 0.86, 0.95], [0.20, 0.50, 0.84]], lit: [1.02, 1, 0.96], shade: [0.58, 0.62, 0.84], fog: 420 },      // js/course.js
 };
 const ROUTE = ['city', 'forest', 'canyon', 'night'];    // 2レベルごとに、この順で移る
 MAT.ROCK = 6; MAT.FALL = 7;
@@ -18,7 +19,7 @@ Object.assign(World, {
   load(name) {
     this.scene = name; this.broken = false; this.boxes = []; this.spawns = []; this.grid = new Map();
     this.boxes.push({ x: 0, y: -1, z: 0, hx: 3000, hy: 1, hz: 3000, color: [0.5, 0.5, 0.55], mat: MAT.GROUND });
-    if (name === 'forest') this.forest(); else if (name === 'canyon') this.canyon(); else this.city(name === 'night');
+    if (name === 'forest') this.forest(); else if (name === 'canyon') this.canyon(); else if (name === 'sky') Course.build(); else this.city(name === 'night');
     if (Render.gl) Render.load();
   },
 

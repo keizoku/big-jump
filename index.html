@@ -166,6 +166,8 @@
   #views { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 2px 0 12px; }
   #views button, #places button { font: inherit; font-size: 15px; font-weight: 800; padding: 9px 6px; color: var(--ink); background: none; border: 2px solid var(--ink); cursor: pointer; touch-action: manipulation; }
   #places button { font-size: 14px; padding: 9px 0; white-space: nowrap; }
+  #places .sky { grid-column: 1 / -1; } #places .sky span { display: inline; font-size: 12px; font-weight: 600; margin-left: 10px; }
+  .course #en, .course #pips, .course .dash, .course #reticle { display: none; }
   @media (max-width: 400px) { #places button { font-size: 12px; } }
   #views button span { display: block; font-size: 12px; font-weight: 600; }
   #views button:hover, #places button:hover { box-shadow: inset 0 0 0 2px var(--ink); }
@@ -176,6 +178,8 @@
   #levels { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 6px; }
   #levels button { font: inherit; font-size: 17px; font-weight: 800; height: 44px; padding: 0; color: var(--ink); background: none; border: 2px solid var(--ink); cursor: pointer; font-variant-numeric: tabular-nums; touch-action: manipulation; }
   #levels button.boss { background: var(--red); color: #fff; }
+  .calm #levels button.boss:not([aria-current]) { background: none; color: var(--ink); }
+  #pick.calm p span { display: none; }
   #levels button:hover { box-shadow: inset 0 0 0 2px var(--ink); }
   #levels button[aria-current] { background: var(--yellow); color: var(--ink); }
   #again { margin-right: 8px !important; font: inherit; font-size: 14px; font-weight: 700; color: var(--ink); background: none; border: 2px solid var(--ink); padding: 10px 16px; margin: 4px 0; cursor: pointer; }
@@ -251,7 +255,7 @@
   <button id="again" hidden>最初からやりなおす</button>
   <div id="views" role="group" aria-label="視点"><button id="v1">一人称<span>自分の目で見る</span></button><button id="v2">鳥瞰<span>酔いにくい</span></button></div>
   <p class="cap">場所</p>
-  <div id="places" role="group" aria-label="場所を選ぶ"><button data-p="">おまかせ</button><button data-p="city">街</button><button data-p="forest">森</button><button data-p="canyon">渓谷</button><button data-p="night">夜の街</button></div>
+  <div id="places" role="group" aria-label="場所を選ぶ"><button data-p="">おまかせ</button><button data-p="city">街</button><button data-p="forest">森</button><button data-p="canyon">渓谷</button><button data-p="night">夜の街</button><button data-p="sky" class="sky">空のコース<span>撃たずに、柱と綱を渡って逃げ切る</span></button></div>
   <div id="pick" role="group" aria-label="レベルを選んで始める"><p>レベルを選んで始める<span>赤はボス戦</span></p><div id="levels"></div></div>
   <p id="note" role="status"></p>
   <dl class="t">
@@ -264,6 +268,7 @@
     <dt>ビーム</dt><dd>長押しで溜めて、離すと発射。赤い枠の敵を自動で狙う</dd>
     <dt>車・ビル・岩</dt><dd>車は撃つと爆発。ビルや岩の高い所を撃つと、瓦礫が下の敵に当たる。黄色い枠が狙い目</dd>
     <dt>急降下</dt><dd>空中でボタンが出る。着地で衝撃波</dd>
+    <dt>空のコース</dt><dd>場所で選ぶ。ビームは使えず「なぐる」で戦う。ジャンプで黄色く光る足場へ跳ぶ。踏み外すことはないが、殴られて落ちたらおしまい。綱から落ちかけたらジャンプ</dd>
     <dt>右上の「鳥瞰」</dt><dd>上から見下ろす視点に切り替え。まわりの敵を自動で狙い、ダッシュは進む方向へ出る</dd>
     <dt>敵</dt><dd>急降下、踏みつけ、ダッシュの体当たりでも倒せる。赤い輪は攻撃が落ちてくる印。救急箱は撃つか近づくと回復</dd>
     <dt>エネルギー</dt><dd>ビームを撃つと減る。青い光の柱の電池は、近づくと飛んでくる。満タンの時は予備として5個まで持て、なくなると自動で入れ替わる。ビーム以外で敵を倒しても少し増える</dd>
@@ -280,6 +285,7 @@
     <dt>右クリック / F</dt><dd>空中で急降下。着地で衝撃波</dd>
     <dt>敵</dt><dd>急降下、踏みつけ、ダッシュの体当たりでも倒せる。赤い輪は攻撃が落ちてくる印。救急箱は撃つか近づくと回復</dd>
     <dt>エネルギー</dt><dd>ビームを撃つと減る。青い光の柱の電池は、近づくと飛んでくる。満タンの時は予備として5個まで持て、なくなると自動で入れ替わる。ビーム以外で敵を倒しても少し増える</dd>
+    <dt>空のコース</dt><dd>場所で選ぶ。ビームは使えず、クリックか E で殴る。スペースで黄色く光る足場へ跳ぶ。踏み外すことはないが、殴られて落ちたらおしまい。綱から落ちかけたらスペース</dd>
     <dt>V</dt><dd>一人称と鳥瞰の切り替え。鳥瞰では、まわりの敵を自動で狙い、ダッシュは進む方向へ出る</dd>
     <dt>R / M / Esc</dt><dd>最初からやりなおす / 音の切り替え / 一時停止</dd>
   </dl>
@@ -290,25 +296,27 @@
 </div></div>
 <script src="js/math.js?v=f2252527"></script>
 <script src="js/world.js?v=44ea0254"></script>
-<script src="js/scenes.js?v=83fd0eff"></script>
+<script src="js/scenes.js?v=881da7a4"></script>
 <script src="js/physics.js?v=22f94167"></script>
-<script src="js/ride.js?v=2f417253"></script>
-<script src="js/view.js?v=b4952f3a"></script>
-<script src="js/player.js?v=40df94e9"></script>
-<script src="js/enemies.js?v=b5d148c7"></script>
+<script src="js/ride.js?v=cb47e663"></script>
+<script src="js/view.js?v=adfcdaec"></script>
+<script src="js/player.js?v=98892c79"></script>
+<script src="js/enemies.js?v=f2982ae5"></script>
 <script src="js/attacks.js?v=1e87b787"></script>
 <script src="js/boss.js?v=b835d8d9"></script>
 <script src="js/cyborg.js?v=b5515be2"></script>
 <script src="js/looks.js?v=fa84378b"></script>
 <script src="js/river.js?v=184b0012"></script>
 <script src="js/dino.js?v=e663b0dd"></script>
-<script src="js/level.js?v=4e8f1ac1"></script>
-<script src="js/cells.js?v=3a6cc7a8"></script>
-<script src="js/beam.js?v=5984f9c8"></script>
+<script src="js/wolf.js?v=fe8f4ca8"></script>
+<script src="js/course.js?v=d520f5a8"></script>
+<script src="js/level.js?v=a28dd622"></script>
+<script src="js/cells.js?v=f9d4b48c"></script>
+<script src="js/beam.js?v=17f0f1a7"></script>
 <script src="js/wreck.js?v=79055f8e"></script>
-<script src="js/audio.js?v=d52906bd"></script>
-<script src="js/render.js?v=6902f97a"></script>
+<script src="js/audio.js?v=32e38d55"></script>
+<script src="js/render.js?v=e6a3650f"></script>
 <script src="js/touch.js?v=a6088e96"></script>
-<script src="js/main.js?v=d93791ee"></script>
+<script src="js/main.js?v=c381f960"></script>
 </body>
 </html>

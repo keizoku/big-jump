@@ -9,7 +9,7 @@ const JET = [0.35, 0.85, 1.0];
 const Ride = {
   kind: null, auto: true, cruise: false, yaw: 0, lean: 0, list: [], cool: 0, trail: 0,
 
-  reset() { this.cruise = false; this.yaw = Player.yaw; this.lean = 0; this.cool = 0; this.list = ['board', 'bike', 'board', 'bike'].map((kind, i) => ({ i, kind, p: null, yaw: 0, t: 0 })); for (const b of this.list) this.place(b); },
+  reset() { this.cruise = false; this.yaw = Player.yaw; this.lean = 0; this.cool = 0; this.list = ['board', 'bike', 'board', 'bike'].map((kind, i) => ({ i, kind, p: null, yaw: 0, t: 0 })); if (Course.on()) this.list = []; for (const b of this.list) this.place(b); },
   stats() { return RIDES[this.kind]; },
 
   // 置いてある乗り物。ボードとバイクを1台ずつ、いつも近くに置く

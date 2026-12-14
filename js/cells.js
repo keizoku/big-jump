@@ -14,7 +14,7 @@ const CELL_COLOR = [0.20, 0.72, 0.98];
 const Cells = {
   list: [], energy: CELL.max, spare: 0,
 
-  reset() { this.energy = CELL.max; this.spare = 0; this.list = Array.from({ length: CELL.count }, (_, i) => ({ i, p: null, t: 0 })); for (const c of this.list) this.place(c); },
+  reset() { this.energy = CELL.max; this.spare = 0; this.list = Array.from({ length: CELL.count }, (_, i) => ({ i, p: null, t: 0 })); if (Course.on()) this.list = []; for (const c of this.list) this.place(c); },
   add(n) { const was = this.energy; this.energy = Math.min(CELL.max, this.energy + n); return this.energy - was; },
   cost(c) { return c ? lerp(CELL.tap, CELL.charged, c) : CELL.tap; },
   limit() { return clamp((this.energy - CELL.tap) / (CELL.charged - CELL.tap), 0, 1); },   // 今の残りで溜められる上限

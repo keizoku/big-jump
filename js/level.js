@@ -3,6 +3,7 @@
 // 恐竜のいる場所か
 const wild = (n) => ['forest', 'canyon'].includes(World.sceneFor(n));
 const DINO_NEWS = { 2: '恐竜ラプトルの群れ！ 低く構えたら飛びかかってくる', 3: 'サイボーグと恐竜の群れだ！', 4: '巨大ティラノサウルス！ 突進を岩にぶつけさせろ' };
+const NIGHT_NEWS = { 6: '狼の群れ！ 遠ぼえしたら一斉に襲ってくる' };
 const NEWS = {                    // そのレベルから出る敵の紹介
   2: '撃つロボと、走ってきて爆発するロボ！',
   3: 'サイボーグが来る… 目を離すな',
@@ -17,10 +18,10 @@ const Level = {
 
   rule(n) {
     const from = (lv, max) => n < lv ? 0 : Math.min(max, 1 + Math.floor((n - lv) / 4));
-    const boss = n % BOSS.every === 0, dino = wild(n);
+    const scene = World.sceneFor(n), boss = n % BOSS.every === 0 && scene !== 'sky', dino = wild(n);
     return {
       boss,                                            // 巨大ロボの出るレベル
-      count: boss ? 3 : Math.min(12, 4 + n),                 // 周りにいる敵の数
+      count: scene === 'sky' ? 0 : boss ? 3 : Math.min(12, 4 + n),                 // 周りにいる敵の数
       quota: Math.min(30, 5 + n * 2),                                // 次のレベルまでに倒す数
       chase: Math.min(14, 5.5 + n * 0.9),              // 追いかける速さ
       sight: Math.min(90, 40 + n * 8),                 // 気づく距離
@@ -29,6 +30,7 @@ const Level = {
       damage: Math.min(24, 9 + n),                     // たいあたりのダメージ（デカいロボは2倍）
       kinds: boss ? (dino ? { raptor: 1, jump: 1, gun: 1 } : { bomb: 1, jump: 1, gun: 1 }) : {   // 種類ごとの数 from(出始めるレベル, 上限)。残りは紫のロボ
         ...(dino ? { rex: n < 4 ? 0 : 1, raptor: Math.min(n < 10 ? 3 : 4, n) } : { rex: n < 8 ? 0 : 1 }),   // 恐竜
+        wolf: scene === 'night' ? Math.min(4, 2 + Math.floor(n / 6)) : scene === 'forest' && n > 9 ? 2 : 0,
         cyborg: from(3, 2), shield: from(6, 2), fly: from(4, 2), jump: from(4, 2), bomb: from(2, 2), gun: from(2, 2), big: dino && n > 3 ? 0 : from(1, 2),
       },
       bigHp: 3 + Math.floor(Math.max(0, n - 4) / 3),
@@ -38,7 +40,7 @@ const Level = {
 
   set(n) { this.n = n; this.c = this.rule(n); this.got = 0; this.bossT = this.c.boss ? 1.8 : 0; this.winT = 0; },
 
-  guide() { return Boss.alive() && Boss.e.state === 'tired' ? '<b>チャンス</b>胸のコアを撃て！ 2倍効く' : Enemies.list.some((e) => e.kind === 'rex' && e.state === 'dizzy') ? '<b>チャンス</b>ティラノが目を回した！ 2倍効く' : Math.max(Math.abs(Player.p[0]), Math.abs(Player.p[2])) > ISLAND + 25 ? '<b>海の上</b>敵は陸にいる。引き返そう' : this.low > 0 && Cells.energy <= CELL.low && !Cells.spare ? '<b>残りわずか</b>青い光の柱の電池で、ビームを補充しよう' : this.tip > 0 ? '<b>回復</b>救急箱は撃つか近づくと取れる' : this.noteT > 0 ? this.note : null; },
+  guide() { if (Course.on()) return Course.guide() || (this.noteT > 0 ? this.note : ''); return Boss.alive() && Boss.e.state === 'tired' ? '<b>チャンス</b>胸のコアを撃て！ 2倍効く' : Enemies.list.some((e) => e.kind === 'rex' && e.state === 'dizzy') ? '<b>チャンス</b>ティラノが目を回した！ 2倍効く' : Math.max(Math.abs(Player.p[0]), Math.abs(Player.p[2])) > ISLAND + 25 ? '<b>海の上</b>敵は陸にいる。引き返そう' : this.low > 0 && Cells.energy <= CELL.low && !Cells.spare ? '<b>残りわずか</b>青い光の柱の電池で、ビームを補充しよう' : this.tip > 0 ? '<b>回復</b>救急箱は撃つか近づくと取れる' : this.noteT > 0 ? this.note : null; },
   // 初めてのことを、1度だけ説明する
   tell(k, text) { if (this.seen[k]) return; this.seen[k] = true; this.noteT = 5; this.note = text; },
   // 車や壁を初めて狙った時に、どうなるかを知らせる
@@ -49,6 +51,7 @@ const Level = {
   },
 
   killed(e) {
+    if (Course.on()) return;                           // 空のコースは、ゴールすると次へ進む
     if (this.c.boss) { if (e.kind === 'boss') this.winT = 2.6; return; }
     if (++this.got >= this.c.quota) this.up();
   },
@@ -56,10 +59,10 @@ const Level = {
   up() {
     this.set(this.n + 1);
     if (this.n > +store.get('bestLevel', 0)) store.set('bestLevel', this.n);
-    if (World.sceneFor(this.n) !== World.scene) Game.trip = 1; else Enemies.fit();
+    if (World.sceneFor(this.n) !== World.scene || Course.on()) Game.trip = 1; else Enemies.fit();
     Game.heal(30); Cells.add(40); Sound.levelUp();
     const go = Game.trip > 0 ? SCENES[World.sceneFor(this.n)].name + 'へ！ ' : '';
-    Game.banner('LEVEL ' + this.n, go + (this.c.boss ? Boss.name() + 'が来る！ 倒せば次のレベルへ' : (wild(this.n) && DINO_NEWS[this.n]) || NEWS[this.n] || '敵がさらに強くなった！'));
+    Game.banner('LEVEL ' + this.n, Course.on() ? '次の空のコースへ！ 追っ手が増える' : go + (this.c.boss ? Boss.name() + 'が来る！ 倒せば次のレベルへ' : (wild(this.n) && DINO_NEWS[this.n]) || (World.sceneFor(this.n) === 'night' && NIGHT_NEWS[this.n]) || NEWS[this.n] || '敵がさらに強くなった！'));
   },
 
   tick(dt) {
