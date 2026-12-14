@@ -386,6 +386,7 @@ const Enemies = {
       const ty = Q.yaw(e.yaw), q = fly ? e.q : Q.mul(ty, [Math.sin(tilt / 2), 0, 0, Math.cos(tilt / 2)]);          // 向き × 前後の傾き
       const o = fly ? e.p : [e.p[0], e.p[1] + (0.85 * sq + hop) * s, e.p[2]];
       const { part, seg } = this.rig(o, q, s, sq);
+      if (thin) { const g = e.state === 'burst' ? 1 : e.state === 'chase' ? clamp(Math.hypot(...(e.gv || [0, 0])) / 14, 0.05, 1) : 0.05; e.glide = fly ? 0 : lerp(e.glide || 0.05, g, 0.15); }
       const white = e.flash > 0 || (fuse && Math.sin(e.t * 45) > 0);
       Looks[e.kind](e, { part, seg, sw, fly, angry, aim, dizzy, t: time, body: white ? C.white : KINDS[e.kind].color, mat: e.flash > 0 ? 5 : 0 });
       if (thin && !fly) {                                                                      // 赤い目の残像

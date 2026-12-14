@@ -84,8 +84,8 @@ const Looks = {
 
   // サイボーグ：黒く細長い体、白い仮面、赤く光る目、腕の先は刃
   cyborg(e, { part, seg, fly, mat, t }) {
-    const s = e.state, run = s === 'burst', still = s === 'chase', down = s === 'tired', white = e.flash > 0, col = white ? C.white : BLACK;
-    const k = down ? 0.5 : run ? 0.42 : s === 'cut' ? 0.3 : s === 'slash' || s === 'crouch' ? 0.22 : 0.1, lean = -k, low = down ? 0.3 : s === 'slash' || s === 'crouch' ? 0.16 : 0;                  // 前かがみの深さ
+    const s = e.state, run = s === 'burst' && !e.glide, still = s === 'chase', down = s === 'tired', white = e.flash > 0, col = white ? C.white : BLACK;
+    const k = down ? 0.5 : run ? 0.42 : e.glide && (still || s === 'burst') ? 0.12 + 0.16 * e.glide : s === 'cut' ? 0.3 : s === 'slash' || s === 'crouch' ? 0.22 : 0.1, lean = -k, low = down ? 0.3 : s === 'slash' || s === 'crouch' ? 0.16 : 0;                  // 前かがみの深さ
     const hip = [0, 0.06 - low, 0.04], neck = [0, 0.8 - low - k * 0.35, lean], tw = still ? (Math.sin(t * 1.7 + e.step) > 0.93 ? 0.12 : 0) : 0;                    // 時々、首がカクッと傾く
     seg(hip, [0, 0.42 - low, lean * 0.35], 0.07, col, mat); seg([0, 0.4 - low, lean * 0.35], neck, 0.15, col, mat); part(0, neck[1] - 0.12, neck[2] + 0.03, 0.27, 0.08, 0.11, col, mat);
     part(0, neck[1] - 0.2, neck[2] - 0.13, 0.05, 0.1, 0.03, BLOOD, 5); for (let i = 0; i < 3; i++) part(0, 0.3 - low + i * 0.14, lean * (0.3 + i * 0.2) + 0.17, 0.03, 0.04, 0.05, BLOOD, 5);   // 胸と背骨の光
@@ -98,9 +98,10 @@ const Looks = {
       if (run) { el = [i * 0.4, sh[1] - 0.1, sh[2] + 0.36]; ha = [i * 0.42, sh[1] - 0.12, sh[2] + 0.75]; tip = [i * 0.5, sh[1] + 0.1, sh[2] + 1.45]; }
       else if (s === 'slash') { el = [i * 0.5, sh[1] + 0.25, sh[2] + 0.1]; ha = [i * 0.42, sh[1] + 0.62, sh[2] + 0.1]; tip = [i * 0.2, sh[1] + 1.25, sh[2] - 0.15]; }
       else if (s === 'cut') { el = [i * (0.5 - cut * 0.3), sh[1] + 0.2 - cut * 0.3, sh[2] - 0.3]; ha = [i * (0.45 - cut * 0.5), sh[1] + 0.4 - cut * 0.8, sh[2] - 0.6]; tip = [i * (0.4 - cut * 1.1), sh[1] + 0.8 - cut * 1.6, sh[2] - 1.1]; }
-      else { const b = Math.sin(t * 2 + i) * 0.02; el = [i * 0.42, sh[1] - 0.4 + b, sh[2] + 0.1]; ha = [i * 0.4, sh[1] - 0.78 + b, sh[2] - 0.12]; tip = [i * 0.38, Math.max(-0.8, sh[1] - 1.42), sh[2] - 0.42]; }
+      else { const b = (e.glide ? 0 : Math.sin(t * 2 + i) * 0.02), g = (e.glide || 0) * 0.35; el = [i * 0.42, sh[1] - 0.4 + b, sh[2] + 0.1]; ha = [i * 0.4, sh[1] - 0.78 + b, sh[2] - 0.12 + g]; tip = [i * 0.38, Math.max(-0.8, sh[1] - 1.42), sh[2] - 0.42 + g * 2.6]; }
       seg(sh, el, 0.045, col, mat); seg(el, ha, 0.04, C.metal); seg(ha, tip, 0.026, white ? C.white : BONE, 0, 0.075); part(...el, 0.06, 0.06, 0.06, BLOOD, 5);
       const hx = i * 0.12, kn = run ? [hx, -0.28, -0.3 * st - 0.1] : [i * 0.16, -0.36 - low * 0.4, -0.2 - low], ft = run ? [hx, -0.6 + Math.max(0, st) * 0.3, 0.62 * -st + 0.15] : [i * 0.17, -0.8, 0.06 + (s === 'cut' ? i * 0.3 : 0)];
+      if (e.glide && (still || s === 'burst')) { kn[0] = i * 0.1; kn[1] = -0.34; kn[2] = 0.02; ft[0] = i * 0.09; ft[1] = -0.74; ft[2] = 0.12 + e.glide * 0.2; }                 // 滑る時は、足をそろえて動かさない
       seg([hx, hip[1], hip[2]], kn, 0.06, col, mat); seg(kn, ft, 0.04, C.metal); part(ft[0], ft[1], ft[2] - 0.08, 0.05, 0.04, 0.14, col, mat);
     }
   },

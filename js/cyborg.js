@@ -1,9 +1,9 @@
 'use strict';
-// サイボーグ。細身の強敵。じっと見つめて止まり、次の瞬間には一気に間合いを詰めてくる。
+// サイボーグ。細身の強敵。足を動かさず、こちらを見つめたまま音もなく滑ってくる。目を離すと速くなる。
 // ちょん押しのビームは横っ跳びでかわす（続けてはかわせない）。溜めビームと急降下はかわせない。斬った後は隙ができる。
 const CYBORG = {
-  speed: 38, time: 0.2,           // 一気に詰める速さ m/s と、その長さ（秒）
-  pause: 0.3,                     // 止まって見つめる時間（秒）
+  speed: 11, unseen: 1.5,         // 滑る速さ m/s と、見られていない時の倍率
+  slip: 48,                       // 横っ跳びの出だしの速さ m/s
   reach: 2.9,                     // 刃の届く距離 m
   dodge: 3,                       // 一度かわしてから、次にかわせるまで（秒）
   fear: 30,                       // この距離より近いと画面のふちが暗くなる m
@@ -13,7 +13,17 @@ const BLACK = [0.10, 0.10, 0.15], BONE = [0.93, 0.91, 0.86], BLOOD = [0.95, 0.10
 const Cyborg = {
   dread: 0, beatT: 0,
 
-  burst(e, yaw, time = CYBORG.time) { e.dir = yaw; e.bt = time; e.state = 'burst'; e.t = 0; Sound.burst(0.22 * Enemies.near(e), 900, 3200, 0.12); },
+  burst(e, yaw, time) { e.dir = yaw; e.bt = time; e.state = 'burst'; e.t = 0; Sound.burst(0.15 * Enemies.near(e), 900, 3200, 0.12); },
+
+  // ゆるい弧を描いて滑る。刃が届く所では、まわりを回りながら隙をうかがう
+  glide(e, face, flat, dt) {
+    const c = Game.cam, seen = c && (e.p[0] - c.eye[0]) * c.fwd[0] + (e.p[2] - c.eye[2]) * c.fwd[2] > 0.5 * flat;
+    const sp = (CYBORG.speed + Math.min(5, Level.n * 0.4)) * (seen ? 1 : CYBORG.unseen), wait = e.cool > 0 && flat < 10;
+    if (!e.side) e.side = Math.random() < 0.5 ? -1 : 1;
+    const a = wait ? face + e.side * (1.57 - clamp((flat - 6.5) * 0.3, -0.8, 0.8)) : face + Math.sin(Game.time * 1.1 + e.step) * clamp(flat / 30, 0, 0.6), v = e.gv || [0, 0], k = 1 - Math.exp(-3.5 * dt), f = wait ? 0.55 : 1;
+    e.gv = [lerp(v[0], -Math.sin(a) * sp * f, k), lerp(v[1], -Math.cos(a) * sp * f, k)];
+    if (!Enemies.walk(e, e.gv[0] * dt, e.gv[1] * dt)) { e.side = -e.side; e.gv = e.gv.map((x) => x * 0.9); }
+  },
 
   think(e, d, flat, face, sees, dt) {
     const L = Level.c, turn = (r) => { e.yaw += Math.atan2(Math.sin(face - e.yaw), Math.cos(face - e.yaw)) * (1 - Math.exp(-r * dt)); }, to = (s) => { e.state = s; e.t = 0; };
@@ -22,16 +32,13 @@ const Cyborg = {
       turn(16);
       if (Game.dead) return;
       if (!sees && flat > L.sight * 1.4) { to('walk'); return; }
-      if (Math.abs(d[1]) > 2.5) { if (e.cool <= 0 && flat < 48) to('crouch'); else if (flat > 12 && e.t > CYBORG.pause) this.burst(e, face); return; }   // 高い所へも跳んで追う
-      if (flat < 7.5 && e.cool <= 0 && Enemies.calm <= 0) { Enemies.calm = L.gap; to('slash'); Sound.blade(0.4 + 0.6 * Enemies.near(e)); return; }
-      if (e.t < (e.wait || CYBORG.pause)) return;
-      e.wait = CYBORG.pause * (0.6 + Math.random() * 0.9); e.side = -(e.side || 1);
-      if (flat > 7) this.burst(e, face + e.side * (flat > 14 ? 0.55 : 0.8));                    // ジグザグに詰める
-      else this.burst(e, face + e.side * 1.6, 0.13);                                          // 近くでは横へ回り込む
-    } else if (e.state === 'burst') {
-      turn(20); e.step += dt * 30;
-      const ok = Enemies.walk(e, -Math.sin(e.dir) * CYBORG.speed * dt, -Math.cos(e.dir) * CYBORG.speed * dt);
-      if (!ok || e.t > e.bt || (flat < 3 && e.cool <= 0)) to('chase');
+      if (Math.abs(d[1]) > 2.5) { if (e.cool <= 0 && flat < 48) to('crouch'); else if (flat > 6) this.glide(e, face, flat, dt); return; }   // 高い所へも跳んで追う
+      if (flat < 7.5 && e.cool <= 0 && Enemies.calm <= 0) { Enemies.calm = L.gap; e.gv = [0, 0]; to('slash'); Sound.blade(0.4 + 0.6 * Enemies.near(e)); return; }
+      this.glide(e, face, flat, dt);
+    } else if (e.state === 'burst') {                   // 横や後ろへ、姿勢を変えずにスッとずれる
+      turn(20);
+      const sp = CYBORG.slip * (1 - 0.75 * e.t / e.bt), ok = Enemies.walk(e, -Math.sin(e.dir) * sp * dt, -Math.cos(e.dir) * sp * dt);
+      if (!ok || e.t > e.bt) { e.gv = [0, 0]; to('chase'); }
     } else if (e.state === 'slash') {                   // 刃を振りかぶる
       turn(12);
       if (e.t > Math.max(0.32, L.windup * 1.1)) { e.struck = false; to('cut'); Sound.whoosh(0.9 * Enemies.near(e)); }
