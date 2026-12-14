@@ -151,7 +151,7 @@ const Game = {
       this.acc -= H; this.time += H;
       Player.step(H, input); Beam.input(H, input);
       input.jumpPressed = input.dashPressed = input.hitPressed = input.beamPressed = false;
-      if (this.tick++ & 1) { Ride.step(H * 2); Props.step(H * 2); Wreck.step(H * 2); Enemies.step(H * 2); Beam.step(H * 2); Shots.step(H * 2); Attacks.step(H * 2); Items.step(H * 2); Cells.step(H * 2); Level.tick(H * 2); }
+      if (this.tick++ & 1) { Ride.step(H * 2); Props.step(H * 2); Wreck.step(H * 2); Enemies.step(H * 2); River.step(H * 2); Beam.step(H * 2); Shots.step(H * 2); Attacks.step(H * 2); Items.step(H * 2); Cells.step(H * 2); Level.tick(H * 2); }
     }
     for (const p of this.parts) {
       p.t += dt; const d = Math.exp(-3 * dt);
@@ -183,7 +183,7 @@ const Game = {
     const cp = Math.cos(pitch); let fwd = [-Math.sin(yaw) * cp, Math.sin(pitch), -Math.cos(yaw) * cp];
     const r0 = [Math.cos(yaw), 0, -Math.sin(yaw)], u0 = V.cross(r0, fwd), c = Math.cos(roll), s = Math.sin(roll);
     let right = r0.map((x, i) => x * c + u0[i] * s), up_ = u0.map((x, i) => x * c - r0[i] * s); let up = up_;
-    let eye = [at[0] + wob(1.3) * sh * 0.1, at[1] + 0.72 + (Ride.kind ? Ride.stats().lift : 0) + P.eye + bob - this.dip * (still ? 0.2 : 1) - P.charge * (still ? 0.12 : 0.5) - (this.dead ? Math.min(1, this.deadT * 1.6) * 1.1 : 0) + wob(0.6) * sh * 0.15, at[2]];
+    let eye = [at[0] + wob(1.3) * sh * 0.1, at[1] + 0.72 + (Ride.kind ? Ride.stats().lift : 0) + P.eye + bob - River.sink * 0.45 - this.dip * (still ? 0.2 : 1) - P.charge * (still ? 0.12 : 0.5) - (this.dead ? Math.min(1, this.deadT * 1.6) * 1.1 : 0) + wob(0.6) * sh * 0.15, at[2]];
 
     let fov = this.fov * Math.PI / 180;
     if (Touch.on) fov = Math.min(fov, 2 * Math.atan(Math.tan((this.fov + 26) * Math.PI / 360) / Math.max(1, innerWidth / innerHeight)));   // 横長の画面で広がりすぎないように
@@ -263,7 +263,7 @@ const Game = {
     if (L.hidden = !s) this.locked = null;
     else {                                             // ロックオンの枠を敵に重ねる
       L.classList.toggle('item', !!e.item); L.classList.toggle('thing', !!(e.car || e.spot)); if (e.car || e.spot) Level.found(e);
-      const size = Math.max(34, (e.kind === 'boss' ? 1.2 : e.kind === 'rex' ? 0.6 : 2.3) * (e.s || 1.5) / s.z / this.cam.ty * innerHeight / 2);
+      const size = Math.max(34, (e.kind === 'boss' ? 1.2 : e.kind === 'rex' ? 0.9 : 2.3) * (e.s || 1.5) / s.z / this.cam.ty * innerHeight / 2);
       L.style.transform = `translate(${(s.x + 1) / 2 * innerWidth}px, ${(1 - s.y) / 2 * innerHeight}px)`;
       L.style.setProperty('--s', size + 'px');
       if (this.locked !== e) { this.locked = e; L.firstElementChild.getAnimations().forEach((a) => { a.cancel(); a.play(); }); }

@@ -1,17 +1,19 @@
 'use strict';
 // 恐竜。森と渓谷に出る。
 //   raptor: 小さくて速い。群れでまわりを回り、低く構えてから飛びかかる
-//   rex   : 高さ約25mのティラノサウルス。足もとは踏みつけ、前は噛みつき、離れると突進。木を踏み倒して進む。
+//   rex   : 高さ約15mのティラノサウルス。走るのも速い。足もとは踏みつけ、前は噛みつき、離れると突進。木を踏み倒して進む。
 //           突進が壁にぶつかると瓦礫が落ちて目を回し、その間はダメージが2倍
 const DINO = {
   raptorSpeed: 1.25, pounce: 23, pounceFrom: 11,   // 走る速さ（レベルの速さの何倍か）、飛びかかる速さ m/s、飛びかかる距離 m
-  charge: 25, chargeTime: 2.6,                     // ティラノの突進の速さ m/s と長さ（秒）
-  stun: 3.4,                                       // 壁にぶつかって目を回す秒数
+  size: 9.3,                                       // ティラノの大きさ
+  run: 14, runUp: 0.8, runMax: 24,                 // ティラノの走る速さ m/s、1レベルごとの増え方、上限
+  charge: 40, chargeTime: 1.7,                     // ティラノの突進の速さ m/s と長さ（秒）
+  stun: 3,                                       // 壁にぶつかって目を回す秒数
 };
 const CREAM = [0.95, 0.86, 0.66], MOUTH = [0.72, 0.16, 0.20];
 Object.assign(KINDS, {
   raptor: { color: [0.38, 0.60, 0.92], size: () => 1.45 + Math.random() * 0.2, speed: 1, windup: 1, damage: 1.1 },
-  rex: { color: [0.74, 0.54, 0.22], size: () => 15.5, speed: 1, windup: 1, damage: 2 },
+  rex: { color: [0.74, 0.54, 0.22], size: () => DINO.size, speed: 1, windup: 1, damage: 2 },
 });
 
 const Dino = {
@@ -53,16 +55,17 @@ const Dino = {
     } else to('chase');
   },
 
-  // ---- ティラノサウルス（高さ 約25m）----
+  // ---- ティラノサウルス（高さ 約15m）----
   // 起きているティラノ。体力の表示やカメラの引きに使う
   big() { return Enemies.list.find((e) => e.kind === 'rex' && Enemies.alive(e) && e.state !== 'walk') || null; },
+  windup: () => Math.max(0.55, 0.85 - Level.n * 0.025),    // 攻撃の溜め（秒）
   hp: () => 14 + Math.floor(Math.max(0, Level.n - 4) / 2),
 
   // 巨体が立てる所か。低い岩や木は踏み越え、崖・ビル・太い木には入れない。立てるなら足もとの高さ、だめなら null
   stand(x, z) {
     if (Math.max(Math.abs(x), Math.abs(z)) > ISLAND - 4) return null;
-    const y = World.floorBelow(x, 3, z), r = 4.5;
-    return World.query(x - r, y + 3.2, z - r, x + r, y + 15, z + r).some((b) => b.hx > 1.4 || b.hz > 1.4) ? null : y;
+    const y = World.floorBelow(x, 3, z), r = 2.9;
+    return World.query(x - r, y + 2.6, z - r, x + r, y + 9, z + r).some((b) => b.hx > 1.4 || b.hz > 1.4) ? null : y;
   },
   place(e, fall) {
     const P = Player.p, hp = e.kind === 'rex' && e.state !== 'gone' && e.hp > 0 ? e.hp : 0;        // 遠くから追いかけ直す時は、体力を引き継ぐ
@@ -78,7 +81,7 @@ const Dino = {
   },
 
   // 足もとの木やサボテンを踏み倒す
-  trample(e, r = 6) {
+  trample(e, r = 4.2) {
     const [x, y, z] = e.p; let n = 0;
     for (const b of World.query(x - r, y + 0.5, z - r, x + r, y + 14, z + r).slice()) {
       if (b.hx > 1.4 || b.hz > 1.4 || b.y1 - b.y0 < 2 || b.mat === MAT.BUILDING || n > 3) continue;
@@ -98,10 +101,10 @@ const Dino = {
   stride(e, yaw, sp, dt) {
     const x = e.p[0] - Math.sin(yaw) * sp * dt, z = e.p[2] - Math.cos(yaw) * sp * dt, y = this.stand(x, z), was = Math.floor(e.step / Math.PI);
     if (y === null && this.stand(e.p[0], e.p[2]) !== null) return false;
-    e.p = [x, damp(e.p[1], y ?? e.p[1], 8, dt), z]; e.step += sp * dt * 0.28;
+    e.p = [x, damp(e.p[1], y ?? e.p[1], 8, dt), z]; e.step += sp * dt * 0.37;
     if (Math.floor(e.step / Math.PI) !== was) {           // 地響き
-      const n = clamp(1 - Math.hypot(x - Player.p[0], z - Player.p[2]) / 110, 0, 1), side = was & 1 ? 4.2 : -4.2, f = [x + Math.cos(e.yaw) * side, y ?? 0, z - Math.sin(e.yaw) * side];
-      Sound.thud(0.8 * n); Game.addShake(0.35 * n * n); Game.dust(f, 10, 8); Props.blast(...f, 6, 7);
+      const n = clamp(1 - Math.hypot(x - Player.p[0], z - Player.p[2]) / 110, 0, 1), side = was & 1 ? 2.5 : -2.5, f = [x + Math.cos(e.yaw) * side, y ?? 0, z - Math.sin(e.yaw) * side];
+      Sound.thud(0.55 * n); Game.addShake(0.2 * n * n); Game.dust(f, 7, 7); Props.blast(...f, 4, 7);
     }
     this.trample(e);
     return true;
@@ -109,7 +112,7 @@ const Dino = {
 
   // 進める向きをさがす。まっすぐがだめなら、左右にだんだん広げる
   way(e, face) {
-    for (const a of [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2.2, -2.2]) { const b = face + a * (e.side || 1); if ([4, 9].every((r) => this.stand(e.p[0] - Math.sin(b) * r, e.p[2] - Math.cos(b) * r) !== null)) { if (a) e.side = Math.sign(a * (e.side || 1)); return b; } }
+    for (const a of [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2.2, -2.2]) { const b = face + a * (e.side || 1); if ([3, 8].every((r) => this.stand(e.p[0] - Math.sin(b) * r, e.p[2] - Math.cos(b) * r) !== null)) { if (a) e.side = Math.sign(a * (e.side || 1)); return b; } }
     return face;
   },
 
@@ -117,12 +120,12 @@ const Dino = {
     const P = Player, L = Level.c, d = [P.p[0] - e.p[0], P.p[1] - P.hh - e.p[1], P.p[2] - e.p[2]], flat = Math.hypot(d[0], d[2]), face = Math.atan2(-d[0], -d[2]);
     const f = [-Math.sin(e.yaw), -Math.cos(e.yaw)], ahead = (d[0] * f[0] + d[2] * f[1]) / (flat || 1), dmg = L.damage * KINDS.rex.damage, near = clamp(1 - flat / 110, 0, 1);
     const to = (s) => { e.state = s; e.t = 0; }, turn = (r, a = face) => { e.yaw += Math.atan2(Math.sin(a - e.yaw), Math.cos(a - e.yaw)) * (1 - Math.exp(-r * dt)); };
-    if (flat > 200) { this.place(e, true); return; }
+    if (flat > 160) { this.place(e, true); return; }
     if (e.air) {                                          // 空から降ってくる
       const y = World.floorBelow(e.p[0], 3, e.p[2]);
       e.v[1] -= GRAVITY * dt; e.p[1] += e.v[1] * dt;
       if (e.p[1] > y) return;
-      e.p[1] = y; e.v[1] = 0; e.air = false; e.squash = 0.6; this.trample(e, 10); Game.crack(e.p, 14); Game.dust(e.p, 40, 18); Sound.thud(1); Game.addShake(0.3 + 0.6 * near); Game.sfx('ズズゥゥン!!', 2); Props.blast(...e.p, 14, 16);
+      e.p[1] = y; e.v[1] = 0; e.air = false; e.squash = 0.6; this.trample(e, 7); Game.crack(e.p, 10); Game.dust(e.p, 40, 18); Sound.thud(1); Game.addShake(0.3 + 0.6 * near); Game.sfx('ズズゥゥン!!', 2); Props.blast(...e.p, 14, 16);
     }
     if (Game.dead && e.state !== 'charge') { e.mark = null; if (e.state !== 'walk') to('walk'); }
 
@@ -130,50 +133,50 @@ const Dino = {
       const c = Attacks.ahead(T, 0.45), x = c[0] - e.p[0], z = c[2] - e.p[2], l = Math.hypot(x, z) || 1, k = clamp(l, lo, hi) / l, q = [e.p[0] + x * k, 0, e.p[2] + z * k];
       q[1] = World.floorBelow(q[0], c[1] + 1, q[2]); return q;
     };
-    const T = Math.max(0.85, 1.25 - Level.n * 0.03);       // 攻撃の溜め（秒）
+    const T = this.windup();
 
     if (e.state === 'walk') {
       if (!Game.dead && flat < Math.max(80, L.sight) && Enemies.calm <= 0) { to('roar'); Sound.rex(0.5 + 0.5 * near); Game.sfx('グオオオオッ!!', 2); return; }
       const w = this.way(e, e.yaw); turn(1, w); this.stride(e, e.yaw, 4, dt);
-    } else if (e.state === 'roar') { turn(2); Game.addShake(0.9 * dt * near); if (e.t > 2) { e.cool = 0.4; to('chase'); }
+    } else if (e.state === 'roar') { turn(2); Game.addShake(0.9 * dt * near); if (e.t > 1.4) { e.cool = 0.2; to('chase'); }
     } else if (e.state === 'chase') {
-      if (e.cool <= 0 && flat < 12 && d[1] < 12) { e.foot = d[0] * Math.cos(e.yaw) - d[2] * Math.sin(e.yaw) > 0 ? 1 : -1; e.mark = { p: aim(T, 4, 9), r: 6, T }; to('stomp'); Sound.whoosh(0.6); return; }
-      if (e.cool <= 0 && flat >= 10 && flat < 22 && ahead > 0.6 && d[1] < 18) { e.mark = { p: aim(T, 12, 18), r: 6, T }; to('rear'); Sound.rex(0.3); return; }
-      if (e.cool <= 0 && flat > 24 && flat < 80 && ahead > 0.92 && d[1] < 8) { to('paw'); Sound.rex(0.4 + 0.4 * near); return; }
-      const w = this.way(e, face); turn(flat < 22 ? 2.2 : 1.6, flat < 14 ? face : w);
-      if (flat > 14) this.stride(e, e.yaw, Math.max(9, L.chase), dt);
+      if (e.cool <= 0 && flat < 7.5 && d[1] < 7) { e.foot = d[0] * Math.cos(e.yaw) - d[2] * Math.sin(e.yaw) > 0 ? 1 : -1; e.mark = { p: aim(T, 2.5, 5.5), r: 4.5, T }; to('stomp'); Sound.whoosh(0.6); return; }
+      if (e.cool <= 0 && flat >= 6 && flat < 15 && ahead > 0.6 && d[1] < 11) { e.mark = { p: aim(T, 7, 11.5), r: 4.5, T }; to('rear'); Sound.rex(0.3); return; }
+      if (e.cool <= 0 && flat > 18 && flat < 70 && ahead > 0.92 && d[1] < 6) { to('paw'); Sound.rex(0.4 + 0.4 * near); return; }
+      const w = this.way(e, face); turn(3.6, flat < 9 ? face : w);
+      if (flat > 8.5) this.stride(e, e.yaw, Math.min(DINO.runMax, DINO.run + Level.n * DINO.runUp) * (flat > 35 ? 1.25 : 1) * (e.wet ? 0.6 : 1), dt);
     } else if (e.state === 'stomp') {                     // 片足を上げて踏みつける
-      if (e.mark && e.t < T * 0.5) e.mark.p = aim(T - e.t, 4, 9);
+      if (e.mark && e.t < T * 0.5) e.mark.p = aim(T - e.t, 2.5, 5.5);
       if (e.mark && e.t >= T) { const m = e.mark; e.mark = null; Attacks.boom(m.p, m.r, dmg * 0.9, { ground: true }); Game.addShake(0.4); Game.sfx('ズシィィン!!', 1.7); }
-      if (e.t > T + 0.8) { e.cool = 0.9 + Math.random() * 0.8; to('chase'); }
+      if (e.t > T + 0.55) { e.cool = 0.5 + Math.random() * 0.6; to('chase'); }
     } else if (e.state === 'rear') {                      // 頭を引いてから、地面ごと噛みつく
-      if (e.t < T * 0.55) { e.mark.p = aim(T - e.t, 12, 18); turn(5, Math.atan2(e.p[0] - e.mark.p[0], e.p[2] - e.mark.p[2])); }
+      if (e.t < T * 0.55) { e.mark.p = aim(T - e.t, 7, 11.5); turn(8, Math.atan2(e.p[0] - e.mark.p[0], e.p[2] - e.mark.p[2])); }
       if (e.t >= T) {
-        const m = e.mark, x = P.p[0] - m.p[0], z = P.p[2] - m.p[2], h = P.p[1] - P.hh - m.p[1]; e.mark = null; e.low = clamp(1 - m.p[1] / 14, 0, 1); to('bite');
+        const m = e.mark, x = P.p[0] - m.p[0], z = P.p[2] - m.p[2], h = P.p[1] - P.hh - m.p[1]; e.mark = null; e.low = clamp(1 - m.p[1] / 8.5, 0, 1); to('bite');
         Game.crack(m.p, 5); Game.dust(m.p, 26, 14); Sound.clank(); Sound.thud(near); Game.addShake(0.5 * near); Game.sfx('ガブゥッ!!', 1.8); Props.blast(...m.p, 7, 14);
         if (Math.hypot(x, z) < m.r && h < 6 && h > -3) Game.hurt(dmg, [f[0] * 20, 14, f[1] * 20]);
       }
-    } else if (e.state === 'bite') { if (e.t > 1.2) { e.cool = 0.9 + Math.random(); to('chase'); }
+    } else if (e.state === 'bite') { if (e.t > 0.85) { e.cool = 0.5 + Math.random() * 0.7; to('chase'); }
     } else if (e.state === 'paw') {                       // 地面を蹴って突進の構え
-      if (e.t < 0.9) turn(4);
+      if (e.t < 0.55) turn(8);
       if (Math.floor(e.t * 4) !== Math.floor((e.t - dt) * 4)) { Game.dust(e.p, 10, 12); Sound.thud(0.4 * near); }
-      if (e.t > 1.25) { e.struck = false; to('charge'); Sound.whoosh(1); }
+      if (e.t > 0.8) { e.struck = false; to('charge'); Sound.whoosh(1); }
     } else if (e.state === 'charge') {                    // 突進。あまり曲がれない
-      turn(0.35);
+      turn(0.5);
       const side = d[0] * f[1] - d[2] * f[0], fore = d[0] * f[0] + d[2] * f[1];
-      if (!e.struck && Math.abs(side) < 4.8 && fore > -5 && fore < 15 && d[1] < 10) { e.struck = true; Game.hurt(dmg, [f[0] * 26, 18, f[1] * 26]); }
-      for (const o of Enemies.list) if (o !== e && Enemies.alive(o) && o.kind !== 'boss' && o.p[1] < e.p[1] + 9 && Math.hypot(o.p[0] - e.p[0] - f[0] * 5, o.p[2] - e.p[2] - f[1] * 5) < 7) Enemies.hit(o, [f[0] * 34, 22, f[1] * 34], 3);   // ほかの敵もはね飛ばす
-      Props.blast(e.p[0] + f[0] * 5, e.p[1] + 1, e.p[2] + f[1] * 5, 7, 18);
-      const h = [e.p[0] + f[0] * 12, e.p[2] + f[1] * 12], wall = World.query(h[0] - 1.5, e.p[1] + 4, h[1] - 1.5, h[0] + 1.5, e.p[1] + 14, h[1] + 1.5).find((b) => b.hx > 1.4 || b.hz > 1.4), ok = !wall && this.stride(e, e.yaw, DINO.charge, dt);
+      if (!e.struck && Math.abs(side) < 3.4 && fore > -3 && fore < 9 && d[1] < 7) { e.struck = true; Game.hurt(dmg, [f[0] * 26, 18, f[1] * 26]); }
+      for (const o of Enemies.list) if (o !== e && Enemies.alive(o) && o.kind !== 'boss' && o.p[1] < e.p[1] + 6 && Math.hypot(o.p[0] - e.p[0] - f[0] * 3, o.p[2] - e.p[2] - f[1] * 3) < 5) Enemies.hit(o, [f[0] * 34, 22, f[1] * 34], 3);   // ほかの敵もはね飛ばす
+      Props.blast(e.p[0] + f[0] * 3, e.p[1] + 1, e.p[2] + f[1] * 3, 5, 18);
+      const h = [e.p[0] + f[0] * 7.5, e.p[2] + f[1] * 7.5], wall = World.query(h[0] - 1, e.p[1] + 2.8, h[1] - 1, h[0] + 1, e.p[1] + 9, h[1] + 1).find((b) => b.hx > 1.4 || b.hz > 1.4), ok = !wall && this.stride(e, e.yaw, DINO.charge * (e.wet ? 0.6 : 1), dt);
       if (wall || (!ok && Math.max(Math.abs(e.p[0]), Math.abs(e.p[2])) < ISLAND - 8)) this.crash(e, f, near);
-      else if (!ok || e.t > DINO.chargeTime) { e.cool = 1.2 + Math.random(); to('chase'); }
-    } else if (e.state === 'dizzy') { if (e.t > DINO.stun) { e.cool = 0.8; to('chase'); } } else to('chase');
+      else if (!ok || e.t > DINO.chargeTime) { e.cool = 0.8 + Math.random() * 0.8; to('chase'); }
+    } else if (e.state === 'dizzy') { if (e.t > DINO.stun) { e.cool = 0.5; to('chase'); } } else to('chase');
   },
 
   // 壁に激突。瓦礫が落ち、自分も傷ついて目を回す
   crash(e, f, near) {
     e.state = 'dizzy'; e.t = 0; e.squash = 0.5;
-    found: for (const y of [12, 8, 5, 3]) for (const n of [6, 8, 10, 12, 14]) if (Wreck.smash([e.p[0] + f[0] * n, e.p[1] + y, e.p[2] + f[1] * n], [f[0], 0, f[1]], 1)) break found;
+    found: for (const y of [8, 5, 3]) for (const n of [4, 5.5, 7, 8.5, 10]) if (Wreck.smash([e.p[0] + f[0] * n, e.p[1] + y, e.p[2] + f[1] * n], [f[0], 0, f[1]], 1)) break found;
     Sound.thud(1); Game.addShake(0.3 + 0.5 * near); Game.sfx('ゴチーン!!', 2);
     e.inv = 0; Enemies.hit(e, [-f[0] * 20, 10, -f[1] * 20], 1);
   },
@@ -190,16 +193,16 @@ const Dino = {
   touch(e) {
     const P = Player, c = Math.cos(e.yaw), s = Math.sin(e.yaw), x = P.p[0] - e.p[0], z = P.p[2] - e.p[2], lx = x * c - z * s, lz = x * s + z * c, feet = P.p[1] - P.hh - e.p[1];
     if (e.air || (Game.inv > 0.35 && P.dashT <= 0 && !P.slamming)) return;
-    const low = e.state === 'dizzy' || e.state === 'bite', top = lz < -6 ? (low ? 15 : 26) : 21, n = V.norm([-x, 0, -z]), over = Math.abs(lx) < 5 && lz > -15 && lz < 12;
-    if (over && P.v[1] < -3 && feet < top + 1 && feet > top - 6) {
+    const low = e.state === 'dizzy' || e.state === 'bite', top = lz < -3.6 ? (low ? 9 : 15.6) : 12.6, n = V.norm([-x, 0, -z]), over = Math.abs(lx) < 3.2 && lz > -9 && lz < 7.5;
+    if (over && P.v[1] < -3 && feet < top + 1 && feet > top - 4) {
       const slam = P.slamming; if (Enemies.hit(e, [n[0] * 20, 16, n[2] * 20], slam ? 3 : 1)) { P.bounce(slam ? 28 : 22); Game.inv = Math.max(Game.inv, 0.4); Game.onStomp(); }
       return;
     }
-    if (P.dashT > 0 && feet < top && Math.hypot(x, z) < 7) { if (Enemies.hit(e, [n[0] * 20, 12, n[2] * 20], 2)) { P.shove([-n[0] * 16, 14, -n[2] * 16]); P.bounce(14); Game.inv = Math.max(Game.inv, 0.35); } return; }
-    if (feet < 8) for (const i of [-4.2, 4.2]) {
+    if (P.dashT > 0 && feet < top && Math.hypot(x, z) < 4.8) { if (Enemies.hit(e, [n[0] * 20, 12, n[2] * 20], 2)) { P.shove([-n[0] * 16, 14, -n[2] * 16]); P.bounce(14); Game.inv = Math.max(Game.inv, 0.35); } return; }
+    if (feet < 5) for (const i of [-2.5, 2.5]) {
       const a = P.p[0] - e.p[0] - c * i, b = P.p[2] - e.p[2] + s * i, l = Math.hypot(a, b);
-      if (l > 3.2 || l < 0.01) continue;
-      const m = Math.min(0.3, 3.2 - l), solids = P.near(1); P.moveAxis(0, a / l * m, solids); P.moveAxis(2, b / l * m, solids);
+      if (l > 2.1 || l < 0.01) continue;
+      const m = Math.min(0.3, 2.1 - l), solids = P.near(1); P.moveAxis(0, a / l * m, solids); P.moveAxis(2, b / l * m, solids);
     }
   },
 };
@@ -227,9 +230,9 @@ Object.assign(Looks, {
 
   // ティラノサウルス：大きな頭とあご、小さな手、太い足としっぽ。腰を軸に、上半身ごと前後へ傾く
   rex(e, { part: raw, seg: rawSeg, fly, body, mat, dizzy, t }) {
-    const s = e.state, T = Math.max(0.85, 1.25 - Level.n * 0.03), M = mat || 8, ease = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };       // 8 は、鳥瞰で主人公を隠す所だけ透ける材質
-    const roar = s === 'roar' ? Math.sin(clamp(e.t / 2, 0, 1) * Math.PI) : 0, drop = s === 'rear' ? ease((e.t - T + 0.18) / 0.18) : s === 'bite' ? 1 - ease((e.t - 0.55) / 0.6) : 0, bite = drop * (s === 'bite' ? e.low ?? 1 : 1), rear = s === 'rear' ? ease(e.t / 0.4) * (1 - drop) : 0;
-    const rush = s === 'charge' ? 1 : s === 'paw' ? ease(e.t / 0.5) : 0, want = fly ? 0 : dizzy ? 0.45 + Math.sin(t * 2.2) * 0.06 : bite * 0.75 + rush * 0.3 - roar * 0.28 - rear * 0.25 - (s === 'stomp' ? 0.1 : 0);
+    const s = e.state, T = Dino.windup(), M = mat || 8, ease = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };       // 8 は、鳥瞰で主人公を隠す所だけ透ける材質
+    const roar = s === 'roar' ? Math.sin(clamp(e.t / 1.4, 0, 1) * Math.PI) : 0, drop = s === 'rear' ? ease((e.t - T + 0.14) / 0.14) : s === 'bite' ? 1 - ease((e.t - 0.35) / 0.5) : 0, bite = drop * (s === 'bite' ? e.low ?? 1 : 1), rear = s === 'rear' ? ease(e.t / 0.25) * (1 - drop) : 0;
+    const rush = s === 'charge' ? 1 : s === 'paw' ? ease(e.t / 0.3) : 0, want = fly ? 0 : dizzy ? 0.45 + Math.sin(t * 2.2) * 0.06 : bite * 0.75 + rush * 0.3 - roar * 0.28 - rear * 0.25 - (s === 'stomp' ? 0.1 : 0);
     const a = e.bow = dizzy || s === 'chase' || s === 'walk' ? lerp(e.bow || 0, want, 0.15) : want, ca = Math.cos(a), sa = Math.sin(a), Y0 = 0.14, Z0 = 0.22;
     const rot = ([x, y, z], k = 1) => { const c = k === 1 ? ca : Math.cos(a * k), n = k === 1 ? sa : Math.sin(a * k); return [x, Y0 + (y - Y0) * c + (z - Z0) * n, Z0 - (y - Y0) * n + (z - Z0) * c]; }, spin = [-Math.sin(a / 2), 0, 0, Math.cos(a / 2)];
     const up = (x, y, z, hx, hy, hz, col, m = M) => { const p = rot([x, y, z]); raw(p[0], p[1], p[2], hx, hy, hz, col, m, spin); }, part = (x, y, z, hx, hy, hz, col, m = M) => raw(x, y, z, hx, hy, hz, col, m), seg = (p, q, w, col) => rawSeg(p, q, w, col, M), upSeg = (p, q, w, col) => seg(rot(p), rot(q), w, col);
@@ -252,7 +255,7 @@ Object.assign(Looks, {
       let kn = [x, -0.2, -0.04 - st * 0.18], an = [x, -0.55 + lift, 0.24 - st * 0.26], ft = [x, -0.78 + lift, 0.06 - st * 0.34];
       if (s === 'stomp' && i === e.foot) {                                                         // 踏みつける足は、狙った場所へ
         if (m) { const dx = (m[0] - e.p[0]) / e.s, dz = (m[2] - e.p[2]) / e.s, c = Math.cos(e.yaw), n = Math.sin(e.yaw); e.to = [clamp(dx * c - dz * n, -0.6, 0.6), clamp(dx * n + dz * c, -0.6, 0.6)]; }
-        const g = e.to || [x, 0], k = ease(e.t / (T * 0.6)), h = e.t > T ? 0 : k * 0.42 * (1 - ease((e.t - T + 0.12) / 0.12)), b = e.t > T + 0.4 ? 1 - ease((e.t - T - 0.4) / 0.4) : k;
+        const g = e.to || [x, 0], k = ease(e.t / (T * 0.6)), h = e.t > T ? 0 : k * 0.42 * (1 - ease((e.t - T + 0.12) / 0.12)), b = e.t > T + 0.25 ? 1 - ease((e.t - T - 0.25) / 0.3) : k;
         ft = [lerp(ft[0], g[0], b), -0.78 + h, lerp(ft[2], g[1] + 0.1, b)]; an = [ft[0], ft[1] + 0.22, ft[2] + 0.16]; kn = [(x + an[0]) / 2, Math.max(-0.2, an[1] * 0.4), (an[2] + 0.1) / 2 - 0.2];
       }
       seg([x, 0.12, 0.2], kn, 0.17, body); seg(kn, an, 0.09, body); seg(an, ft, 0.07, dark); part(ft[0], ft[1], ft[2] - 0.12, 0.13, 0.06, 0.2, dark); for (const j of [-1, 0, 1]) part(ft[0] + j * 0.08, ft[1] - 0.02, ft[2] - 0.34, 0.025, 0.035, 0.05, C.white);

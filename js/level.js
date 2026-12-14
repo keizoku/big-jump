@@ -39,6 +39,8 @@ const Level = {
   set(n) { this.n = n; this.c = this.rule(n); this.got = 0; this.bossT = this.c.boss ? 1.8 : 0; this.winT = 0; },
 
   guide() { return Boss.alive() && Boss.e.state === 'tired' ? '<b>チャンス</b>胸のコアを撃て！ 2倍効く' : Enemies.list.some((e) => e.kind === 'rex' && e.state === 'dizzy') ? '<b>チャンス</b>ティラノが目を回した！ 2倍効く' : Math.max(Math.abs(Player.p[0]), Math.abs(Player.p[2])) > ISLAND + 25 ? '<b>海の上</b>敵は陸にいる。引き返そう' : this.low > 0 && Cells.energy <= CELL.low && !Cells.spare ? '<b>残りわずか</b>青い光の柱の電池で、ビームを補充しよう' : this.tip > 0 ? '<b>回復</b>救急箱は撃つか近づくと取れる' : this.noteT > 0 ? this.note : null; },
+  // 初めてのことを、1度だけ説明する
+  tell(k, text) { if (this.seen[k]) return; this.seen[k] = true; this.noteT = 5; this.note = text; },
   // 車や壁を初めて狙った時に、どうなるかを知らせる
   found(t) {
     const k = t.car ? 'car' : 'wall';

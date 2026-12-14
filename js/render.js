@@ -74,7 +74,7 @@ void main(){
       bank = min(abs(q.x-uRiver.x-uRiver.y*sin(q.y*uRiver.z))/sqrt(1.0+k*k)-uRiver.w, length(q-uLake.xy)-uLake.z)+1.2*(vn(q*0.3)-0.5);
     }
     if(edge<=uIsland && bank<0.0){                          // 川の流れ
-      vec2 p = vec2(q.x*0.5,q.y*0.14+uTime*0.9); float n = vn(p)+0.5*vn(p*2.3+4.0);
+      vec2 p = vec2(q.x*0.5,q.y*0.14+uTime*1.6); float n = vn(p)+0.5*vn(p*2.3+4.0);
       col = mix(vec3(0.16,0.56,0.68), vec3(0.30,0.74,0.80), step(0.75,n)); if(uScene==2) col = mix(col, vec3(0.16,0.62,0.62), 0.5);
       col = mix(col, vec3(0.95,0.99,0.97), (1.0-smoothstep(0.02,0.04+fw*0.2,abs(n-0.98)))*(1.0-smoothstep(0.2,1.2,fw)));
       col = mix(col, vec3(0.97), smoothstep(-0.9,-0.5,bank+0.3*sin(uTime*2.0+q.y*0.6)));

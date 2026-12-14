@@ -87,6 +87,7 @@ const Sound = {
   thud(p) { this.tone(0.3 + p * 0.9, 80 + p * 60, 30, 0.2 + p * 0.5); this.burst(0.15 + p * 0.7, 900, 70, 0.15 + p * 0.6, 'lowpass'); },
   raptor(p) { this.tone(0.16 * p, 1300, 2100, 0.09, 'sawtooth'); setTimeout(() => { this.tone(0.2 * p, 2300, 900, 0.22, 'sawtooth'); this.burst(0.16 * p, 3800, 1500, 0.2); }, 80); },
   rex(p) { this.tone(0.5 * p, 170, 55, 1.2, 'sawtooth'); this.tone(0.4 * p, 118, 38, 1.4, 'sawtooth'); this.tone(0.14 * p, 620, 190, 0.8, 'square'); this.burst(0.8 * p, 1100, 180, 1.2, 'lowpass'); },
+  splash(p) { this.burst(0.5 * p, 2600, 350, 0.45, 'lowpass'); this.burst(0.2 * p, 5200, 1800, 0.25); },
   explode(p) { this.tone(0.9 * p, 150, 24, 0.9); this.burst(1.1 * p, 2600, 60, 0.9, 'lowpass'); this.burst(0.5 * p, 5000, 900, 0.12); },
   crumble(p) { this.burst(0.6 * p, 1500, 120, 0.5, 'lowpass'); for (let i = 0; i < 5; i++) setTimeout(() => this.burst((0.3 + Math.random() * 0.25) * p, 900 + Math.random() * 900, 140, 0.12, 'lowpass'), 90 + i * 85 + Math.random() * 50); },
   whoosh(p) { this.burst(0.2 + p * 0.5, 350, 2200, 0.16 + p * 0.25); },

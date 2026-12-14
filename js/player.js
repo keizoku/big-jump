@@ -17,6 +17,7 @@ const Player = {
   yaw: 0, pitch: 0, eye: 0,
 
   reset() {
+    River.reset();
     Object.assign(this, {
       p: [0, 1.15, 14], v: [0, 0, 0], yaw: 0, pitch: 0.03, grounded: true, airTime: 0, fallFrom: 0,
       charging: false, charge: 0, canDouble: true, dashes: TUNE.dashes, dashT: 0, dashDir: null, slamming: false,
@@ -122,8 +123,8 @@ const Player = {
   },
 
   launchVelocity(c, input) {
-    const w = this.wish(input), f = TUNE.megaForward * c;
-    return [this.v[0] + w[0] * f, TUNE.hop + TUNE.megaJump * Math.pow(c, 1.25), this.v[2] + w[2] * f];
+    const w = this.wish(input), f = TUNE.megaForward * c, r = River.wet && River.flow(this.p[0], this.p[2]) || [0, 0];   // 川の中からは、流れの勢いも乗る
+    return [this.v[0] + w[0] * f + r[0], TUNE.hop + TUNE.megaJump * Math.pow(c, 1.25), this.v[2] + w[2] * f + r[1]];
   },
 
   // 溜め中に見せる、予想の軌道
@@ -213,6 +214,7 @@ const Player = {
         if (land) break;
       }
     }
+    River.carry(this, dt);
     this.p[0] = clamp(this.p[0], -900, 900); this.p[2] = clamp(this.p[2], -900, 900);
 
     if (this.grounded) {

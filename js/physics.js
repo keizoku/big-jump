@@ -79,6 +79,7 @@ const Props = {
   },
 
   move(b, dt) {
+    River.push(b, dt);
     b.v[1] -= GRAVITY * dt;
     const drag = Math.exp(-0.06 * dt), ad = Math.exp(-0.5 * dt);
     for (let i = 0; i < 3; i++) { b.v[i] = clamp(b.v[i] * drag, -90, 90); b.w[i] = clamp(b.w[i] * ad, -25, 25); b.p[i] += b.v[i] * dt; }

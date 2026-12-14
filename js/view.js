@@ -43,7 +43,7 @@ const View = {
     for (const i of [0, 2]) at[i] += P.v[i] * (0.11 + Math.min(0.2, 9 / Math.max(sp, 1) * 0.5));
     if (boss) { const d = [boss[0] - at[0], boss[2] - at[2]], l = Math.hypot(...d) || 1, k = Math.min(12, l * 0.4) / l; at[0] += d[0] * k; at[2] += d[1] * k; far = Math.max(far, 1.35); }
     const rex = Dino.big(), away = rex ? Math.hypot(rex.p[0] - at[0], rex.p[2] - at[2]) : 999;
-    if (away < 90) { const k = Math.min(10, away * 0.3) / (away || 1); at[0] += (rex.p[0] - at[0]) * k; at[2] += (rex.p[2] - at[2]) * k; far = Math.max(far, 1.75); }   // 巨大ティラノが入るように引く
+    if (away < 70) { const k = Math.min(8, away * 0.3) / (away || 1); at[0] += (rex.p[0] - at[0]) * k; at[2] += (rex.p[2] - at[2]) * k; far = Math.max(far, 1.4); }   // 巨大ティラノが入るように引く
     this.zoom = damp(this.zoom, this.dist() * far + clamp(high, 0, 110) * VIEW.rise, 2.5, dt);
     if (!this.focus) { this.focus = at.slice(); this.zoom = this.dist() * far; }
     this.focus = this.focus.map((x, i) => damp(x, at[i], i === 1 ? 5 : 9, dt));
@@ -78,7 +78,7 @@ const View = {
   body(p, t) {
     const P = Player, k = VIEW.body, q = Q.yaw(this.face), run = clamp(Math.hypot(P.v[0], P.v[2]) / 9, 0, 1), air = !P.grounded;
     const lean = Game.dead ? 1.5 : P.dashT > 0 ? 1.1 : P.slamming ? 0 : run * (Ride.kind ? 0.32 : 0.18), qq = Q.mul(q, [-Math.sin(lean / 2), 0, 0, Math.cos(lean / 2)]), sw = Ride.kind ? 0.22 : air ? 0.25 : Math.sin(Game.bob * 1.3) * 0.38 * run;
-    const base = [p[0], p[1] - P.hh + 0.9 * k - P.charge * 0.35 + (Ride.kind ? Ride.stats().lift + (Ride.kind === 'bike' ? 0.15 : 0.1) : 0), p[2]], bike = Ride.kind === 'bike';
+    const base = [p[0], p[1] - P.hh + 0.9 * k - P.charge * 0.35 + (Ride.kind ? Ride.stats().lift + (Ride.kind === 'bike' ? 0.15 : 0.1) : 0) - River.sink * 1.0, p[2]], bike = Ride.kind === 'bike';
     const part = (x, y, z, a, b, d, col, m = 0) => { const o = Q.rot(qq, [x * k, y * k, z * k]); Render.push(base[0] + o[0], base[1] + o[1], base[2] + o[2], a * k, b * k, d * k, col, m, qq); };
     if (Game.inv > 0 && !Game.dead && Math.sin(t * 40) > 0.3) return;             // 攻撃を受けた直後は点滅
     part(0, 0.7, 0, 0.24, 0.22, 0.22, C.white); part(0, 0.72, -0.2, 0.18, 0.08, 0.06, C.navy); part(0, 0.93, 0.02, 0.26, 0.06, 0.25, C.vermilion);

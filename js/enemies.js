@@ -361,7 +361,7 @@ const Enemies = {
     const l = this.list.filter((e) => this.alive(e) && !e.air && e.state !== 'leap');
     for (let i = 0; i < l.length; i++) for (let k = i + 1; k < l.length; k++) {
       const a = l[i], b = l[k]; if (a.kind === 'boss' || b.kind === 'boss') continue;
-      const x = b.p[0] - a.p[0], z = b.p[2] - a.p[2], d = Math.hypot(x, z), r = a.kind === 'rex' || b.kind === 'rex' ? 6 : 0.65 * (a.s + b.s);
+      const x = b.p[0] - a.p[0], z = b.p[2] - a.p[2], d = Math.hypot(x, z), r = a.kind === 'rex' || b.kind === 'rex' ? 4 : 0.65 * (a.s + b.s);
       if (d >= r || d < 0.01 || Math.abs(a.p[1] - b.p[1]) > 1.5) continue;
       const m = (r - d) * 0.15 / d;
       if (a.kind !== 'rex') this.walk(a, -x * m, -z * m);
@@ -386,7 +386,7 @@ const Enemies = {
       const tilt = fly || thin || e.kind === 'rex' ? 0 : wind * 0.35 - (e.state === 'lunge' || e.state === 'rush' ? 0.4 : 0) + (dizzy ? Math.sin(time * 9) * 0.15 : 0), sw = fly ? 0.25 : Math.sin(e.step) * 0.22;
       const sq = 1 - e.squash * (thin ? 0.2 : 0.45) - wind * 0.15, hop = fly || thin ? 0 : Math.abs(Math.sin(e.step)) * (e.kind === 'rex' ? 0.03 : 0.06);
       const ty = Q.yaw(e.yaw), q = fly ? e.q : Q.mul(ty, [Math.sin(tilt / 2), 0, 0, Math.cos(tilt / 2)]);          // 向き × 前後の傾き
-      const o = fly ? e.p : [e.p[0], e.p[1] + (0.85 * sq + hop) * s + (e.lift || 0), e.p[2]];
+      const o = fly ? e.p : [e.p[0], e.p[1] + (0.85 * sq + hop) * s + (e.lift || 0) - (e.sink || 0), e.p[2]];
       const { part, seg } = this.rig(o, q, s, sq);
       if (thin) { const g = e.state === 'burst' ? 1 : e.state === 'chase' ? clamp(Math.hypot(...(e.gv || [0, 0])) / 14, 0.05, 1) : 0.05; e.glide = fly ? 0 : lerp(e.glide || 0.05, g, 0.15); }
       const white = e.flash > 0 || (fuse && Math.sin(e.t * 45) > 0);
