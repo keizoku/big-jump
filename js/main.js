@@ -272,7 +272,7 @@ const Game = {
     $('reticle').style.transform = me ? `translate(${me.x / 2 * innerWidth}px, ${-me.y / 2 * innerHeight}px) scale(1.3)` : '';
     $('tunnel').style.opacity = View.tunnel;
     $('wipe').style.opacity = this.trip > 0 ? clamp(1.6 - Math.abs(this.trip - 0.5) * 3.2, 0, 1) : 0;
-    $('ride').textContent = Ride.kind === 'bike' ? '降りる' : Ride.kind ? '歩く' : 'ボード';
+    $('ride').hidden = !Ride.kind;
     $('alt').textContent = Math.max(0, P.p[1] - P.hh).toFixed(0);
     $('spd').textContent = (V.len(P.grounded ? [P.v[0], 0, P.v[2]] : P.v) * 3.6).toFixed(0);
     $('best').textContent = this.best.toFixed(0);
@@ -337,7 +337,7 @@ function restart(level = 1, keep = false) {
   Level.set(level); Player.reset(); View.reset(); Props.spawn(); Wreck.reset(); Beam.reset();
   if (keep) Enemies.stage(); else { Enemies.spawn(); Game.best = 0; }
   Shots.list = []; Attacks.list = []; Attacks.waves = []; Items.list = []; Game.hits = []; Game.stars = [];
-  if (!Ride.kind || !keep) Ride.kind = 'board';
+  Ride.kind = null;
   Ride.reset(); Cells.reset(); Level.low = 0;
   Game.hp = 100; Game.inv = 0; Game.dead = false;
   $('banner').hidden = $('flash').hidden = $('delta').hidden = true;

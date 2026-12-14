@@ -22,15 +22,6 @@ Object.assign(World, {
     if (Render.gl) Render.load();
   },
 
-  // 森と渓谷に停まっている車。at は候補の場所 [x, z, 向き]
-  park(at, n) {
-    for (const [x, z, yaw] of at) {
-      if (n <= 0) return;
-      if (this.water(x, z, 4) || Math.hypot(x, z) < 16 || Math.max(Math.abs(x), Math.abs(z)) > ISLAND - 14 || this.query(x - 3, 0.3, z - 3, x + 3, 3, z + 3).length || this.spawns.some((s) => Math.hypot(s.x - x, s.z - z) < 8)) continue;
-      this.spawns.push({ kind: 'car', x, y: 0, z, s: 1, yaw }); n--;
-    }
-  },
-
   riverX(z) { const r = SCENES[this.scene].river; return r[0] + r[1] * Math.sin(z * r[2]); },
   // 水の上か。m は岸からの余裕
   water(x, z, m = 0) {
@@ -92,7 +83,6 @@ Object.assign(World, {
       } else if (t < 0.96) { const s = R(1, 2.2); add(x, 0, z, s, s * 1.2, s * 0.9, C.metal, MAT.SOFT); } else this.spawns.push({ kind: 'crate', x, y: 0, z, s: R(0.5, 0.8), yaw: R(0, 3) });
       if (rnd() < 0.3) { const a = R(0, 6.28), s = R(0.25, 0.5); add(x + Math.cos(a) * 3, 0, z + Math.sin(a) * 3, 0.12, s * 1.6, 0.12, C.white, MAT.SOFT, false); add(x + Math.cos(a) * 3, s * 1.6, z + Math.sin(a) * 3, s, s * 0.8, s, C.vermilion, MAT.SOFT, false); }   // きのこ
     }
-    this.park(Array.from({ length: 20 }, (_, i) => { const x = (i % 2 ? 1 : -1) * (22 + Math.floor(i / 2) * 23); return [x, 22 * Math.sin(x * 0.02) + (i % 3 - 1) * 2.4, Math.PI / 2 - Math.atan(0.44 * Math.cos(x * 0.02))]; }), 16);   // 林道の車
     for (const z of [-150, 16, 120]) this.bridge(z, 0.1, 3);
     for (let r = 0; r < 3; r++) for (let n = 0; n < 3 - r; n++) this.spawns.push({ kind: 'crate', x: -9 + (n + r / 2) * 1.3, y: r * 1.2, z: -12, s: 0.6, yaw: 0 });
   },
@@ -125,7 +115,6 @@ Object.assign(World, {
         else { const r = R(0.8, 1.8); add(px, 0, pz, r, r * 1.3, r, pick(), MAT.ROCK); }
       }
     }
-    const r2 = makeRng(12); this.park(Array.from({ length: 160 }, (_, i) => { const d = 18 + i * 1.5, a = r2() * 6.283; return [Math.cos(a) * d, Math.sin(a) * d, r2() * 3.14]; }), 30);
     // 川をまたぐ高い橋と、滝の落ちる岩
     for (const [z, y] of [[-118, 18], [24, 0.1], [92, 26], [176, 14]]) this.bridge(z, y, 2.4);
     for (const z of [-200, 140]) {

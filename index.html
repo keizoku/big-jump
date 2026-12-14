@@ -228,7 +228,7 @@
   <div id="stick" hidden><i></i></div>
   <button class="beam" id="beam" data-b="beam">ビーム</button>
   <button class="hit" id="hit" data-b="hit" hidden>急降下</button>
-  <button class="ride" id="ride" data-b="ride">歩く</button>
+  <button class="ride" id="ride" data-b="ride" hidden>降りる</button>
   <button class="dash" data-b="dash">ダッシュ</button>
   <button class="jump" data-b="jump">ジャンプ</button>
   <button id="pause" aria-label="一時停止">II</button>
@@ -256,7 +256,7 @@
   <p id="note" role="status"></p>
   <dl class="t">
     <dt>左側をなぞる</dt><dd>移動。いっぱいに倒すと加速。乗り物は指を離しても進み続け、逆向きでブレーキ</dd>
-    <dt>歩く / ボード</dt><dd>ボードに乗る・降りる。黄色い印のバイクは、触ると乗れる</dd>
+    <dt>降りる</dt><dd>黄色い印の下のボードやバイクは、触ると乗れる。このボタンで降りる</dd>
     <dt>右側をなぞる</dt><dd>見回す</dd>
     <dt>ジャンプ</dt><dd>長押しで溜めて大ジャンプ。押したまま指を動かすと狙える。空中でもう1回</dd>
     <dt>ダッシュ</dt><dd>空中で、見ている方へダッシュ</dd>
@@ -270,7 +270,7 @@
   </dl>
   <dl class="d">
     <dt>W A S D</dt><dd>移動。乗り物は手を離しても進み続け、進む向きと逆でブレーキ</dd>
-    <dt>Q</dt><dd>ボードに乗る・降りる。黄色い印のバイクは、触ると乗れる</dd>
+    <dt>Q</dt><dd>乗り物から降りる。黄色い印の下のボードやバイクは、触ると乗れる</dd>
     <dt>マウス / ← →</dt><dd>見回す（矢印キーは左右だけ）</dd>
     <dt>スペース</dt><dd>短く押すと小ジャンプ、長押しで溜めて大ジャンプ。空中でもう1回</dd>
     <dt>Shift</dt><dd>地上で加速、空中で見ている方へダッシュ</dd>
@@ -290,12 +290,12 @@
 </div></div>
 <script src="js/math.js?v=f2252527"></script>
 <script src="js/world.js?v=44ea0254"></script>
-<script src="js/scenes.js?v=c2ae06e1"></script>
+<script src="js/scenes.js?v=83fd0eff"></script>
 <script src="js/physics.js?v=d9c46256"></script>
-<script src="js/ride.js?v=0e075672"></script>
+<script src="js/ride.js?v=2f417253"></script>
 <script src="js/view.js?v=de51cd8d"></script>
-<script src="js/player.js?v=167dcf9e"></script>
-<script src="js/enemies.js?v=e8bd85e8"></script>
+<script src="js/player.js?v=0340f24f"></script>
+<script src="js/enemies.js?v=60a4b882"></script>
 <script src="js/attacks.js?v=1e87b787"></script>
 <script src="js/boss.js?v=b835d8d9"></script>
 <script src="js/cyborg.js?v=b5515be2"></script>
@@ -307,6 +307,6 @@
 <script src="js/audio.js?v=dbb10fb7"></script>
 <script src="js/render.js?v=d48da228"></script>
 <script src="js/touch.js?v=a6088e96"></script>
-<script src="js/main.js?v=1ca0033f"></script>
+<script src="js/main.js?v=4c16fdda"></script>
 </body>
 </html>

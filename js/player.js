@@ -1,11 +1,11 @@
 'use strict';
 // 主人公の動き。ここの TUNE の数字を変えると手触りが変わる。
 const TUNE = {
-  walk: 13, sprint: 28,           // 自分の足で走る速さ m/s
+  walk: 18, sprint: 32,           // 自分の足で走る速さ m/s
   hop: 10.5, megaJump: 52,        // ちょん跳び / 溜めきった時に上乗せされる上昇速度
   megaForward: 26, chargeTime: 0.9,
   doubleJump: 23,
-  airAccel: 46, airSpeed: 22,     // 空中での舵の効き
+  airAccel: 50, airSpeed: 25,     // 空中での舵の効き
   dash: 54, dashTime: 0.17, dashes: 2,
   slam: 95,
   wallRun: 20, wallTime: 2.6,

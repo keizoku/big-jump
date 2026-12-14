@@ -61,7 +61,7 @@ const Enemies = {
 
   // 主人公の近くの、平らで空いた場所に置く。fall なら空から降ってくる
   place(e, fall, kind = this.pick(e), range = [Math.max(20, 34 - Level.n * 2), Math.max(48, 90 - Level.n * 7)], yaw = null) {
-    const P = Player.p, w = kind === 'big' ? 2.6 : 1.6, pv = Player.v, fast = yaw === null && Math.hypot(pv[0], pv[2]) > 16;   // 飛ばしている時は、行く手に出す
+    const P = Player.p, w = kind === 'big' ? 2.6 : 1.6, pv = Player.v, fast = yaw === null && Math.hypot(pv[0], pv[2]) > 20;   // 飛ばしている時は、行く手に出す
     for (let n = 0; n < 60; n++) {
       const a = fast && n < 40 ? Math.atan2(-pv[0], -pv[2]) + (Math.random() - 0.5) * 2 : yaw === null || n > 40 ? Math.random() * 6.283 : yaw + (Math.random() - 0.5) * 1.2, d = range[0] + Math.random() * (range[1] - range[0]), x = P[0] - Math.sin(a) * d, z = P[2] - Math.cos(a) * d;
       if (Math.max(Math.abs(x), Math.abs(z)) > ISLAND - 8) continue;
@@ -336,7 +336,7 @@ const Enemies = {
         if (!dir) { P.bounce(18); Game.onStomp(); }
         return;
       }
-      if (sp > 15 && (P.v[0] * n[0] + P.v[2] * n[2] > 8 || P.dashT > 0)) {       // 体当たり（全力疾走・ダッシュ）
+      if (sp > (Ride.kind ? 15 : 22) && (P.v[0] * n[0] + P.v[2] * n[2] > 8 || P.dashT > 0)) {       // 体当たり（全力疾走・ダッシュ）
         const l = V.norm(P.v), f = clamp(sp, 24, 55);
         this.hit(e, [l[0] * f, 12 + Math.max(0, l[1]) * f, l[2] * f]);
         return;

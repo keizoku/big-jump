@@ -1,5 +1,5 @@
 'use strict';
-// 乗り物。ホバーボードはいつでも乗れる。スピーダーバイクは街や森に停めてあり、触ると乗れる。ここの数字で速さが変わる。
+// 乗り物。ホバーボードとスピーダーバイクは街や森に置いてあり、触ると乗れる。ここの数字で速さが変わる。
 const RIDES = {
   board: { top: 30, boost: 42, cruise: 20, pull: 3.2, grip: 6, glide: 0.8, lift: 0.22 },   // 速さ / 全力 / 自動走行 m/s、加速、曲がり、手を離した時の減速
   bike: { top: 50, boost: 70, cruise: 36, pull: 2.4, grip: 5, glide: 0.5, lift: 0.4 },
@@ -7,31 +7,36 @@ const RIDES = {
 const JET = [0.35, 0.85, 1.0];
 
 const Ride = {
-  kind: 'board', auto: true, cruise: false, yaw: 0, lean: 0, list: [], cool: 0, trail: 0,
+  kind: null, auto: true, cruise: false, yaw: 0, lean: 0, list: [], cool: 0, trail: 0,
 
-  reset() { this.cruise = false; this.yaw = Player.yaw; this.lean = 0; this.cool = 0; this.list = [0, 1, 2].map((i) => ({ i, p: null, yaw: 0, t: 0 })); for (const b of this.list) this.place(b); },
+  reset() { this.cruise = false; this.yaw = Player.yaw; this.lean = 0; this.cool = 0; this.list = ['board', 'bike', 'board', 'bike'].map((kind, i) => ({ i, kind, p: null, yaw: 0, t: 0 })); for (const b of this.list) this.place(b); },
   stats() { return RIDES[this.kind]; },
 
-  // 停まっているバイク。1台めはいつも近くに置く
+  // 置いてある乗り物。ボードとバイクを1台ずつ、いつも近くに置く
   place(b) {
-    const P = Player.p, r = b.i ? [45, 100] : [14, 26];
+    const P = Player.p, r = [[14, 26], [24, 42], [50, 100], [50, 100]][b.i];
     for (let n = 0; n < 60; n++) {
       const a = Math.random() * 6.283, d = r[0] + Math.random() * (r[1] - r[0]), x = P[0] + Math.cos(a) * d, z = P[2] + Math.sin(a) * d;
       if (Math.max(Math.abs(x), Math.abs(z)) > ISLAND - 8 || World.water(x, z) || World.query(x - 2.5, 0.7, z - 2.5, x + 2.5, 4, z + 2.5).length) continue;
-      if (Props.list.some((o) => Math.hypot(o.p[0] - x, o.p[2] - z) < 4)) continue;
-      Object.assign(b, { p: [x, World.floorBelow(x, 3, z), z], yaw: Math.random() * 6.283, t: 0 });
+      if (Props.list.some((o) => Math.hypot(o.p[0] - x, o.p[2] - z) < 4) || this.list.some((o) => o !== b && o.p && Math.hypot(o.p[0] - x, o.p[2] - z) < 8)) continue;
+      Object.assign(b, { p: [x, World.floorBelow(x, 3, z), z], yaw: Math.random() * 6.283, t: 0, left: false });
       return;
     }
     b.p = null; b.t = 0;
   },
 
-  // 乗る・降りる。バイクからはボードへ、ボードからは歩きへ
+  // 降りる（その場に置く）。歩いている時は、すぐそばの乗り物に乗る
   toggle() {
-    if (this.kind === 'bike') {
-      const b = this.list.find((o) => !o.p) || this.list[2], f = World.floorBelow(...Player.p);
-      Object.assign(b, { p: [Player.p[0], f, Player.p[2]], yaw: this.yaw, t: 0 });
-      this.set('board');
-    } else this.set(this.kind ? null : 'board');
+    if (Game.dead) return;
+    if (this.kind) { this.leave(); this.set(null); return; }
+    const b = this.list.find((o) => o.p && this.away(o) < 5);
+    if (b) this.take(b);
+  },
+  away(b) { return Math.hypot(Player.p[0] - b.p[0], (Player.p[1] - Player.hh - b.p[1]) * 1.1, Player.p[2] - b.p[2]); },
+  take(b) { if (this.kind) this.leave(); b.p = null; b.t = 0; this.yaw = b.yaw; this.set(b.kind); },
+  leave() {                                             // left の間は、一度離れるまで勝手に乗らない
+    const same = this.list.filter((o) => o.kind === this.kind), b = same.find((o) => !o.p) || same.sort((x, y) => this.away(y) - this.away(x))[0];
+    Object.assign(b, { p: [Player.p[0], World.floorBelow(...Player.p), Player.p[2]], yaw: this.yaw, t: 0, left: true });
   },
   set(kind) { this.kind = kind; this.cool = 1.5; if (!kind) this.cruise = false; Game.onRide(kind); },
 
@@ -59,7 +64,8 @@ const Ride = {
       if (!b.p) { if (b.t > 4) this.place(b); continue; }
       const x = Player.p[0] - b.p[0], z = Player.p[2] - b.p[2], d = Math.hypot(x, z);
       if (d > 130) { this.place(b); continue; }
-      if (this.kind !== 'bike' && this.cool <= 0 && d < 2.8 && Math.abs(Player.p[1] - Player.hh - b.p[1]) < 2.5 && !Game.dead) { b.p = null; b.t = 0; this.yaw = b.yaw; this.set('bike'); }
+      if (b.left && d > 6) b.left = false;
+      if (!b.left && this.cool <= 0 && !Game.dead && d < (b.kind === 'bike' ? 2.8 : 2.2) && Math.abs(Player.p[1] - Player.hh - b.p[1]) < 2.5 && (!this.kind || (this.kind === 'board' && b.kind === 'bike'))) this.take(b);
     }
     const v = Player.v, sp = Math.hypot(v[0], v[2]), was = this.yaw;
     if (sp > 2) { const a = Math.atan2(-v[0], -v[2]); this.yaw += Math.atan2(Math.sin(a - this.yaw), Math.cos(a - this.yaw)) * (1 - Math.exp(-10 * dt)); }
@@ -90,8 +96,8 @@ const Ride = {
   },
   draw(at, t) {
     for (const b of this.list) if (b.p && Math.hypot(b.p[0] - at[0], b.p[2] - at[2]) < 160) {
-      this.bike(b.p, b.yaw, 0, t);
-      if (this.kind !== 'bike') Render.push(b.p[0], b.p[1] + 3.2 + Math.sin(t * 4) * 0.25, b.p[2], 0.28, 0.28, 0.28, C.yellow, 5, Q.mul(Q.yaw(t * 2), [0.38, 0, 0, 0.92]));   // 乗れる印
+      this[b.kind === 'bike' ? 'bike' : 'deck'](b.p, b.yaw, 0, t);
+      if (!this.kind || (this.kind === 'board' && b.kind === 'bike')) Render.push(b.p[0], b.p[1] + (b.kind === 'bike' ? 3.2 : 2.4) + Math.sin(t * 4) * 0.25, b.p[2], 0.28, 0.28, 0.28, C.yellow, 5, Q.mul(Q.yaw(t * 2), [0.38, 0, 0, 0.92]));   // 乗れる印
     }
     if (!this.kind || Game.dead) return;
     const k = View.bird ? 1 : 0, o = [at[0], at[1] - Player.hh, at[2]], yaw = k ? this.yaw : Player.yaw;
