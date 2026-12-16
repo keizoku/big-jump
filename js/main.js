@@ -278,7 +278,7 @@ const Game = {
     $('best').textContent = this.best.toFixed(0);
     $('kills').textContent = Enemies.kills;
     const set = (id, v) => { if (this['_' + id] !== v) { this['_' + id] = v; $(id).innerHTML = v; return true; } };
-    set('lv', 'LEVEL ' + Level.n); set('left', Course.on() ? `ゴールまで<b>${Course.left().toFixed(0)}</b>m` : Level.c.boss ? 'ボス戦' : `あと<b>${Level.c.quota - Level.got}</b>体`);
+    set('lv', 'LEVEL ' + Level.n); set('left', Course.on() ? `ドアまで<b>${Course.left().toFixed(0)}</b>m` : Level.c.boss ? 'ボス戦' : `あと<b>${Level.c.quota - Level.got}</b>体`);
     set('hpn', Math.ceil(this.hp));
     for (const id of ['hp', 'lag']) $(id).style.transform = `scaleX(${this.hp / 100})`;
     const low = this.hp <= 30; $('life').classList.toggle('mid', this.hp <= 60 && !low); $('life').classList.toggle('low', low); $('danger').hidden = !low;
@@ -301,7 +301,7 @@ const Game = {
     $('ring').style.strokeDashoffset = 100 - charge * 100;
     $('reticle').classList.toggle('full', charge >= 1);
     if (this.sky !== Course.on()) { this.sky = Course.on(); document.body.classList.toggle('course', this.sky); $('beam').textContent = this.sky ? 'なぐる' : 'ビーム'; }
-    if (Touch.on) $('hit').hidden = this.sky || P.grounded || P.airTime < 0.15;     // 急降下は空中でだけ出す
+    if (Touch.on) $('hit').hidden = P.grounded || P.airTime < 0.15;     // 急降下は空中でだけ出す
     $('d1').classList.toggle('off', P.dashes < 1); $('d2').classList.toggle('off', P.dashes < 2); $('dj').classList.toggle('off', !P.canDouble);
   },
 };
@@ -327,7 +327,7 @@ function play() {
   try { const r = Render.canvas.requestPointerLock(); if (r && r.catch) r.catch(fail); } catch { fail(); }
 }
 function resume() { Game.running = true; last = 0; $('note').textContent = ''; $('menu').hidden = true; $('hud').hidden = false; document.body.classList.add('playing');
-  if (Game.intro) { Game.intro = false; Game.banner('LEVEL ' + Level.n, Level.c.boss ? Boss.name() + 'が来る！ 倒せば次のレベルへ' : Course.on() ? '下のゴールまで逃げ切れ！ 殴られて落ちたらおしまい' : `ロボを${Level.c.quota}体倒そう`); }
+  if (Game.intro) { Game.intro = false; Game.banner('LEVEL ' + Level.n, Level.c.boss ? Boss.name() + 'が来る！ 倒せば次のレベルへ' : Course.on() ? '敵に触られたら終わり！ ドアに逃げ込め' : `ロボを${Level.c.quota}体倒そう`); }
 }
 function pause() { if (!Game.running) return; Game.running = false; keys.clear(); Touch.clear(); Beam.reset(); Sound.pause(); document.body.classList.remove('playing'); menuText(); $('again').hidden = false; $('menu').hidden = false; $('menu').scrollTop = 0; $('go').focus(); }
 
@@ -356,7 +356,7 @@ function travel() {
 // メニューの見出しとボタンを、いまの状況に合わせる
 function menuText() {
   const over = Game.dead, n = Level.n;
-  $('logo').hidden = over; $('over').hidden = !over; $('over').textContent = over ? (Course.on() && Course.mode === 'fall' ? '落ちた…' : 'やられた…') : '';
+  $('logo').hidden = over; $('over').hidden = !over; $('over').textContent = over ? (Course.on() && Course.got ? 'つかまった…' : 'やられた…') : '';
   $('result').hidden = !over;
   $('result').textContent = `Level ${n} ・ 撃破 ${Enemies.kills}体 ・ これまでの最高 Level ${Math.max(n, +store.get('bestLevel', 0))}`;
   $('go').textContent = over ? `Level ${n} からもう一度` : everPlayed ? 'つづける' : 'はじめる';
@@ -365,7 +365,7 @@ function menuText() {
     const i = k + 1;
     const b = document.createElement('button');
     b.textContent = i; b.setAttribute('aria-label', `Level ${i} から始める`);
-    b.classList.toggle('boss', i % BOSS.every === 0);
+    b.classList.toggle('boss', i % BOSS.every === 0); b.classList.toggle('sky', World.skyAt(i));
     if (i === n) b.setAttribute('aria-current', 'true');
     b.addEventListener('click', () => { restart(i); play(); });
     return b;
@@ -441,10 +441,10 @@ function boot() {
   $('v1').addEventListener('click', () => View.set(false)); $('v2').addEventListener('click', () => View.set(true));
   Ride.auto = store.get('auto', '1') === '1'; $('auto').checked = Ride.auto;
   $('auto').addEventListener('change', (e) => { Ride.auto = e.target.checked; store.set('auto', Ride.auto ? '1' : '0'); });
-  const places = [...$('places').children], mark = () => { places.forEach((b) => b.setAttribute('aria-pressed', b.dataset.p === World.choice)); $('pick').classList.toggle('calm', World.choice === 'sky'); };      // 空のコースにボスはいない
+  const places = [...$('places').children], mark = () => { places.forEach((b) => b.setAttribute('aria-pressed', b.dataset.p === World.choice)); $('pick').classList.toggle('calm', World.choice === 'sky'); $('pick').classList.toggle('tour', !SCENES[World.choice]); };      // 空のコースにボスはいない
   for (const b of places) b.addEventListener('click', () => {      // 場所を変えたら、いまのレベルをその場所で始め直す
     World.choice = b.dataset.p; store.set('place', World.choice); mark();
-    if (World.sceneFor(Level.n) !== World.scene) restart(Level.n, true);
+    if (World.sceneFor(Level.n) !== World.scene || Course.on()) restart(Level.n, true);
   });
   mark();
   $('eye').addEventListener('click', () => View.set(!View.bird));

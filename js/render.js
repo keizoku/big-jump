@@ -188,6 +188,11 @@ void main(){
     if(uScene==2){ hi = vec3(1.0,0.90,0.74); lo = vec3(0.86,0.56,0.56); } if(uScene==3){ hi = vec3(0.34,0.32,0.60); lo = vec3(0.22,0.21,0.46); }
     c = mix(c, mix(hi, lo, smoothstep(0.56,0.575,m)), a);
   }
+  if(uScene==4 && d.y<0.02){      // 空のコースは、下にも雲の海がどこまでも続く
+    vec2 p = d.xz/(-d.y+0.18)*1.2-uTime*0.01; float n = fbm(p), m = fbm(p-uSun.xz*0.2);
+    c = mix(c, mix(vec3(0.70,0.84,0.95), vec3(0.42,0.64,0.88), smoothstep(-0.05,-0.7,d.y)), smoothstep(0.0,-0.25,d.y));
+    c = mix(c, mix(vec3(1.0,0.99,0.95), vec3(0.78,0.86,0.94), smoothstep(0.55,0.57,m)), smoothstep(0.5,0.515,n)*smoothstep(0.02,-0.08,d.y));
+  }
   o = vec4(c,1.0);
 }`;
 
@@ -366,8 +371,7 @@ const Render = {
     const u = this.box.u;
     gl.useProgram(this.box.p);
     gl.uniformMatrix4fv(u.uVP, false, vp); gl.uniformMatrix4fv(u.uLVP, false, lvp);
-    gl.uniform3fv(u.uEye, cam.p); gl.uniform3fv(u.uSun, A); gl.uniform1f(u.uTime, time); gl.uniform1f(u.uIsland, World.scene === 'sky' ? -5 : ISLAND);      // 空のコースの下は、どこまでも海
-    gl.uniform1i(u.uSh, 0);
+    gl.uniform3fv(u.uEye, cam.p); gl.uniform3fv(u.uSun, A); gl.uniform1f(u.uTime, time); gl.uniform1f(u.uIsland, ISLAND); gl.uniform1i(u.uSh, 0);
     const S = SCENES[World.scene], night = S.id === 3;
     gl.uniform1i(u.uScene, S.id); gl.uniform4fv(u.uRiver, S.river || [0, 0, 0, 0]); gl.uniform3fv(u.uLake, S.lake || [0, 0, 0]); gl.uniform1f(u.uFog, S.fog);
     gl.uniform3fv(u.uH, S.sky[0]); gl.uniform3fv(u.uM, S.sky[1]); gl.uniform3fv(u.uLit, S.lit); gl.uniform3fv(u.uShade, S.shade);

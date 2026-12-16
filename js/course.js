@@ -1,164 +1,164 @@
 'use strict';
-// 空のコース。浮かぶ柱と綱を渡って下のゴールまで逃げ切る。ビームは使えず、素手で戦う。
-// 歩いても跳んでも足は踏み外さない。落ちるのは、敵に殴られて足場から飛ばされた時だけ。落ちたらおしまい。
+// 空のコース。空に浮かぶ長い丸太を跳び降りながら敵から逃げ、あちこちにあるドアのどれかに飛び込めば次へ進む。
+// 敵に触られたら、その場で終わり。ビームは使えず、素手で殴って追い払う。
+// 地面はなく、空はどこまでも続く。どこへ跳んでも、落ちた先には必ず丸太がある（足りなければ、その場に現れて受け止める）
 const COURSE = {
-  walk: 8, sprint: 13, rope: 4.6, ropeFast: 7,    // 足場と綱の上を進む速さ m/s
-  rise: 2.6,                      // 跳ぶ高さ m
   reach: 2.7, punch: 0.3,         // こぶしの届く距離 m と、次を打てるまで（秒）
-  push: 5, up: 5,                 // 殴られた時に飛ばされる強さ。大きいほど落ちやすい
-  grab: 1.5,                      // 綱から落ちかけた時、つかまれる秒数
+  push: 8, up: 7,                 // 殴られた時に飛ばされる強さ
+  depth: 260, more: 14,           // ゴールまでの深さ m（レベルごとに more ずつ深くなる）。大穴の分は別
+  hole: 620,                      // コースの途中の大穴の深さ m。飛び込むと 9 秒ほど落ちる
+  wait: 1.9, most: 2.4, far: 55, farthest: 80,      // 落ち始めて wait 秒（または far m）たっても丸太に届きそうになければ白い床を出す。most 秒（または farthest m）で必ず出す
+  ahead: 0.7,                     // その丸太は、何秒先に着く所に出すか
+  chase: 70,                      // 現れた丸太が、落ちてくる所へ飛んでいく速さ m/s
 };
-const STONE = [[0.93, 0.90, 0.82], [0.84, 0.86, 0.88], [0.95, 0.84, 0.70]], TURF = [0.46, 0.74, 0.42];
+const DOOR = [1.0, 0.86, 0.36], DOOR_IN = [0.55, 0.92, 1.0];      // ドアの枠と、光る扉
+const FLOOR = [0.97, 0.97, 0.94], FLOOR_RIM = [0.62, 0.78, 0.92];      // 落ちた時に現れる白い床
+const WOOD = [[0.66, 0.45, 0.28], [0.58, 0.39, 0.25], [0.72, 0.52, 0.32]], RING = [0.95, 0.80, 0.55], MOSS = [0.50, 0.68, 0.36];
 
 const Course = {
-  nodes: [], ropes: [], at: null, mode: 'stand', rope: null, t: 0, hop: 0, aim: null, arc: null, fist: 0, side: 1, packs: [], calm: 0, fallT: 0, sway: 0, done: false,
+  logs: [], goalY: 0, fist: 0, side: 1, packs: [], calm: 0, time: 0, done: false, plog: null, netT: 0, nets: 0, freeT: 0, fromY: 0,
 
   on: () => World.scene === 'sky',
+  // コースの難しさ。「おまかせ」の途中に挟まる時は、やさしめにする（レベル6で2、11で4…）
+  get n() { return World.choice === 'sky' ? Level.n : Math.max(1, Math.floor(Level.n / 5) * 2); },
 
-  // ---- 地形 ----
-  build() {
-    const n = Level.n, rnd = makeRng(n * 97 + 5), R = (a, b) => a + (b - a) * rnd(), rows = [];
-    let x = 0, y = 0, z = 0, pack = 0;
-    const row = (kind, list) => { rows.push(list.map(([dx, r]) => ({ kind, p: [x + dx, y, z], r, row: rows.length, next: [], prev: [], rope: null, pack }))); };
-    const pillars = (k) => {
-      for (let i = 0; i < k; i++) {
-        y -= R(4.5, 7); z -= R(8, 10) + (i ? 0 : 3); x += R(-5, 5);
-        const fork = i % 2 === 1; row('pillar', fork ? [[-4.4, R(1.7, 2)], [4.4, R(1.7, 2)]] : [[0, R(2.1, 2.6)]]);
-      }
-    };
-    const rope = () => { const last = rows[rows.length - 1][0]; y -= 2.5; z -= last.r + 26; x += R(-4, 4); row('arena', [[0, 5.5]]); last.rope = rows[rows.length - 1][0]; };
-    row('arena', [[0, 5]]); pillars(4); y -= 5; z -= 10; row('pillar', [[0, 2.4]]); rope(); pack = 1; pillars(4 + Math.min(4, n >> 1)); y -= 5; z -= 10; row('pillar', [[0, 2.4]]); rope(); pack = 2; pillars(5);
-    y -= 6; z -= 17; row('goal', [[0, 9]]);
-
-    const base = 5 - y; this.nodes = rows.flat(); this.ropes = [];
-    for (const a of this.nodes) { a.p[1] += base; a.p[2] += 60; }
-    for (const a of this.nodes) for (const b of rows[a.row + 1] || []) {
-      if (a.rope) this.ropes.push({ a, b, sag: 1.3 }); else { a.next.push(b); b.prev.push(a); }
+  // ---- 丸太 ----
+  // 上面の高さ y、x 向き(ax=0) か z 向き(ax=1) で、長さの半分 L
+  log(x, y, z, ax, L, w = 0.9, color = WOOD[0], tag = '') {
+    // 断面が八角形に見えるように、細くて高い芯と、太くて低い胴を重ねる。上に立てるのは芯の上
+    const h = 1.7 * w, top = w * 0.68, X = (a) => ax ? a : L, Z = (a) => ax ? L : a, dark = color.map((c) => c * 0.86);
+    const b = World.add(x, y - h, z, X(top), h, Z(top), color, MAT.SOFT);
+    World.add(x, y - h * 0.84, z, X(w), h * 0.68, Z(w), dark, MAT.SOFT, false);
+    for (const s of [-1, 1]) {                          // 切り口の年輪と、樹皮の帯
+      const ex = ax ? 0 : s * (L + 0.02), ez = ax ? s * (L + 0.02) : 0, bx = ax ? 0 : s * L * 0.45, bz = ax ? s * L * 0.45 : 0;
+      World.add(x + ex, y - h * 0.86, z + ez, ax ? w * 0.9 : 0.05, h * 0.72, ax ? 0.05 : w * 0.9, RING, MAT.FLAT, false);
+      World.add(x + bx, y - h - 0.03, z + bz, ax ? top + 0.03 : 0.22, h + 0.06, ax ? 0.22 : top + 0.03, WOOD[1], MAT.SOFT, false);
+      World.add(x + bx, y - h * 0.86, z + bz, ax ? w + 0.03 : 0.22, h * 0.72, ax ? 0.22 : w + 0.03, WOOD[1], MAT.SOFT, false);
     }
-    const add = World.add.bind(World);
-    for (const a of this.nodes) {
-      const [px, py, pz] = a.p, r = a.r, c = STONE[Math.floor(rnd() * 3)], big = a.kind !== 'pillar';
-      add(px, py - 0.5, pz, r, 0.5, r, big ? TURF : c, MAT.SOFT); add(px, py - 1.6, pz, r * 0.9, 1.1, r * 0.9, big ? [0.70, 0.52, 0.36] : c, MAT.ROCK);
-      const h = big ? 5 : R(8, 15); add(px, py - 1.6 - h, pz, r * 0.66, h, r * 0.66, c, MAT.ROCK); add(px, py - 1.6 - h - 3, pz, r * 0.34, 3, r * 0.34, c, MAT.ROCK);
-    }
-    for (const { a, b } of this.ropes) for (const [n, s] of [[a, -1], [b, 1]]) { const e = this.end(n, n === a ? b : a); for (const i of [-1, 1]) add(e[0] + i * 0.9, e[1], e[2], 0.12, 1.7, 0.12, C.vermilion, MAT.SOFT, false); }
-    const g = this.nodes[this.nodes.length - 1].p;      // ゴールの門
-    for (const i of [-1, 1]) add(g[0] + i * 4, g[1], g[2] - 3, 0.5, 8, 0.5, C.vermilion); add(g[0], g[1] + 8, g[2] - 3, 5.6, 0.8, 0.7, C.vermilion); add(g[0], g[1] + 6.2, g[2] - 3, 4, 0.5, 0.4, C.yellow);
-    for (let i = 0; i < 90; i++) {                      // 雲と、遠くに浮かぶ柱
-      const s = rnd() < 0.5 ? -1 : 1, cx = s * R(26, 150), cz = R(-330, 130), cy = R(4, 150);
-      if (i % 3) { const w = R(5, 14); add(cx, cy, cz, w, R(1.5, 3), w * 0.6, C.white, MAT.SOFT, false); add(cx + R(-4, 4), cy + 1.5, cz, w * 0.5, R(2, 4), w * 0.4, C.white, MAT.SOFT, false); } else { const w = R(2, 6), h = R(12, 34); add(cx, cy, cz, w, h, w, STONE[i % 2], MAT.ROCK, false); add(cx, cy + h, cz, w * 1.1, 0.8, w * 1.1, TURF, MAT.SOFT, false); }
-    }
+    const g = { b, x, y, z, ax, L, w: top, tag }; this.logs.push(g); return g;
   },
-  top() { return this.nodes[0].p[1]; },
-  left() { return Math.max(0, Player.p[1] - Player.hh - this.nodes[this.nodes.length - 1].p[1]); },
-  // 綱の端。足場 n のふちの、m に向いた側
-  end(n, m) { const s = m.p[2] < n.p[2] ? -1 : 1; return [n.p[0], n.p[1], n.p[2] + s * (n.r - 0.15)]; },
-  onRope(r, t) { const a = this.end(r.a, r.b), b = this.end(r.b, r.a); return [lerp(a[0], b[0], t) + Math.sin(Game.time * 2.1) * this.sway * Math.sin(t * Math.PI), lerp(a[1], b[1], t) - r.sag * 4 * t * (1 - t), lerp(a[2], b[2], t)]; },
+  // 丸太の上で、点にいちばん近い所（端と縁から m 内側）
+  onLog(g, x, z, m = 0.4) { return g.ax ? [clamp(x, g.x - g.w + m, g.x + g.w - m), clamp(z, g.z - g.L + m, g.z + g.L - m)] : [clamp(x, g.x - g.L + m, g.x + g.L - m), clamp(z, g.z - g.w + m, g.z + g.w - m)]; },
+  under(x, y, z) { return this.logs.find((g) => Math.abs(y - g.y) < 0.35 && Math.abs(x - g.x) <= (g.ax ? g.w : g.L) + 0.3 && Math.abs(z - g.z) <= (g.ax ? g.L : g.w) + 0.3); },
+
+  build() {
+    const n = this.n, rnd = makeRng(Level.n * 97 + 5), R = (a, b) => a + (b - a) * rnd(), wood = () => WOOD[Math.floor(rnd() * 3)];
+    World.boxes.length = 0; this.logs = []; this.nets = 0;      // 地面はない
+    const D = COURSE.depth + Math.min(140, n * COURSE.more), goal = 1200, top = goal + D + COURSE.hole, path = [];
+    this.goalY = goal;
+    // スタートの筏
+    for (let i = -3; i <= 3; i++) this.log(i * 1.5, top, 0, 1, 6, 0.95, wood(), 'start');
+    // 丸太の道。少しずつ下りながら、向きを変えて進む
+    let x = 0, y = top, z = -9, a = 0, ax = 0;
+    this.hole = null;
+    while (y > goal + 7) {
+      a += R(-0.8, 0.8); a = clamp(a, -1.1, 1.1); const d = R(7, 11);
+      if (!this.hole && y < goal + D / 2 + COURSE.hole) {      // 道の途中で、大穴に飛び込む
+        this.edge = path[path.length - 1]; this.hole = { hi: y, lo: y - COURSE.hole, x, z }; y -= COURSE.hole; x += R(-5, 5); z -= 6; ax = 1 - ax;
+        path.push(this.log(x, y, z, ax, 13, 1.15, wood(), 'path')); continue;
+      }
+      x += Math.sin(a) * d; z -= Math.cos(a) * d; y -= R(3.5, 6.5); ax = 1 - ax;
+      x = clamp(x, -45, 45);
+      path.push(this.log(x, y, z, ax, R(7, 13), R(0.95, 1.15), wood(), 'path'));
+    }
+    // ゴールの筏と旗
+    const gz = z - 16; this.raft = [x, goal, gz];
+    for (let i = -5; i <= 5; i++) this.log(x + i * 1.6, goal, gz, 1, 9, 1, wood(), 'goal');
+    // まわりにも丸太が浮かんでいる。ゴールより下にも、ずっと続く
+    const at = (h) => path.reduce((b, g) => Math.abs(g.y - h) < Math.abs(b.y - h) ? g : b, path[0]);
+    const H = this.hole;
+    for (let h = top + 12; h > goal - 160; h -= 4.2) {
+      if (h < H.hi - 8 && h > H.lo + 6) continue;      // 大穴の中には丸太がない
+      const c = h < goal ? this.raft : at(h);
+      for (let k = 0; k < 2; k++) {
+        const px = c[0] ?? c.x, pz = c[2] ?? c.z, r = R(9, 46), t = R(0, Math.PI * 2), lx = px + Math.cos(t) * r, lz = pz + Math.sin(t) * r;
+        if (Math.abs(h - goal) < 3 && Math.hypot(lx - x, lz - gz) < 16) continue;
+        const g = this.log(lx, h, lz, rnd() < 0.5 ? 1 : 0, R(5, 12), R(0.9, 1.1), rnd() < 0.15 ? MOSS : wood());
+        if (rnd() < 0.2) World.add(g.x, g.y, g.z, 0.5, 0.4, 0.5, MOSS, MAT.SOFT, false);      // 苔のかたまり
+      }
+    }
+    for (let h = H.hi - 30; h > H.lo + 30; h -= 14) {   // 大穴の中には、突き抜ける雲
+      const t = R(0, Math.PI * 2), r = R(6, 70), cx = H.x + Math.cos(t) * r, cz = H.z + Math.sin(t) * r, w = R(7, 20);
+      World.add(cx, h, cz, w, R(1.5, 3), w * 0.7, C.white, MAT.SOFT, false); World.add(cx + R(-4, 4), h + 1.5, cz + R(-3, 3), w * 0.6, R(2, 3.5), w * 0.45, C.white, MAT.SOFT, false);
+    }
+    for (let i = 0; i < 160; i++) {                     // 雲。上にも下にも
+      const cy = R(goal - 220, top + 90), c = cy < goal ? { x: this.raft[0], z: this.raft[2] } : at(cy), t = R(0, Math.PI * 2), r = R(75, 280), cx = c.x + Math.cos(t) * r, cz = c.z + Math.sin(t) * r, w = R(6, 18);      // 道からは離す
+      World.add(cx, cy, cz, w, R(1.5, 3.5), w * 0.6, C.white, MAT.SOFT, false); World.add(cx + R(-4, 4), cy + 1.5, cz + R(-3, 3), w * 0.55, R(2, 4), w * 0.4, C.white, MAT.SOFT, false);
+    }
+    this.top = top; this.path = path;
+    this.deep = { y: goal - 165, done: new Set(), t: 0, cells: [] };      // ここから下は、落ちていくにつれて足していく
+    // ドア。道の丸太、まわりの丸太、大穴の底、いちばん下の筏に、いくつもある
+    this.doors = [];
+    const free = this.logs.filter((g) => !g.tag && g.L > 6), pick = (l) => l.splice(Math.floor(rnd() * l.length), 1)[0];
+    for (let i = 15; i < path.length; i += 8 + Math.floor(rnd() * 4)) if (path[i] !== this.edge) this.door(path[i], R(-0.4, 0.4));
+    this.door(path.find((g) => g.y < H.lo + 1), 0.45);
+    const ups = free.filter((g) => g.y < top - 110 && (g.y > H.hi || g.y < H.lo) && g.y > goal), lows = free.filter((g) => g.y < goal - 20);
+    for (let i = 0; i < 4 && ups.length; i++) this.door(pick(ups), R(-0.5, 0.5));
+    this.door(this.logs.find((g) => g.tag === 'goal' && Math.abs(g.x - x) < 0.5) || this.logs.find((g) => g.tag === 'goal'), 0);
+    for (let i = 0; i < 3 && lows.length; i++) this.door(pick(lows), 0);      // いちばん下より下にも
+  },
+  // ゴールより下は、空を 30m 四方・高さ 14m の升に分けて、近づいた升に丸太を 1 本ずつ置いていく。
+  // どこへ流れていっても、まわりには丸太がある。ときどき、その丸太にドアも
+  deepen(P) {
+    const D = this.deep, S = 30, Hh = 14, ci = Math.floor(P.p[0] / S), ck = Math.floor(P.p[2] / S), top = Math.floor((Math.min(P.p[1] + 20, D.y)) / Hh);
+    let made = 0;
+    for (let j = top; j > (P.p[1] - 130) / Hh; j--) for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) {
+      const key = (ci + a) + ',' + (ck + b) + ',' + j;
+      if (D.done.has(key)) continue; D.done.add(key); made++; const n0 = World.boxes.length;
+      let h = ((ci + a) * 73856093 ^ (ck + b) * 19349663 ^ j * 83492791) >>> 0; const r = () => ((h = (h * 1664525 + 1013904223) >>> 0) / 4294967296);
+      const g = this.log((ci + a + 0.15 + r() * 0.7) * S, (j + r() * 0.8) * Hh, (ck + b + 0.15 + r() * 0.7) * S, r() < 0.5 ? 1 : 0, 5 + r() * 7, 0.9 + r() * 0.2, r() < 0.15 ? MOSS : WOOD[Math.floor(r() * 3)]);
+      if (r() < 0.025) this.door(g, 0);
+      D.cells.push({ y: g.y, g, boxes: World.boxes.slice(n0) });
+    }
+    // ずっと上に置いてきた升は片付ける（もう戻れないので）
+    const old = D.cells.filter((c) => c.y > P.p[1] + 260);
+    if (old.length) {
+      const gone = new Set(old.flatMap((c) => c.boxes)), logs = new Set(old.map((c) => c.g)), S2 = World.CELL;
+      for (const b of gone) if (b.solid) for (let i = Math.floor(b.x0 / S2); i <= Math.floor(b.x1 / S2); i++) for (let k = Math.floor(b.z0 / S2); k <= Math.floor(b.z1 / S2); k++) { const c = World.grid.get(i * 4096 + k), m = c ? c.indexOf(b) : -1; if (m >= 0) c.splice(m, 1); }
+      World.boxes = World.boxes.filter((b) => !gone.has(b)); Enemies.list = Enemies.list.filter((e) => !logs.has(e.log) && !(e.arc && logs.has(e.arc.to) && e.state === 'hop')); this.logs = this.logs.filter((g) => !logs.has(g)); this.doors = this.doors.filter((d) => !logs.has(d.g));
+      D.cells = D.cells.filter((c) => c.y <= P.p[1] + 260); made++;
+    }
+    if (made) Render.load();
+  },
+  // 丸太 g の上、長さの k 割の所にドアを立てる。丸太に沿って歩けば通り抜けられる向き
+  door(g, k) {
+    if (!g || this.doors.some((d) => d.g === g)) return;
+    const along = k * (g.L - 2), x = g.x + (g.ax ? 0 : along), z = g.z + (g.ax ? along : 0), w = g.w + 0.25, X = (a, b) => g.ax ? a : b, Z = (a, b) => g.ax ? b : a;
+    for (const s of [-1, 1]) World.add(x + X(s * w, 0), g.y, z + Z(s * w, 0), X(0.16, 0.16), 3, Z(0.16, 0.16), DOOR, MAT.PLAIN, false);
+    World.add(x, g.y + 3, z, X(w + 0.2, 0.2), 0.35, Z(w + 0.2, 0.2), DOOR, MAT.PLAIN, false);
+    World.add(x, g.y, z, X(w - 0.12, 0.04), 2.95, Z(w - 0.12, 0.04), DOOR_IN, MAT.FLAT, false);
+    World.add(x, g.y + 3.6, z, 0.12, 45, 0.12, DOOR, MAT.FLAT, false);      // 遠くからも見える光の柱
+    this.doors.push({ g, x, y: g.y, z, w });
+  },
+  // いちばん近いドアまでの距離
+  left() { const P = Player; return this.doors.reduce((m, d) => Math.min(m, Math.hypot(d.x - P.p[0], d.y - P.p[1] + P.hh, d.z - P.p[2])), 1e9); },
 
   // ---- はじめる ----
   begin() {
-    const P = Player, s = this.nodes[0], n = Level.n;
-    Object.assign(this, { at: s, mode: 'stand', rope: null, t: 0, hop: 0, aim: null, arc: null, fist: 0, calm: 1.5, fallT: 0, sway: 0.12, done: false, time: 0 });
-    P.p = [s.p[0], s.p[1] + P.hh, s.p[2] - s.r + 1.4]; P.was = P.p.slice(); P.v = [0, 0, 0]; P.yaw = 0; P.pitch = -0.38; P.grounded = true;
+    const P = Player, n = this.n;
+    Object.assign(this, { fist: 0, calm: 1.5, done: false, time: 0, plog: null, netT: 0, freeT: 0, net: null, got: false, hunt: 0 });
+    P.p = [0, this.top + P.hh, 3.5]; P.was = P.p.slice(); P.v = [0, 0, 0]; P.yaw = 0; P.pitch = -0.3; P.grounded = true; P.fallFrom = P.p[1];
     Ride.kind = null; Enemies.list = [];
-    this.packs = [{ node: s, n: Math.min(3, 1 + (n >> 1)), wait: 3, go: false }, { node: this.ropes[0].b, n: Math.min(4, 2 + (n >> 1)), wait: 3, go: false }, { node: this.ropes[1].b, n: Math.min(4, 2 + (n >> 1)), wait: 2.5, go: false }];
-    // 柱の上の番人。分かれ道では片方だけにいるので、避けて通れる。レベルが上がると、避けられない柱にも立つ
-    const rnd = makeRng(n * 31 + 9), rows = this.nodes.filter((a) => a.kind === 'pillar' && a.row > 1 && !this.ropes.some((r) => r.a === a));
-    for (const row of new Set(rows.map((a) => a.row))) {
-      const l = rows.filter((a) => a.row === row);
-      if (l.length > 1 ? rnd() < 0.45 + n * 0.08 : rnd() < n * 0.07) this.foe(n > 5 && rnd() < 0.25 ? 'big' : 'small', l[Math.floor(rnd() * l.length)], [0, 0]);
-    }
-    this.ropes.forEach((r, i) => {
-      const g = ['small', n + i > 1 ? 'big' : 'small', n > 3 ? 'small' : null, n > 6 ? 'big' : null].filter(Boolean);
-      g.forEach((k, j) => this.foe(k, r.b, [(j - (g.length - 1) / 2) * 2.8, -1.5]));                       // 広い足場の番人
-      for (let j = 0; j < (n + i > 1 ? Math.min(3, 1 + (n >> 2)) : 1); j++) { const e = this.foe('fly', r.b, [0, 0]); e.over = r; e.cool = 1 + j * 1.6; e.p = [r.b.p[0] + (j % 2 ? -9 : 9), r.b.p[1] + 6, r.b.p[2] + 12]; }
-    });
+    // 狼は上から追ってくる。最初の群れはスタートの筏から
+    this.packs = [{ n: Math.min(3, 1 + (n >> 1)), wait: 4, from: 'start' }, { n: Math.min(4, 1 + (n >> 1)), wait: 26 - n, from: 'above' }, { n: Math.min(4, 2 + (n >> 1)), wait: 48 - n * 2, from: 'above' }];
+    // 道の丸太の番人と、空を飛ぶロボ
+    const rnd = makeRng(Level.n * 31 + 9);
+    this.path.forEach((g, i) => { if (i > 4 && rnd() < 0.16 + n * 0.045) this.foe(n > 4 && rnd() < 0.3 ? 'big' : 'small', g, rnd() - 0.5); });
+    for (let i = 0; i < Math.min(4, 1 + (n >> 1)); i++) { const g = this.path[Math.floor((i + 0.6) / (1.2 + (n >> 1)) * this.path.length)]; const e = this.foe('fly', g, 0); e.p[1] += 6; e.cool = 1 + i; }
   },
-  foe(kind, node, [x, z]) {
-    const e = Enemies.make(node.p[0] + x, node.p[1], node.p[2] + z, kind);
-    Object.assign(e, { course: true, node, state: 'chase', yaw: Math.PI, cool: 0.5 + Math.random(), t: 0 });
-    if (kind === 'big') { e.s = 1.7; e.hp = e.max = 3; } else if (kind === 'small' || kind === 'fly') e.hp = e.max = 1;
+  foe(kind, g, k) {
+    const [x, z] = this.onLog(g, g.x + (g.ax ? 0 : k * g.L), g.z + (g.ax ? k * g.L : 0), 0.8);
+    const e = Enemies.make(x, g.y, z, kind);
+    Object.assign(e, { course: true, log: g, state: 'chase', yaw: Math.PI, cool: 0.5 + Math.random(), t: 0, hopT: 0.5 });
+    if (kind === 'big') { e.s = 1.7; e.hp = e.max = 3; } else e.hp = e.max = 1;
     Enemies.list.push(e); return e;
   },
 
-  // ---- 主人公（120Hz。Player.step の代わり） ----
-  move(P, dt, input) {
-    P.was = P.p.slice(); P.eye = damp(P.eye, 0, 12, dt); this.fist -= dt;
-    const w = P.wish(input), moving = w[0] || w[2], fast = input.sprint;
-    if (input.beamPressed && this.mode !== 'fall' && this.mode !== 'hang') this.punch(P);
-    if (this.mode === 'stand') {
-      const n = this.at, sp = (fast ? COURSE.sprint : COURSE.walk) * (this.fist > 0 ? 0.5 : 1), k = 1 - Math.exp(-16 * dt), m = n.r - 0.28;
-      for (const i of [0, 2]) { P.v[i] += (w[i] * sp - P.v[i]) * k; P.p[i] = clamp(P.p[i] + P.v[i] * dt, n.p[i] - m, n.p[i] + m); }
-      P.v[1] = 0; P.p[1] = n.p[1] + P.hh; P.grounded = true; P.airTime = 0;
-      P.stepDist += Math.hypot(P.v[0], P.v[2]) * dt; if (P.stepDist > 2.4) { P.stepDist = 0; Sound.step(0.5); }
-      this.aim = this.pick(P, w, moving);
-      const r = this.ropes.find((r) => r.a === n || r.b === n && n.row === r.b.row);
-      if (r && moving) {                                // 綱の端へ向かって歩くと、綱に乗る
-        const from = r.a === n, e = this.end(n, from ? r.b : r.a), s = from ? -1 : 1;
-        if (Math.abs(P.p[0] - e[0]) < 1.3 && Math.abs(P.p[2] - e[2]) < 0.5 && w[2] * s > 0.5) { this.mode = 'rope'; this.rope = r; this.t = from ? 0.02 : 0.98; this.hop = 0; this.aim = null; Sound.step(1); if (from) Level.tell('rope', '<b>綱渡り</b>踏み外さない。飛んでくる敵は、ジャンプでかわすか殴れ'); return; }
-      }
-      if (input.jumpPressed) { if (this.aim) this.leap(P, this.aim); else { this.mode = 'hop'; P.v[1] = 8.5; Sound.whoosh(0.3); } }
-      if (n.kind === 'goal' && !this.done) this.goal();
-    } else if (this.mode === 'hop') {                   // その場の小さなジャンプ
-      const n = this.at, m = n.r - 0.28; P.grounded = false; P.airTime += dt; P.v[1] -= GRAVITY * dt; P.p[1] += P.v[1] * dt;
-      for (const i of [0, 2]) { P.v[i] += (w[i] * COURSE.walk - P.v[i]) * 6 * dt; P.p[i] = clamp(P.p[i] + P.v[i] * dt, n.p[i] - m, n.p[i] + m); }
-      if (P.p[1] <= n.p[1] + P.hh) this.land(P, n);
-    } else if (this.mode === 'leap') {                  // 次の足場へ。必ず届く
-      const a = this.arc, b = a.to, m = b.r - 0.5; a.t += dt; P.grounded = false; P.airTime += dt;
-      for (const [i, k] of [[0, 0], [2, 1]]) if (moving) a.end[k] = clamp(a.end[k] + w[i] * 5 * dt, b.p[i] - m, b.p[i] + m);      // 着地の場所を少し選べる
-      const k = Math.min(1, a.t / a.T); P.p = [lerp(a.from[0], a.end[0], k), a.from[1] + a.vy * a.t - GRAVITY * a.t * a.t / 2, lerp(a.from[2], a.end[1], k)];
-      P.v = [(a.end[0] - a.from[0]) / a.T, a.vy - GRAVITY * a.t, (a.end[1] - a.from[2]) / a.T];
-      if (k >= 1) this.land(P, b);
-    } else if (this.mode === 'rope') this.walkRope(P, w, dt, input);
-    else if (this.mode === 'hang') {                    // 綱から落ちかけて、片手でぶら下がっている
-      const r = this.onRope(this.rope, this.t); this.fallT += dt; P.p = [r[0], r[1] - 0.9 + Math.sin(this.fallT * 9) * 0.08, r[2]]; P.v = [0, 0, 0]; P.grounded = false;
-      if (input.jumpPressed) { this.mode = 'rope'; this.hop = 0; Game.inv = 1; Sound.whoosh(0.6); Game.sfx('ガシッ!!', 1.4); } else if (this.fallT > COURSE.grab) { P.v = [2, 0, 0]; this.drop(P); }
-    } else {                                            // blown: 殴り飛ばされた / fall: 落ちていく
-      P.grounded = false; P.airTime += dt; const y = P.p[1] - P.hh; P.v[1] -= GRAVITY * dt;
-      for (let i = 0; i < 3; i++) P.p[i] += P.v[i] * dt;
-      if (this.mode === 'blown') {
-        const n = this.nodes.find((n) => Math.abs(P.p[0] - n.p[0]) < n.r + 0.15 && Math.abs(P.p[2] - n.p[2]) < n.r + 0.15 && y >= n.p[1] - 0.3 && P.p[1] - P.hh <= n.p[1] && P.v[1] < 0);
-        if (n) { const edge = Math.max(Math.abs(P.p[0] - n.p[0]), Math.abs(P.p[2] - n.p[2])) > n.r - 0.7; this.land(P, n); if (edge) Game.sfx('おっとっと…', 1.1); } else if (P.p[1] - P.hh < this.at.p[1] - 1.2) this.drop(P);
-      } else {
-        this.fallT += dt;
-        if (P.p[1] < 1) { P.p[1] = 1; P.v = [0, 0, 0]; if (!this.wet) { this.wet = true; Sound.splash(1); Game.dust([P.p[0], 0.2, P.p[2]], 40, 16); Game.sfx('ザバーン!!', 1.4); } }
-        if ((this.fallT > 1.5 || this.wet) && !Game.dead) { Game.hp = 0; Game.dead = true; Game.deadT = 0; Sound.over(); }
-      }
-    }
+  // ---- 主人公（120Hz。Beam.input の代わり） ----
+  input(dt, input) {
+    this.fist -= dt;
+    if (input.beamPressed) this.punch(Player);
   },
-
-  // 跳ぶ先。入力した向き（なければ見ている向き）にいちばん近い、つながった足場
-  pick(P, w, moving) {
-    const d = moving ? w : View.bird ? [-Math.sin(View.face), 0, -Math.cos(View.face)] : [-Math.sin(P.yaw), 0, -Math.cos(P.yaw)];
-    let best = null, m = 0.45;
-    for (const n of [...this.at.next, ...this.at.prev]) { const x = n.p[0] - P.p[0], z = n.p[2] - P.p[2], l = Math.hypot(x, z) || 1, k = (x * d[0] + z * d[2]) / l; if (k > m) { m = k; best = n; } }
-    return best;
-  },
-  // a から b へ届く放物線
-  path(a, b) { const dy = b[1] - a[1], rise = Math.max(0, dy) + COURSE.rise, vy = Math.sqrt(2 * GRAVITY * rise); return { vy, T: vy / GRAVITY + Math.sqrt(2 * (rise - dy) / GRAVITY) }; },
-  leap(P, to) {
-    const m = to.r - 0.8, end = [clamp(P.p[0], to.p[0] - m, to.p[0] + m), clamp(P.p[2], to.p[2] - m, to.p[2] + m)], from = P.p.slice();
-    this.arc = { ...this.path(from, [0, to.p[1] + P.hh, 0]), from, end, to, t: 0 }; this.mode = 'leap'; this.aim = null; this.fromNode = this.at;
-    Sound.whoosh(0.7); Game.sfx('バッ!!', 0.9); Game.dust(Game.feet(), 8, 5);
-  },
-  land(P, n) {
-    const hard = P.v[1] < -9; this.mode = 'stand'; this.at = n; P.p[1] = n.p[1] + P.hh; P.v[0] *= 0.3; P.v[2] *= 0.3; P.v[1] = 0; P.grounded = true; P.airTime = 0; P.fallFrom = P.p[1];
-    Sound.thud(hard ? 0.45 : 0.2); Game.dust(Game.feet(), hard ? 10 : 4, 5); if (hard) { Game.dip = 0.2; Game.addShake(0.1); }
-  },
-
-  walkRope(P, w, dt, input) {
-    const r = this.rope, a = this.end(r.a, r.b), b = this.end(r.b, r.a), d = V.norm([b[0] - a[0], 0, b[2] - a[2]]), l = Math.hypot(b[0] - a[0], b[2] - a[2]), go = w[0] * d[0] + w[2] * d[2];
-    const sp = Math.abs(go) > 0.25 ? Math.sign(go) * (input.sprint ? COURSE.ropeFast : COURSE.rope) : 0;
-    this.t += sp * dt / l; this.sway = damp(this.sway, input.sprint && sp ? 0.3 : 0.14, 2, dt);
-    if (input.jumpPressed && this.hop <= 0) { this.hop = 0.62; Sound.whoosh(0.4); }
-    this.hop -= dt; const k = clamp(this.hop / 0.62, 0, 1), c = this.onRope(r, clamp(this.t, 0, 1));
-    P.p = [c[0], c[1] + P.hh + 4 * k * (1 - k) * 1.5, c[2]]; P.v = [d[0] * sp, 0, d[2] * sp]; P.grounded = this.hop <= 0; P.airTime = 0;
-    P.stepDist += Math.abs(sp) * dt; if (P.stepDist > 1.4) { P.stepDist = 0; Sound.tone(0.05, 190 + Math.random() * 60, 120, 0.12, 'triangle'); }
-    if (this.hop > 0) return;
-    if (this.t >= 1 || this.t <= 0) { const n = this.t >= 1 ? r.b : r.a; this.mode = 'stand'; this.at = n; this.rope = null; P.p[1] = n.p[1] + P.hh; this.calm = Math.max(this.calm, 1.3); }      // 渡り終えてすぐは、敵も間を置く
-  },
-
-  // ---- 殴る・殴られる ----
   punch(P) {
     if (this.fist > 0) return;
     this.fist = COURSE.punch; this.side = -this.side; Sound.whoosh(0.5);
@@ -174,119 +174,177 @@ const Course = {
     }
     if (n) { Sound.thud(0.7); Game.stop = 0.06; Game.addShake(0.2); }
   },
-  // 殴られた（Player.shove から）。綱の上なら、ぶら下がる
-  blown(v) {
-    const P = Player; this.aim = null;
-    if (this.mode === 'rope') { this.mode = 'hang'; this.fallT = 0; Game.inv = COURSE.grab + 0.4; Game.sfx('グラッ!!', 1.6); return; }
-    if (this.mode === 'fall' || this.mode === 'hang') return;
-    if (this.mode === 'leap') this.at = this.arc.to;
-    P.v[0] = v[0]; P.v[1] = v[1]; P.v[2] = v[2]; this.mode = 'blown';
-  },
-  drop(P) { this.mode = 'fall'; this.fallT = 0; this.wet = false; Game.sfx('うわぁっ!!', 1.5); Sound.tone(0.25, 900, 180, 1.2, 'triangle'); },
-  hit(e, u, k = 1) { Game.hurt(6 + Math.min(8, Level.n), [u[0] * COURSE.push * k, COURSE.up, u[1] * COURSE.push * k]); },
-  goal() {
-    this.done = true; Game.dust(Game.feet(), 40, 16, C.yellow); Game.sfx('ゴール!!', 2.2); Sound.levelUp(); Enemies.list = Enemies.list.filter((e) => !Enemies.alive(e)); this.packs = []; Level.winT = 1.6;
-  },
-
-  // ---- 敵（60Hz） ----
-  step(dt) {
-    this.time += dt; this.calm -= dt;
-    Enemies.list = Enemies.list.filter((e) => e.state !== 'gone' && !(e.kind !== 'fly' && Enemies.alive(e) && this.at.row - e.node.row > 4 && e.state === 'chase'));
+  // 敵に触られた。その場で終わり
+  caught(e) {
     if (this.done || Game.dead) return;
-    // 出発してしばらくすると、後ろから狼が来る
-    for (const p of this.packs) {
-      if (p.n <= 0 || this.at.row < p.node.row || this.mode === 'rope') continue;
-      if (!p.go && p.node.row > 0 && this.at === p.node && Enemies.list.some((e) => Enemies.alive(e) && e.node === p.node && e.kind !== 'fly')) continue;       // 番人と戦っている間は待つ
-      if ((p.wait -= dt) > 0) continue;
-      if (!p.go) { p.go = true; Sound.howl(0.9); Game.sfx('アオォーン!!', 1.6); Level.tell('pack', '<b>狼だ！</b>柱を跳んで逃げろ。追いつかれたら殴り落とせ'); }
-      p.n--; p.wait = 1.3;
-      const s = p.node, e = this.foe('wolf', s, [(Math.random() - 0.5) * s.r, s.r - 0.6]); e.yaw = 0; e.cool = 0.8;
-      Game.dust([e.p[0], e.p[1] + 0.5, e.p[2]], 10, 5);
+    Game.hp = 0; Game.dead = true; Game.deadT = 0; Sound.over(); Game.addShake(0.6); Game.sfx(e.kind === 'wolf' ? 'ガブッ!!' : 'つかまった!!', 1.8); this.got = true;
+  },
+  goal() { this.done = true; Game.dust(Game.feet(), 40, 16, C.yellow); Game.sfx('セーフ!!', 2.2); Sound.levelUp(); Enemies.list = Enemies.list.filter((e) => !Enemies.alive(e)); this.packs = []; Level.winT = 1.6; },
+
+  // ---- 毎フレーム（60Hz） ----
+  step(dt) {
+    const P = Player; this.time += dt; this.calm -= dt; this.netT -= dt;
+    this.plog = P.grounded ? this.under(P.p[0], P.p[1] - P.hh, P.p[2]) : null;
+    if (this.plog === this.edge) Level.tell('hole', '<b>大穴だ！</b>思い切って飛び込め。ずっと下に、丸太の道の続きがある');
+    if (!this.done && !Game.dead) for (const d of this.doors) {      // ドアをくぐったら、次へ
+      const a = d.g.ax ? P.p[2] - d.z : P.p[0] - d.x, c = d.g.ax ? P.p[0] - d.x : P.p[2] - d.z, h = P.p[1] - P.hh - d.y;
+      if (Math.abs(a) < 0.6 && Math.abs(c) < d.w && h > -0.3 && h < 2.4) { this.goal(); break; }
+    }
+    if (!this.done && !Game.dead) for (const e of Enemies.list) {      // 敵に触られたら終わり
+      if (!Enemies.alive(e) || e.state === 'gone') continue;
+      const c = Enemies.center(e), r = 0.45 + 0.42 * e.s;
+      if (Math.hypot(c[0] - P.p[0], c[2] - P.p[2]) < r && Math.abs(c[1] - P.p[1]) < 0.9 + 0.5 * e.s) { this.caught(e); break; }
+    }
+    this.catch(P, dt);
+    if (P.p[1] - this.deep.y < 140 && (this.deep.t -= dt) <= 0) { this.deep.t = 0.25; this.deepen(P); }
+    // 遠く置いていかれた番人と狼は消える。狼は、そのぶん近くの上から新しく来るので、どこまでも追ってくる
+    Enemies.list = Enemies.list.filter((e) => e.state !== 'gone' && !(Enemies.alive(e) && e.kind !== 'fly' && (e.state !== 'hop' || e.p[1] - P.p[1] > 200) && (e.kind === 'wolf' ? e.p[1] < P.p[1] - 30 || Math.hypot(e.p[0] - P.p[0], e.p[1] - P.p[1], e.p[2] - P.p[2]) > 140 : e.p[1] - P.p[1] > 70)));
+    // 狼は、やられても、置いていっても、上から次々に来る
+    const pack = Enemies.list.filter((e) => e.kind === 'wolf' && Enemies.alive(e)).length + this.packs.reduce((m, p) => m + Math.max(0, p.n), 0);
+    if ((this.hunt -= dt) <= 0 && this.time > 10) { this.hunt = Math.max(4, 11 - this.n * 0.6); if (pack < Math.min(6, 2 + (this.n >> 1))) this.packs.push({ n: 1, wait: 0, from: 'above', quiet: true }); }
+    if (this.done || Game.dead) return;
+    for (const p of this.packs) {                       // 狼の群れ
+      if (p.n <= 0 || (p.wait -= dt) > 0) continue;
+      const g = p.from === 'start' ? this.logs[3] : this.logs.filter((g) => g.y > P.p[1] + 5 && g.y < P.p[1] + 30 && Math.hypot(g.x - P.p[0], g.z - P.p[2]) < 34 && g.tag !== 'net').sort(() => Math.random() - 0.5)[0];
+      const fall = !g && p.from !== 'start';
+      if (!g && !fall) { p.wait = 1; continue; }
+      if (p.quiet) { if (p.n === 1) Sound.howl(0.5); } else if (p.n === p.first || !p.first) { p.first = p.n; Sound.howl(0.9); Game.sfx('アオォーン!!', 1.6); Level.tell('pack', '<b>狼だ！</b>上から追ってくる。追いつかれたら殴り落とせ'); }
+      p.n--; p.wait = 1.1; p.first = -1;
+      if (fall) { const t = Math.random() * 6.28, e = this.foe('wolf', this.logs[0], 0); e.p = [P.p[0] + Math.cos(t) * 14, P.p[1] + 28, P.p[2] + Math.sin(t) * 14]; e.v = [0, Math.min(-10, P.v[1] + 6), 0]; e.state = 'drop'; e.cool = 0.8; continue; }
+      const e = this.foe('wolf', g, Math.random() - 0.5); e.cool = 0.8; e.hopT = 0.6; Game.dust([e.p[0], e.p[1] + 0.5, e.p[2]], 10, 5);
     }
   },
-  // 足場から出ないように動かす
-  shift(e, x, z) { const n = e.node, m = n.r - 0.3 * e.s; e.p[0] = clamp(e.p[0] + x, n.p[0] - m, n.p[0] + m); e.p[2] = clamp(e.p[2] + z, n.p[2] - m, n.p[2] + m); },
+  // しばらく落ちても丸太に届かなければ、落ちる先に白い床が現れ、落ちてくる所まで飛んできて受け止める。だから地面に激突することはない
+  catch(P, dt) {
+    const y = P.p[1] - P.hh;
+    if (P.grounded) { this.freeT = 0; if (this.net) this.settle(); return; }
+    if (P.v[1] > -1 && !this.net) { this.freeT = 0; return; }
+    if (!this.freeT) this.fromY = y;
+    this.freeT += dt; const fell = this.fromY - y;
+    const fall = (h) => h < 0 ? 0 : (P.v[1] + Math.sqrt(P.v[1] * P.v[1] + 2 * GRAVITY * h)) / GRAVITY, at = (h) => [P.p[0] + P.v[0] * fall(h), P.p[2] + P.v[2] * fall(h)];
+    if (this.net) {                                     // 床は、落ちてくる所の真下へ飛んでいく
+      const n = this.net;
+      if (y < n.y - 0.5) n.y = y - 8;                   // 下を通り抜けそうなら、先回りする
+      const [tx, tz] = at(y - n.y), k = Math.min(1, COURSE.chase * dt / (Math.hypot(tx - n.x, tz - n.z) || 1));
+      n.x += (tx - n.x) * k; n.z += (tz - n.z) * k; n.t += dt; this.place(n); return;
+    }
+    const H = this.hole;
+    if (H && y < H.hi - 1 && y > H.lo + 25) { this.freeT = Math.min(this.freeT, COURSE.wait); this.fromY = y; return; }      // 大穴の中では、底まで落ちる
+    if (this.freeT < COURSE.wait && fell < COURSE.far) return;
+    const must = this.freeT >= COURSE.most || fell >= COURSE.farthest, depth = Math.min(32 + Math.max(0, -P.v[1] - 40) * 0.5, -P.v[1] * COURSE.ahead + GRAVITY * COURSE.ahead * COURSE.ahead / 2);
+    for (const k of [0.25, 0.5, 0.75, 1, 1.3]) { const [x, z] = at(depth * k); if (!must && y - World.floorBelow(x, y, z, 0.5) < depth * 1.3) return; }      // 途中の丸太に届くなら、それでよい
+    const [x, z] = at(depth);
+    this.net = { x, y: y - depth, z, ax: 0, L: 7, W: 7, t: 0, b: { solid: true } }; this.place(this.net);
+    this.nets++; Sound.tone(0.12, 520, 780, 0.25, 'triangle');
+  },
+  // 動く床の当たり判定を、いまの場所に置き直す（away なら取り除くだけ）
+  place(n, away) {
+    const b = n.b, S = World.CELL, cells = (f) => { for (let i = Math.floor(b.x0 / S); i <= Math.floor(b.x1 / S); i++) for (let k = Math.floor(b.z0 / S); k <= Math.floor(b.z1 / S); k++) f(i * 4096 + k); };
+    if (b.x0 !== undefined) cells((key) => { const c = World.grid.get(key), m = c ? c.indexOf(b) : -1; if (m >= 0) c.splice(m, 1); });
+    if (away) return;
+    const hx = n.ax ? n.W : n.L, hz = n.ax ? n.L : n.W;
+    Object.assign(b, { x: n.x, y: n.y - 0.3, z: n.z, hx, hy: 0.3, hz, x0: n.x - hx, x1: n.x + hx, y0: n.y - 0.6, y1: n.y, z0: n.z - hz, z1: n.z + hz });
+    cells((key) => { if (!World.grid.has(key)) World.grid.set(key, []); World.grid.get(key).push(b); });
+  },
+  // 着地したら、床はその場に浮かんだまま残る
+  settle() {
+    const n = this.net; this.place(n, true); this.net = null;
+    const b = World.add(n.x, n.y - 0.6, n.z, n.L, 0.6, n.W, FLOOR, MAT.PLAIN); World.add(n.x, n.y - 0.95, n.z, n.L * 0.9, 0.35, n.W * 0.9, FLOOR_RIM, MAT.PLAIN, false);
+    this.logs.push({ b, x: n.x, y: n.y, z: n.z, ax: 0, L: n.L, w: n.W, tag: 'net' });
+    Render.load();
+  },
+  // 丸太から出ないように動かす
+  shift(e, x, z) { [e.p[0], e.p[2]] = this.onLog(e.log, e.p[0] + x, e.p[2] + z, 0.3 * e.s); e.p[1] = e.log.y; },
 
   think(e, dt) {
-    const P = Player, d = [P.p[0] - e.p[0], P.p[1] - P.hh - e.p[1], P.p[2] - e.p[2]], flat = Math.hypot(d[0], d[2]) || 0.01, u = [d[0] / flat, d[2] / flat], n = Level.n, to = (s) => { e.state = s; e.t = 0; };
+    const P = Player, d = [P.p[0] - e.p[0], P.p[1] - P.hh - e.p[1], P.p[2] - e.p[2]], flat = Math.hypot(d[0], d[2]) || 0.01, u = [d[0] / flat, d[2] / flat], n = this.n, to = (s) => { e.state = s; e.t = 0; };
     const turn = (r, a = Math.atan2(-d[0], -d[2])) => { e.yaw += Math.atan2(Math.sin(a - e.yaw), Math.cos(a - e.yaw)) * (1 - Math.exp(-r * dt)); };
-    const here = this.at === e.node && this.mode !== 'leap' && this.mode !== 'rope' && this.mode !== 'fall' && Math.abs(d[1]) < 2.5, safe = Game.dead || this.mode === 'fall';
+    const wolf = e.kind === 'wolf', big = e.kind === 'big', WIND = wolf ? 'coil' : 'wind', LUNGE = wolf ? 'pounce' : 'lunge';
     if (e.kind === 'fly') { this.swoop(e, d, flat, turn, to, dt); return; }
-    const wolf = e.kind === 'wolf', big = e.kind === 'big';
-    if (e.state === 'hop') {                            // 柱から柱へ
-      const a = e.arc; a.t += dt; const k = Math.min(1, a.t / a.T); e.p = [lerp(a.from[0], a.end[0], k), a.from[1] + a.vy * a.t - GRAVITY * a.t * a.t / 2, lerp(a.from[2], a.end[1], k)];
-      if (k >= 1) { e.node = a.to; e.p[1] = a.to.p[1]; e.hopT = Math.max(0.08, 0.4 - n * 0.04) + Math.random() * 0.2; e.cool = Math.max(e.cool, 0.35); to('chase'); Sound.step(0.5); Game.dust(e.p, 4, 4); }
+    if (e.state === 'drop') {                           // 追いかけて飛び降りる。少し遅れて落ちながら、横へ寄ってくる
+      e.v[1] = Math.max(e.v[1] - GRAVITY * dt, P.grounded ? -70 : Math.min(-12, P.v[1] + 6));
+      const m = Math.min(1, 13 * dt / flat); e.v[0] = d[0] * m / dt; e.v[2] = d[2] * m / dt;
+      const y0 = e.p[1]; e.p = [e.p[0] + e.v[0] * dt, e.p[1] + e.v[1] * dt, e.p[2] + e.v[2] * dt]; turn(8);
+      const g = this.logs.find((g) => g.y <= y0 + 0.01 && g.y >= e.p[1] && Math.abs(e.p[0] - g.x) <= (g.ax ? g.w : g.L) && Math.abs(e.p[2] - g.z) <= (g.ax ? g.L : g.w));
+      if (g) { e.log = g; e.p[1] = g.y; e.v = [0, 0, 0]; e.hopT = 0.3; e.cool = Math.max(e.cool, 0.5); to('chase'); Sound.step(0.5); Game.dust(e.p, 6, 5); }
       return;
     }
+    if (e.state === 'hop') {                            // 丸太から丸太へ
+      const a = e.arc; a.t += dt; const k = Math.min(1, a.t / a.T); e.p = [lerp(a.from[0], a.end[0], k), a.from[1] + a.vy * a.t - GRAVITY * a.t * a.t / 2, lerp(a.from[2], a.end[1], k)];
+      if (k >= 1) { e.log = a.to; e.p[1] = a.to.y; e.hopT = Math.max(0.1, 0.45 - n * 0.04) + Math.random() * 0.25; e.cool = Math.max(e.cool, 0.35); to('chase'); Sound.step(0.5); Game.dust(e.p, 4, 4); }
+      return;
+    }
+    const here = this.plog === e.log;
     if (e.state === 'chase') {
       turn(10);
-      if (!here || safe) {
-        e.hopT = (e.hopT ?? 0.4) - dt;
-        if (!wolf || safe || e.hopT > 0) return;
-        const goal = this.mode === 'leap' ? this.arc.to : this.at, dir = Math.sign(goal.row - e.node.row);
-        const l = dir > 0 ? e.node.next : dir < 0 ? e.node.prev : goal !== e.node ? e.node.prev : [], next = l.includes(goal) ? goal : l[Math.floor(Math.random() * l.length)];
-        if (!next) { if (dir > 0 && !e.sad) { e.sad = true; Sound.howl(0.4); } return; }                // 綱は渡れない
-        const m = next.r - 0.7, end = [clamp(goal === next ? P.p[0] : e.p[0], next.p[0] - m, next.p[0] + m), clamp(e.p[2], next.p[2] - m, next.p[2] + m)];
-        e.arc = { ...this.path(e.p, next.p), from: e.p.slice(), end, to: next, t: 0 }; e.yaw = Math.atan2(e.p[0] - end[0], e.p[2] - end[1]); to('hop'); return;
+      if (!here) {
+        if (!wolf || Game.dead || (e.hopT -= dt) > 0) return;
+        if (!P.grounded) { if (d[1] < -4 && flat < 60 && P.v[1] < -4) { e.v = [0, 5, 0]; to('drop'); Sound.bark(0.5); } return; }      // 落ちていく後を追って、飛び降りる
+        e.hopT = 0.3;
+        const reach = (g) => { const [x, z] = this.onLog(g, P.p[0], P.p[2], 0.6), dy = g.y - e.p[1]; return Math.hypot(x - e.p[0], z - e.p[2]) < 24 && dy < 7 && dy > -34 ? [x, z] : null; };
+        let to2 = this.plog && reach(this.plog) ? this.plog : null, dive = null;
+        if (!to2) { let best = Math.hypot(flat, d[1]) - 4; for (const g of this.logs) { if (g === e.log || Math.abs(g.y - e.p[1]) > 34) continue; const c = reach(g); if (!c) continue; const l = Math.hypot(c[0] - P.p[0], g.y - P.p[1], c[1] - P.p[2]); if (l < best) { best = l; to2 = g; } } }
+        if (!to2 && this.plog && this.plog.y < e.p[1] - 8 && Math.hypot(this.plog.x - e.p[0], this.plog.z - e.p[2]) < 100) {      // 遠くても、上からなら飛び降りてくる。少し離れた所に
+          const away = V.norm([e.p[0] - P.p[0], 0, e.p[2] - P.p[2]]); to2 = this.plog; dive = this.onLog(to2, P.p[0] + away[0] * 5, P.p[2] + away[2] * 5, 0.6);
+        }
+        if (!to2) return;
+        const end = dive || reach(to2), dy = Math.max(0, to2.y - e.p[1]) + 2.2, drop = to2.y - e.p[1];
+        let vy = Math.sqrt(2 * GRAVITY * dy), T = vy / GRAVITY + Math.sqrt(2 * (dy - drop) / GRAVITY);
+        const far = Math.hypot(end[0] - e.p[0], end[1] - e.p[2]);
+        if (far / T > 16) { T = far / 16; vy = (drop + GRAVITY * T * T / 2) / T; }      // 横に速すぎないよう、高く跳ぶ
+        e.arc = { vy, T, from: e.p.slice(), end, to: to2, t: 0 }; e.yaw = Math.atan2(e.p[0] - end[0], e.p[2] - end[1]); to('hop'); return;
       }
-      const want = big ? 2.3 : 1.9, sp = (wolf ? 7 : big ? 3.4 : 4.6) + n * 0.25;
+      const want = big ? 2.3 : 1.9, sp = (wolf ? 8.5 : big ? 3.4 : 4.6) + n * 0.25;
       if (flat > want) { e.step += sp * dt * (wolf ? 1.6 : 3.2); this.shift(e, u[0] * sp * dt, u[1] * sp * dt); }
-      if (flat < want + 0.8 && e.cool <= 0 && this.calm <= 0 && this.mode === 'stand') { to('wind'); this.calm = Math.max(0.5, 1.2 - n * 0.07); if (wolf) Sound.growl(0.7); }
-    } else if (e.state === 'wind') {                    // ため。この間に殴るか、離れる
+      if (flat < want + 0.8 && e.cool <= 0 && this.calm <= 0) { to(WIND); this.calm = Math.max(0.5, 1.2 - n * 0.07); if (wolf) Sound.growl(0.7); }
+    } else if (e.state === WIND) {                      // ため。この間に殴るか、離れる
       turn(10);
-      if (e.t > Math.max(0.32, (big ? 0.85 : 0.6) - n * 0.03)) { e.struck = false; to('lunge'); if (wolf) Sound.bark(0.8); else Sound.whoosh(0.6); }
-    } else if (e.state === 'lunge') {
-      const f = [-Math.sin(e.yaw), -Math.cos(e.yaw)]; this.shift(e, f[0] * 12 * dt, f[1] * 12 * dt);
-      if (!e.struck && here && flat < (big ? 2 : 1.45) && d[1] < 1.1) { e.struck = true; this.hit(e, f, big ? 1.7 : 1); }
-      if (e.t > 0.24) { e.cool = 0.9 + Math.random() * 0.7; to('chase'); }
+      if (e.t > Math.max(0.32, (big ? 0.85 : 0.6) - n * 0.03)) { e.struck = false; to(LUNGE); if (wolf) Sound.bark(0.8); else Sound.whoosh(0.6); }
+    } else if (e.state === LUNGE) {
+      const f = [-Math.sin(e.yaw), -Math.cos(e.yaw)]; this.shift(e, f[0] * 12 * dt, f[1] * 12 * dt); e.lift = wolf ? Math.sin(clamp(e.t / 0.24, 0, 1) * Math.PI) * 0.6 : 0;
+      if (!e.struck && here && flat < (big ? 2 : 1.45) && Math.abs(d[1]) < 1.1) { e.struck = true; this.caught(e); }
+      if (e.t > 0.24) { e.cool = 0.9 + Math.random() * 0.7; e.lift = 0; to('chase'); }
     } else to('chase');
   },
 
-  // 綱をねらう飛行ロボ。横にまわり、ねらいをつけて突っ込んでくる
+  // 空を飛ぶロボ。横にまわり、ねらいをつけて突っ込んでくる
   swoop(e, d, flat, turn, to, dt) {
-    const r = e.over, P = Player, on = this.mode === 'rope' && this.rope === r;
+    const P = Player, near = Math.hypot(flat, d[1]) < 45;
     if (e.state === 'dive') {
-      const k = e.t / 0.75, a = e.from, b = e.to; for (let i = 0; i < 3; i++) e.p[i] = lerp(a[i], b[i], k) - (i === 1 ? 0 : 0);
-      if (!e.struck && on && Math.hypot(d[0], d[2]) < 1.1 && d[1] < 0.75 && d[1] > -1.6) { e.struck = true; this.hit(e, [0, 0]); }
-      if (k >= 1) { e.cool = Math.max(0.8, 2.2 - Level.n * 0.12) + Math.random(); to('chase'); }
+      const k = e.t / 0.75; for (let i = 0; i < 3; i++) e.p[i] = lerp(e.from[i], e.to[i], k);
+      if (!e.struck && Math.hypot(d[0], d[2]) < 1.2 && d[1] < 0.8 && d[1] > -1.8) { e.struck = true; this.caught(e); }
+      if (k >= 1) { e.cool = Math.max(1, 2.6 - this.n * 0.12) + Math.random(); to('chase'); }
       return;
     }
+    if (!near) return;
     turn(8);
-    const c = this.onRope(r, clamp(on ? this.t + 0.12 : 0.5, 0, 1)), s = e.sideX || (e.sideX = Math.random() < 0.5 ? -1 : 1), w = [c[0] + s * 8, c[1] + 2.6 + Math.sin(this.time * 2 + e.step) * 0.5, c[2] + Math.sin(this.time + e.step) * 1.5];
-    for (let i = 0; i < 3; i++) e.p[i] = damp(e.p[i], w[i], e.state === 'aim' ? 1 : 2.5, dt);
+    const s = e.sideX || (e.sideX = Math.random() < 0.5 ? -1 : 1), w = [P.p[0] + s * 8, P.p[1] + 3 + Math.sin(this.time * 2 + e.step) * 0.5, P.p[2] + Math.sin(this.time + e.step) * 3];
+    for (let i = 0; i < 3; i++) e.p[i] = damp(e.p[i], w[i], e.state === 'aim' ? 1 : 2, dt);
     if (e.state === 'aim') {
-      if (e.t > Math.max(0.5, 0.95 - Level.n * 0.04)) {            // いまいる所を通り抜ける
-        const p = this.onRope(r, clamp(this.t, 0, 1)), x = p[0] - e.p[0], z = p[2] + P.v[2] * 0.37 - e.p[2]; e.from = e.p.slice(); e.to = [e.p[0] + x * 2, p[1] * 2 - e.p[1] + 0.3, e.p[2] + z * 2]; e.to[1] = p[1] + 0.2 - (e.p[1] - p[1] - 0.2); e.struck = false; e.sideX = -s; to('dive'); Sound.whoosh(0.8);
-      }
-    } else if (on && this.t > 0.12 && this.t < 0.9 && e.cool <= 0 && this.calm <= 0 && !Game.dead) { this.calm = Math.max(0.9, 1.7 - Level.n * 0.08); to('aim'); e.alert = 0.8; Sound.tone(0.15, 700, 1100, 0.2, 'square'); }
+      if (e.t > Math.max(0.55, 1 - this.n * 0.04)) { const p = [P.p[0] + P.v[0] * 0.35, P.p[1] - 0.2, P.p[2] + P.v[2] * 0.35]; e.from = e.p.slice(); e.to = [0, 1, 2].map((i) => p[i] * 2 - e.p[i]); e.to[1] = p[1] - (e.p[1] - p[1]) * 0.3; e.struck = false; e.sideX = -s; to('dive'); Sound.whoosh(0.8); }
+    } else if (P.grounded && e.cool <= 0 && this.calm <= 0 && !Game.dead) { this.calm = Math.max(0.9, 1.7 - this.n * 0.08); to('aim'); e.alert = 0.8; Sound.tone(0.15, 700, 1100, 0.2, 'square'); }
   },
 
   guide() {
-    if (this.mode === 'fall' || Game.dead) return '';
-    if (this.mode === 'hang') return Touch.on ? '<b>つかまれ！</b>ジャンプを押して、よじ登れ' : '<b>つかまれ！</b>スペースを押して、よじ登れ';
-    if (this.time < 5) return Touch.on ? '<b>素手で戦え</b>「なぐる」で敵を突き落とす。ジャンプで黄色い足場へ' : '<b>素手で戦え</b>クリックか E で殴る。スペースで黄色い足場へ跳ぶ';
+    if (Game.dead) return '';
+    if (this.time < 6) return '<b>空のコース</b>敵に触られたら終わり！ 光の柱が立つドアに逃げ込め';
+    if (this.time < 12) return '<b>落ちても大丈夫</b>どこへ落ちても、丸太か白い床が受け止める';
+    if (this.time < 18) return Touch.on ? '<b>追い払え</b>触られる前に「なぐる」で突き落とす' : '<b>追い払え</b>触られる前に、クリックか E で殴って突き落とす';
     return '';
   },
 
-  // ---- 描く ----
+  // ---- 描く（一人称のこぶし） ----
   draw(at, t, cam) {
-    const I = [0, 0, 0, 1];
-    for (const r of this.ropes) {
-      let a = this.onRope(r, 0);
-      for (let i = 1; i <= 16; i++) { const b = this.onRope(r, i / 16), d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]]; Render.push((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 0.06, (a[2] + b[2]) / 2, 0.07, V.len(d) / 2 + 0.02, 0.07, i % 2 ? C.wood : C.yellow, 0, Q.up(d)); a = b; }
-    }
-    if (this.aim && this.mode === 'stand') {            // 跳べる足場のふちを光らせる
-      const { p, r } = this.aim, y = p[1] + 0.06, w = 0.1 + Math.sin(t * 7) * 0.03;
-      for (const s of [-1, 1]) { Render.push(p[0] + s * r, y, p[2], w, 0.08, r, C.yellow, 5, I); Render.push(p[0], y, p[2] + s * r, r, 0.08, w, C.yellow, 5, I); }
-      Render.push(p[0], y + 2.6 + Math.sin(t * 5) * 0.25, p[2], 0.28, 0.28, 0.28, C.yellow, 5, Q.mul(Q.yaw(t * 2), [0.38, 0, 0, 0.92]));
-      const h = Math.max(1, at[1] + 1 - y) / 2; Render.push(p[0], y + 3 + h, p[2], 0.06, h, 0.06, C.yellow, 5, I);      // 手前のふちに隠れていても分かるように、光の柱を立てる
-    }
-    if (View.bird || Game.dead || this.mode === 'fall') return;
-    const q = Q.mul(Q.yaw(Player.yaw), [Math.sin(Player.pitch / 2), 0, 0, Math.cos(Player.pitch / 2)]), k = this.fist > 0 ? Math.sin(clamp(1 - this.fist / COURSE.punch, 0, 1) * Math.PI) : 0;       // 一人称のこぶし
+    const n = this.net, I = [0, 0, 0, 1];
+    if (n) { Render.push(n.x, n.y - 0.3, n.z, n.L, 0.3, n.W, FLOOR, MAT.PLAIN, I); Render.push(n.x, n.y - 0.78, n.z, n.L * 0.9, 0.18, n.W * 0.9, FLOOR_RIM, MAT.PLAIN, I); }      // 飛んでくる白い床
+    if (View.bird || Game.dead) return;
+    const q = Q.mul(Q.yaw(Player.yaw), [Math.sin(Player.pitch / 2), 0, 0, Math.cos(Player.pitch / 2)]), k = this.fist > 0 ? Math.sin(clamp(1 - this.fist / COURSE.punch, 0, 1) * Math.PI) : 0;
     const put = (x, y, z, a, b, c, col) => { const o = Q.rot(q, [x, y, z]); Render.push(cam.eye[0] + o[0], cam.eye[1] + o[1], cam.eye[2] + o[2], a, b, c, col, 0, q); };
     for (const s of [-1, 1]) {
-      const h = s === this.side ? k : 0, up = this.mode === 'hang' && s > 0 ? 0.9 : 0, b = this.mode === 'stand' ? Math.sin(Game.bob * 1.3 + s) * 0.02 : 0;
-      put(s * (1.02 - h * 0.8), -0.98 + h * 0.62 + up + b, -1.5 - h * 1.1, 0.16, 0.15, 0.18, C.vermilion); put(s * (1.07 - h * 0.6), -1.05 + h * 0.5 + up + b, -1.05 - h * 0.8, 0.1, 0.09, 0.3, C.white);
+      const h = s === this.side ? k : 0, b = Player.grounded ? Math.sin(Game.bob * 1.3 + s) * 0.02 : 0;
+      const o = View.spread() * (1 - h);      // 大の字
+      if (o > 0.05) { put(s * (1.02 + o * 0.7), -0.98 + o * 0.8, -1.5 + o * 0.1, 0.16, 0.15, 0.18, C.vermilion); put(s * (1.07 + o * 0.4), -1.05 + o * 0.55, -1.05 - o * 0.1, 0.1, 0.09, 0.3, C.white); continue; }
+      put(s * (1.02 - h * 0.8), -0.98 + h * 0.62 + b, -1.5 - h * 1.1, 0.16, 0.15, 0.18, C.vermilion); put(s * (1.07 - h * 0.6), -1.05 + h * 0.5 + b, -1.05 - h * 0.8, 0.1, 0.09, 0.3, C.white);
     }
   },
 };

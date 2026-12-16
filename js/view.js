@@ -36,7 +36,7 @@ const View = {
     if (to) { const a = Math.atan2(-to[0], -to[2]); this.face += Math.atan2(Math.sin(a - this.face), Math.cos(a - this.face)) * (1 - Math.exp(-16 * dt)); }
 
     // カメラは主人公をなめらかに追い、高く跳ぶと引く
-    const high = Course.on() ? 0 : P.p[1] - P.hh - World.floorBelow(P.p[0], P.p[1], P.p[2]);
+    const high = P.p[1] - P.hh - World.floorBelow(P.p[0], P.p[1], P.p[2]);
     const at = P.p.slice(), boss = Boss.alive() && Boss.e.p;                       // ボス戦では、ボスも画面に入るように寄せて引く
     const sp = Math.hypot(P.v[0], P.v[2]);
     let far = 1 + clamp((sp - 12) / 60, 0, 1) * 0.3;                                // 速いほど引いて、進む先を広く見せる
@@ -75,21 +75,27 @@ const View = {
   },
 
   // 鳥瞰で見える主人公
+  // 速く落ちている間は、大の字になる（0〜1）
+  spread() { const P = Player; return P.grounded || Ride.kind || Game.dead || P.slamming ? 0 : clamp((-P.v[1] - 7) / 9, 0, 1); },
   body(p, t) {
     const P = Player, k = VIEW.body, q = Q.yaw(this.face), run = clamp(Math.hypot(P.v[0], P.v[2]) / 9, 0, 1), air = !P.grounded;
-    const lean = Game.dead ? 1.5 : P.dashT > 0 ? 1.1 : P.slamming ? 0 : run * (Ride.kind ? 0.32 : 0.18), qq = Q.mul(q, [-Math.sin(lean / 2), 0, 0, Math.cos(lean / 2)]), sw = Ride.kind ? 0.22 : air ? 0.25 : Math.sin(Game.bob * 1.3) * 0.38 * run;
+    const fly = this.spread(), lean = Game.dead ? 1.5 : fly > 0 ? lerp(run * 0.18, 1.3, fly) : P.dashT > 0 ? 1.1 : P.slamming ? 0 : run * (Ride.kind ? 0.32 : 0.18), qq = Q.mul(q, [-Math.sin(lean / 2), 0, 0, Math.cos(lean / 2)]), sw = Ride.kind ? 0.22 : air ? 0.25 : Math.sin(Game.bob * 1.3) * 0.38 * run;
     const base = [p[0], p[1] - P.hh + 0.9 * k - P.charge * 0.35 + (Ride.kind ? Ride.stats().lift + (Ride.kind === 'bike' ? 0.15 : 0.1) : 0) - River.sink * 1.0, p[2]], bike = Ride.kind === 'bike';
+    // 手足。肩や腰（px, py）からぶら下がる長さ len の棒を、前後の軸のまわりに ang だけ開く
+    const limb = (px, py, ang, len, a, d, col) => { const q2 = Q.mul(qq, [0, 0, Math.sin(ang / 2), Math.cos(ang / 2)]), o = Q.rot(qq, [(px + len * Math.sin(ang)) * k, (py - len * Math.cos(ang)) * k, 0]); Render.push(base[0] + o[0], base[1] + o[1], base[2] + o[2], a * k, len * k, d * k, col, 0, q2); };
     const part = (x, y, z, a, b, d, col, m = 0) => { const o = Q.rot(qq, [x * k, y * k, z * k]); Render.push(base[0] + o[0], base[1] + o[1], base[2] + o[2], a * k, b * k, d * k, col, m, qq); };
     if (Game.inv > 0 && !Game.dead && Math.sin(t * 40) > 0.3) return;             // 攻撃を受けた直後は点滅
     part(0, 0.7, 0, 0.24, 0.22, 0.22, C.white); part(0, 0.72, -0.2, 0.18, 0.08, 0.06, C.navy); part(0, 0.93, 0.02, 0.26, 0.06, 0.25, C.vermilion);
     part(0, 0.16, 0, 0.28, 0.3, 0.17, C.vermilion); part(0, 0.45, 0, 0.25, 0.07, 0.2, C.yellow);
     if (bike) for (const x of [-0.26, 0.26]) part(x, -0.22, -0.18, 0.1, 0.13, 0.34, C.navy);      // バイクではまたがる
+    else if (fly > 0.05) for (const s of [-1, 1]) limb(s * 0.12, -0.12, s * fly * (0.6 + Math.sin(t * 6 + s) * 0.06), 0.38, 0.11, 0.13, C.navy);      // 大の字の脚
     else { part(-0.12, -0.5, sw, 0.11, 0.38, 0.13, C.navy); part(0.12, -0.5, -sw, 0.11, 0.38, 0.13, C.navy); }
-    if (Course.on() && Course.fist > 0) for (const s of [-1, 1]) { const h = s === Course.side ? 0.62 : 0.12; part(s * 0.24, 0.26, -0.1 - h / 2, 0.09, 0.09, 0.1 + h / 2, C.white); part(s * 0.24, 0.26, -0.2 - h, 0.14, 0.13, 0.12, C.vermilion); }
+    if (fly > 0.05 && !(Course.on() && Course.fist > 0) && !Beam.on && !Beam.charging) for (const s of [-1, 1]) limb(s * 0.36, 0.44, s * fly * (1.95 + Math.sin(t * 7 + s * 2) * 0.08), 0.3, 0.09, 0.1, C.white);      // 大の字の腕
+    else if (Course.on() && Course.fist > 0) for (const s of [-1, 1]) { const h = s === Course.side ? 0.62 : 0.12; part(s * 0.24, 0.26, -0.1 - h / 2, 0.09, 0.09, 0.1 + h / 2, C.white); part(s * 0.24, 0.26, -0.2 - h, 0.14, 0.13, 0.12, C.vermilion); }
     else if (Beam.on || Beam.charging) for (const x of [-0.2, 0.2]) part(x, 0.28, -0.42, 0.09, 0.09, 0.34, C.white);
     else { part(-0.38, 0.16, -sw, 0.09, 0.3, 0.1, C.white); part(0.38, 0.16, sw, 0.09, 0.3, 0.1, C.white); }
     for (let i = 0; i < 3; i++) part(0.05 * Math.sin(t * 9 + i), 0.44 + Math.sin(t * 11 - i) * 0.05 * (1 + run), 0.28 + i * 0.22, 0.1, 0.05, 0.13, C.yellow);   // マフラー
     const h = p[1] - P.hh - World.floorBelow(p[0], p[1] - P.hh, p[2]);
-    if (air && h > 2 && !Course.on()) Render.push(p[0], p[1] - P.hh - h / 2, p[2], 0.05, h / 2, 0.05, C.vermilion, 5, [0, 0, 0, 1]);      // 真下に着地点までの線
+    if (air && h > 2) Render.push(p[0], p[1] - P.hh - h / 2, p[2], 0.05, h / 2, 0.05, C.vermilion, 5, [0, 0, 0, 1]);      // 真下に着地点までの線
   },
 };

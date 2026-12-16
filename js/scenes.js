@@ -7,14 +7,15 @@ const SCENES = {
   night: { name: '夜の街', id: 3, sky: [[0.40, 0.28, 0.55], [0.17, 0.18, 0.42], [0.05, 0.06, 0.20]], lit: [0.50, 0.55, 0.82], shade: [0.30, 0.33, 0.58], fog: 560 },
   sky: { name: '空のコース', id: 4, sky: [[1.0, 0.90, 0.76], [0.66, 0.86, 0.95], [0.20, 0.50, 0.84]], lit: [1.02, 1, 0.96], shade: [0.58, 0.62, 0.84], fog: 420 },      // js/course.js
 };
-const ROUTE = ['city', 'forest', 'canyon', 'night'];    // 2レベルごとに、この順で移る
+const ROUTE = ['city', 'forest', 'canyon', 'night'];    // 2レベルごとに、この順で移る。ボス戦の次のレベルだけは空のコース
 MAT.ROCK = 6; MAT.FALL = 7;
 const GRASS = [0.45, 0.70, 0.36], BARK = [0.46, 0.31, 0.23], PINE = [0.20, 0.50, 0.36], ROCKS = [[0.88, 0.50, 0.32], [0.82, 0.43, 0.29], [0.92, 0.59, 0.38]];
 
 Object.assign(World, {
   scene: 'city', choice: '',
   // そのレベルの場所。メニューで選んだ場所があれば、それに固定
-  sceneFor(n) { return SCENES[this.choice] ? this.choice : ROUTE[Math.floor(n / 2) % ROUTE.length]; },
+  skyAt: (n) => n > 5 && n % 5 === 1,
+  sceneFor(n) { return SCENES[this.choice] ? this.choice : this.skyAt(n) ? 'sky' : ROUTE[Math.floor(n / 2) % ROUTE.length]; },
 
   load(name) {
     this.scene = name; this.broken = false; this.boxes = []; this.spawns = []; this.grid = new Map();
@@ -26,6 +27,7 @@ Object.assign(World, {
   riverX(z) { const r = SCENES[this.scene].river; return r[0] + r[1] * Math.sin(z * r[2]); },
   // 水の上か。m は岸からの余裕
   water(x, z, m = 0) {
+    if (this.scene === 'sky') return false;              // 空のコースに水はない
     if (Math.max(Math.abs(x), Math.abs(z)) > ISLAND) return true;
     const S = SCENES[this.scene], r = S.river;
     if (!r) return false;

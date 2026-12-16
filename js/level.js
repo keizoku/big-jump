@@ -3,7 +3,7 @@
 // 恐竜のいる場所か
 const wild = (n) => ['forest', 'canyon'].includes(World.sceneFor(n));
 const DINO_NEWS = { 2: '恐竜ラプトルの群れ！ 低く構えたら飛びかかってくる', 3: 'サイボーグと恐竜の群れだ！', 4: '巨大ティラノサウルス！ 突進を岩にぶつけさせろ' };
-const NIGHT_NEWS = { 6: '狼の群れ！ 遠ぼえしたら一斉に襲ってくる' };
+const NIGHT_NEWS = { 6: '狼の群れ！ 遠ぼえしたら一斉に襲ってくる', 7: '狼の群れと、盾のロボ！ 遠ぼえしたら一斉に襲ってくる' };
 const NEWS = {                    // そのレベルから出る敵の紹介
   2: '撃つロボと、走ってきて爆発するロボ！',
   3: 'サイボーグが来る… 目を離すな',
@@ -51,7 +51,7 @@ const Level = {
   },
 
   killed(e) {
-    if (Course.on()) return;                           // 空のコースは、ゴールすると次へ進む
+    if (Course.on()) return;                           // 空のコースは、ドアに入ると次へ進む
     if (this.c.boss) { if (e.kind === 'boss') this.winT = 2.6; return; }
     if (++this.got >= this.c.quota) this.up();
   },
@@ -61,8 +61,8 @@ const Level = {
     if (this.n > +store.get('bestLevel', 0)) store.set('bestLevel', this.n);
     if (World.sceneFor(this.n) !== World.scene || Course.on()) Game.trip = 1; else Enemies.fit();
     Game.heal(30); Cells.add(40); Sound.levelUp();
-    const go = Game.trip > 0 ? SCENES[World.sceneFor(this.n)].name + 'へ！ ' : '';
-    Game.banner('LEVEL ' + this.n, Course.on() ? '次の空のコースへ！ 追っ手が増える' : go + (this.c.boss ? Boss.name() + 'が来る！ 倒せば次のレベルへ' : (wild(this.n) && DINO_NEWS[this.n]) || (World.sceneFor(this.n) === 'night' && NIGHT_NEWS[this.n]) || NEWS[this.n] || '敵がさらに強くなった！'));
+    const sky = World.sceneFor(this.n) === 'sky', go = Game.trip > 0 ? SCENES[World.sceneFor(this.n)].name + 'へ！ ' : '';
+    Game.banner('LEVEL ' + this.n, sky ? (Course.on() ? 'セーフ！ 次の空のコースへ。追っ手が増える' : '空のコースへ！ 敵に触られたら終わり。ドアに逃げ込め') : go + (this.c.boss ? Boss.name() + 'が来る！ 倒せば次のレベルへ' : (wild(this.n) && DINO_NEWS[this.n]) || (World.sceneFor(this.n) === 'night' && NIGHT_NEWS[this.n]) || NEWS[this.n] || '敵がさらに強くなった！'));
   },
 
   tick(dt) {
