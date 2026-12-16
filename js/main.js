@@ -146,7 +146,8 @@ const Game = {
     if (this.beatT < 0) { this.beatT = 1; Sound.beat(); }
     const H = 1 / 120;
     this.stop -= dt;
-    this.acc += Math.min(dt, 0.1) * (this.dead ? 0.35 : this.stop > 0 && this.effects ? 0.1 : 1);   // 当たった瞬間だけ時間をほぼ止める
+    this.slowT = (this.slowT || 0) - dt;
+    this.acc += Math.min(dt, 0.1) * (this.dead ? 0.35 : this.stop > 0 && this.effects ? 0.1 : this.slowT > 0 ? 0.3 : 1);   // 狼を殴り飛ばした時は、一瞬スロー   // 当たった瞬間だけ時間をほぼ止める
     while (this.acc >= H) {
       this.acc -= H; this.time += H;
       Player.step(H, input); Beam.input(H, input);
@@ -294,6 +295,10 @@ const Game = {
       mk.firstElementChild.textContent = (out && side < 0 ? '◀ ' : '') + '電池 ' + V.len([0, 1, 2].map((i) => cell.p[i] - P.p[i])).toFixed(0) + 'm' + (out && side > 0 ? ' ▶' : '');
       }
     }
+    const sky = Course.on(), wolf = sky && !this.dead && Course.wolfNear;      // 空のコース：得点、記録、近くの狼、速さ
+    set('score', sky ? `★<b>${Course.score}</b>` : ''); $('skyrec').hidden = !(sky && Course.recT > 0 && Course.rec); if (sky) set('skyrec', Course.rec);
+    $('wolf').hidden = !wolf; if (wolf) { this.birdMark($('wolf'), Enemies.center(wolf.e), '狼'); $('wolf').classList.toggle('close', wolf.d < 12); }
+    $('rush').style.opacity = sky ? Course.rush * 0.9 : 0;
     const foe = View.lost(); $('foe').hidden = !foe;
     if (foe) this.birdMark($('foe'), Enemies.center(foe), '敵');
     const g = Level.guide(); $('guide').hidden = !g;
@@ -441,7 +446,7 @@ function boot() {
   $('v1').addEventListener('click', () => View.set(false)); $('v2').addEventListener('click', () => View.set(true));
   Ride.auto = store.get('auto', '1') === '1'; $('auto').checked = Ride.auto;
   $('auto').addEventListener('change', (e) => { Ride.auto = e.target.checked; store.set('auto', Ride.auto ? '1' : '0'); });
-  const places = [...$('places').children], mark = () => { places.forEach((b) => b.setAttribute('aria-pressed', b.dataset.p === World.choice)); $('pick').classList.toggle('calm', World.choice === 'sky'); $('pick').classList.toggle('tour', !SCENES[World.choice]); };      // 空のコースにボスはいない
+  const places = [...$('places').children], mark = () => { places.forEach((b) => b.setAttribute('aria-pressed', b.dataset.p === World.choice)); $('pick').classList.toggle('calm', World.choice === 'sky' || World.choice === 'daily'); $('pick').classList.toggle('tour', !SCENES[World.choice]); };      // 空のコースにボスはいない
   for (const b of places) b.addEventListener('click', () => {      // 場所を変えたら、いまのレベルをその場所で始め直す
     World.choice = b.dataset.p; store.set('place', World.choice); mark();
     if (World.sceneFor(Level.n) !== World.scene || Course.on()) restart(Level.n, true);
