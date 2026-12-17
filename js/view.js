@@ -90,8 +90,8 @@ const View = {
     if (bike) for (const x of [-0.26, 0.26]) part(x, -0.22, -0.18, 0.1, 0.13, 0.34, C.navy);      // バイクではまたがる
     else if (fly > 0.05) for (const s of [-1, 1]) limb(s * 0.12, -0.12, s * fly * (0.6 + Math.sin(t * 6 + s) * 0.06), 0.38, 0.11, 0.13, C.navy);      // 大の字の脚
     else { part(-0.12, -0.5, sw, 0.11, 0.38, 0.13, C.navy); part(0.12, -0.5, -sw, 0.11, 0.38, 0.13, C.navy); }
-    if (fly > 0.05 && !(Course.on() && Course.fist > 0) && !Beam.on && !Beam.charging) for (const s of [-1, 1]) limb(s * 0.36, 0.44, s * fly * (1.95 + Math.sin(t * 7 + s * 2) * 0.08), 0.3, 0.09, 0.1, C.white);      // 大の字の腕
-    else if (Course.on() && Course.fist > 0) for (const s of [-1, 1]) { const h = s === Course.side ? 0.62 : 0.12; part(s * 0.24, 0.26, -0.1 - h / 2, 0.09, 0.09, 0.1 + h / 2, C.white); part(s * 0.24, 0.26, -0.2 - h, 0.14, 0.13, 0.12, C.vermilion); }
+    if (Saber.on()) { part(0.34, 0.24, -0.22, 0.09, 0.09, 0.3, C.white); part(-0.38, 0.16, -sw, 0.09, 0.3, 0.1, C.white); }      // セーバーを握る
+    else if (fly > 0.05 && !Beam.on && !Beam.charging) for (const s of [-1, 1]) limb(s * 0.36, 0.44, s * fly * (1.95 + Math.sin(t * 7 + s * 2) * 0.08), 0.3, 0.09, 0.1, C.white);      // 大の字の腕
     else if (Beam.on || Beam.charging) for (const x of [-0.2, 0.2]) part(x, 0.28, -0.42, 0.09, 0.09, 0.34, C.white);
     else { part(-0.38, 0.16, -sw, 0.09, 0.3, 0.1, C.white); part(0.38, 0.16, sw, 0.09, 0.3, 0.1, C.white); }
     for (let i = 0; i < 3; i++) part(0.05 * Math.sin(t * 9 + i), 0.44 + Math.sin(t * 11 - i) * 0.05 * (1 + run), 0.28 + i * 0.22, 0.1, 0.05, 0.13, C.yellow);   // マフラー

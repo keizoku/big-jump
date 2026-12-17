@@ -117,6 +117,7 @@ const Shots = {
       s.t += dt;
       for (let i = 0; i < 3; i++) s.p[i] += s.v[i] * dt;
       const x = s.p[0] - P.p[0], z = s.p[2] - P.p[2], y = Math.max(0, Math.abs(s.p[1] - P.p[1]) - P.hh);
+      if (s.mine) { for (const e of Enemies.list) { if (!Enemies.alive(e)) continue; const c = Enemies.center(e); if (Math.hypot(c[0] - s.p[0], c[1] - s.p[1], c[2] - s.p[2]) < 0.8 + 0.5 * e.s) { s.t = 99; e.inv = 0; Enemies.hit(e, s.v.map((v, i) => i === 1 ? 10 : v * 0.6), 2); Game.dust(s.p, 8, 6, C.yellow); break; } } if (World.pointHit(s.p)) s.t = 99; continue; }      // ライトセーバーではね返した弾は、敵に当たる
       if (Math.hypot(x, y, z) < 0.75) { s.t = 99; Game.hurt(Level.c.damage, [s.v[0] * 0.35, 4, s.v[2] * 0.35]); continue; }
       const b = Beam.on && Beam.off(o, s.p);
       if (b && b.r < Beam.radius() + 0.5) { s.t = 99; Game.dust(s.p, 4, 5, C.yellow); continue; }

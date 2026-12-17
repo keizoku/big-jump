@@ -3,7 +3,7 @@
 const $ = (id) => document.getElementById(id);
 const store = { get(k, d) { try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
 
-const input = { f: 0, r: 0, jump: false, sprint: false, beam: false, jumpPressed: false, dashPressed: false, hitPressed: false, beamPressed: false };
+const input = { f: 0, r: 0, jump: false, sprint: false, beam: false, jumpPressed: false, dashPressed: false, hitPressed: false, beamPressed: false, saberPressed: false };
 const BEAM_COLOR = [0.35, 0.82, 0.98];
 const keys = new Set();
 const TURN_SPEED = 2.6;   // 矢印キーで見回す速さ（ラジアン/秒）
@@ -134,7 +134,7 @@ const Game = {
     input.jump = keys.has('Space') || Touch.jump; input.sprint = keys.has('ShiftLeft') || keys.has('ShiftRight') || Touch.sprint;
     if (this.dead) {                               // やられたら操作を止め、少しして結果を出す
       this.deadT += dt; keys.clear(); Touch.clear();
-      Object.assign(input, { f: 0, r: 0, jump: false, sprint: false, beam: false, jumpPressed: false, dashPressed: false, hitPressed: false, beamPressed: false });
+      Object.assign(input, { f: 0, r: 0, jump: false, sprint: false, beam: false, jumpPressed: false, dashPressed: false, hitPressed: false, beamPressed: false, saberPressed: false });
       if (this.deadT > 1.6) { gameOver(); return; }
     }
     this.inv -= dt;
@@ -147,11 +147,11 @@ const Game = {
     const H = 1 / 120;
     this.stop -= dt;
     this.slowT = (this.slowT || 0) - dt;
-    this.acc += Math.min(dt, 0.1) * (this.dead ? 0.35 : this.stop > 0 && this.effects ? 0.1 : this.slowT > 0 ? 0.3 : 1);   // 狼を殴り飛ばした時は、一瞬スロー   // 当たった瞬間だけ時間をほぼ止める
+    this.acc += Math.min(dt, 0.1) * (this.dead ? 0.35 : this.stop > 0 && this.effects ? 0.1 : this.slowT > 0 ? 0.3 : 1);   // 当たった瞬間だけ時間をほぼ止める
     while (this.acc >= H) {
       this.acc -= H; this.time += H;
-      Player.step(H, input); Beam.input(H, input);
-      input.jumpPressed = input.dashPressed = input.hitPressed = input.beamPressed = false;
+      Player.step(H, input); Beam.input(H, input); Saber.input(H, input); Saber.step(H);
+      input.jumpPressed = input.dashPressed = input.hitPressed = input.beamPressed = input.saberPressed = false;
       if (Course.on()) { if (this.tick++ & 1) { Props.step(H * 2); Course.step(H * 2); Enemies.step(H * 2); Attacks.step(H * 2); Items.step(H * 2); Level.tick(H * 2); } } else if (this.tick++ & 1) { Ride.step(H * 2); Props.step(H * 2); Wreck.step(H * 2); Enemies.step(H * 2); River.step(H * 2); Beam.step(H * 2); Shots.step(H * 2); Attacks.step(H * 2); Items.step(H * 2); Cells.step(H * 2); Level.tick(H * 2); }
     }
     for (const p of this.parts) {
@@ -215,6 +215,7 @@ const Game = {
 
     Ride.draw(at, t); if (Course.on()) Course.draw(at, t, this.cam);
     if (View.bird) View.body(at, t);
+    Saber.draw(this.cam);
     // 一人称では、自分の影だけを描く
     const q = Q.yaw(P.yaw), sw = P.grounded ? Math.sin(this.bob * 1.3) * 0.35 * clamp(V.len(P.v) / 9, 0, 1) : 0.25, base = this.count0 = Render.count;
     if (!View.bird) for (const [x, y, z, a, b, d] of [[0, 0.68, 0, 0.16, 0.18, 0.16], [0, 0.2, 0, 0.24, 0.3, 0.14], [-0.13, -0.5, sw, 0.1, 0.4, 0.12], [0.13, -0.5, -sw, 0.1, 0.4, 0.12], [-0.34, 0.2, -sw, 0.08, 0.3, 0.1], [0.34, 0.2, sw, 0.08, 0.3, 0.1]]) {
@@ -281,6 +282,15 @@ const Game = {
     const set = (id, v) => { if (this['_' + id] !== v) { this['_' + id] = v; $(id).innerHTML = v; return true; } };
     set('lv', 'LEVEL ' + Level.n); set('left', Course.on() ? `ドアまで<b>${Course.left().toFixed(0)}</b>m` : Level.c.boss ? 'ボス戦' : `あと<b>${Level.c.quota - Level.got}</b>体`);
     set('hpn', Math.ceil(this.hp));
+    const door = Course.on() && !Course.done && !this.dead ? Course.near() : null;      // 空のコースでは、行きやすいドアを矢印で指す
+    $('arrow').hidden = !door;
+    if (door) {
+      const y = P.yaw, dx = door.x - P.p[0], dz = door.z - P.p[2], far = Math.hypot(dx, dz), down = P.p[1] - P.hh - door.y;
+      const a = far < 4 ? (down > 1 ? 180 : 0) : Math.atan2(Math.cos(y) * dx - Math.sin(y) * dz, -Math.sin(y) * dx - Math.cos(y) * dz) * 180 / Math.PI;
+      $('arrow').firstChild.style.transform = `rotate(${a.toFixed(0)}deg)`;
+      $('arrow').lastChild.textContent = (door.gold ? '金のドア ' : 'ドア ') + (far < 4 ? '' : far.toFixed(0) + 'm 先') + (Math.abs(down) > 2 ? (far < 4 ? '' : '・') + Math.abs(down).toFixed(0) + (down > 0 ? 'm 下' : 'm 上') : far < 4 ? 'すぐそこ' : '');
+      $('arrow').classList.toggle('gold', door.gold);
+    }
     for (const id of ['hp', 'lag']) $(id).style.transform = `scaleX(${this.hp / 100})`;
     const low = this.hp <= 30; $('life').classList.toggle('mid', this.hp <= 60 && !low); $('life').classList.toggle('low', low); $('danger').hidden = !low;
     const b = Boss.e || Dino.big(); $('boss').hidden = !b; $('hud').classList.toggle('fight', !!b);
@@ -297,7 +307,7 @@ const Game = {
     }
     const sky = Course.on(), wolf = sky && !this.dead && Course.wolfNear;      // 空のコース：得点、記録、近くの狼、速さ
     set('score', sky ? `★<b>${Course.score}</b>` : ''); $('skyrec').hidden = !(sky && Course.recT > 0 && Course.rec); if (sky) set('skyrec', Course.rec);
-    $('wolf').hidden = !wolf; if (wolf) { this.birdMark($('wolf'), Enemies.center(wolf.e), '狼'); $('wolf').classList.toggle('close', wolf.d < 12); }
+    $('wolf').hidden = !wolf; if (wolf) { this.birdMark($('wolf'), Enemies.center(wolf.e), wolf.e.kind === 'gorilla' ? 'ゴリラ' : '狼'); $('wolf').classList.toggle('close', wolf.d < 12); }
     $('rush').style.opacity = sky ? Course.rush * 0.9 : 0;
     const foe = View.lost(); $('foe').hidden = !foe;
     if (foe) this.birdMark($('foe'), Enemies.center(foe), '敵');
@@ -305,7 +315,7 @@ const Game = {
     if (g && set('guide', g)) this.replay($('guide'));
     $('ring').style.strokeDashoffset = 100 - charge * 100;
     $('reticle').classList.toggle('full', charge >= 1);
-    if (this.sky !== Course.on()) { this.sky = Course.on(); document.body.classList.toggle('course', this.sky); $('beam').textContent = this.sky ? 'なぐる' : 'ビーム'; }
+    if (this.sky !== Course.on()) { this.sky = Course.on(); document.body.classList.toggle('course', this.sky); }
     if (Touch.on) $('hit').hidden = P.grounded || P.airTime < 0.15;     // 急降下は空中でだけ出す
     $('d1').classList.toggle('off', P.dashes < 1); $('d2').classList.toggle('off', P.dashes < 2); $('dj').classList.toggle('off', !P.canDouble);
   },
@@ -341,7 +351,7 @@ function restart(level = 1, keep = false) {
   Game.trip = 0;
   Level.set(level);
   if (World.broken || World.scene !== World.sceneFor(level) || World.scene === 'sky' || !World.boxes.length) World.load(World.sceneFor(level));
-  Player.reset(); View.reset(); Props.spawn(); Wreck.reset(); Beam.reset();
+  Player.reset(); View.reset(); Props.spawn(); Wreck.reset(); Beam.reset(); Saber.reset();
   if (keep) Enemies.stage(); else { Enemies.spawn(); Game.best = 0; }
   Shots.list = []; Attacks.list = []; Attacks.waves = []; Items.list = []; Game.hits = []; Game.stars = [];
   Ride.kind = null;
@@ -354,7 +364,7 @@ function restart(level = 1, keep = false) {
 // 遊んでいる途中で次の場所へ移る。体力・エネルギー・乗り物はそのまま
 function travel() {
   const { energy, spare } = Cells;
-  World.load(World.sceneFor(Level.n)); Player.reset(); View.reset(); Props.spawn(); Wreck.reset(); Beam.reset(); Enemies.stage();
+  World.load(World.sceneFor(Level.n)); Player.reset(); View.reset(); Props.spawn(); Wreck.reset(); Beam.reset(); Saber.reset(); Enemies.stage();
   Shots.list = []; Attacks.list = []; Attacks.waves = []; Items.list = []; Game.hits = []; Game.stars = []; Game.parts = [];
   Ride.reset(); Cells.reset(); Cells.energy = energy; Cells.spare = spare;
 }
@@ -393,7 +403,7 @@ document.addEventListener('mousemove', (e) => {
   if (!Game.running || Touch.on || (freeLook && !drag)) return;
   lookBy(e.movementX, e.movementY, 0.0022);
 });
-document.addEventListener('mousedown', (e) => { if (!Game.running || Touch.on) return; drag = true; if (e.button === 0) { keys.add('Mouse'); input.beamPressed = true; } if (e.button === 2) input.hitPressed = true; });
+document.addEventListener('mousedown', (e) => { if (!Game.running || Touch.on) return; drag = true; if (e.button === 0) { keys.add('Mouse'); input.beamPressed = true; } if (e.button === 2) input.hitPressed = true; if (e.button === 1) { e.preventDefault(); input.saberPressed = true; } });
 document.addEventListener('mouseup', (e) => { drag = false; if (e.button === 0) keys.delete('Mouse'); });
 document.addEventListener('contextmenu', (e) => e.preventDefault());
 window.addEventListener('blur', () => { if (!Touch.on) pause(); });
@@ -408,6 +418,7 @@ document.addEventListener('keydown', (e) => {
   if (e.code.startsWith('Shift')) input.dashPressed = true;
   if (e.code === 'KeyF') input.hitPressed = true;
   if (e.code === 'KeyE') input.beamPressed = true;
+  if (e.code === 'KeyC') input.saberPressed = true;
   if (e.code === 'KeyM') Sound.toggle();
   if (e.code === 'KeyQ') Ride.toggle();
   if (e.code === 'KeyV') View.set(!View.bird);

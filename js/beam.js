@@ -20,7 +20,7 @@ const Beam = {
 
   // ボタンの処理（120Hz）
   input(dt, input) {
-    if (Course.on()) { this.target = null; Course.input(dt, input); return; }                            // 空のコースでは素手
+    if (Course.on()) { this.target = null; this.charging = false; return; }                            // 空のコースでは逃げるだけ
     if (input.beamPressed) { if (Cells.energy < CELL.tap) { Game.onEmpty(); return; } this.charging = true; this.charge = 0; }
     if (!this.charging) return;
     if (input.beam) this.charge = Math.min(Cells.limit(), this.charge + dt / BEAM.chargeTime);
