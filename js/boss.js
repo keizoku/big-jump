@@ -6,6 +6,7 @@
 //   laser : 目からビーム。走るか、建物の陰に隠れてかわす
 //   tired : 大技の後は動けなくなり、胸のコアが開く。ダメージ2倍
 // Level 10、20… は細身の「巨大サイボーグ」。同じ技を、ずっと速く仕掛けてくる。
+// Level 15、30… は「大魔王」（demon.js）。あたり一帯を吹き飛ばす、いちばん強いボス。
 // 体力が半分になると怒って、攻撃が激しくなる。
 const BOSS = {
   every: 5,                       // 何レベルごとに出るか
@@ -20,9 +21,9 @@ const BOSS_COLOR = [0.36, 0.27, 0.58];
 const Boss = {
   e: null, laser: null,
 
-  slim: (n) => n % (BOSS.every * 2) === 0,               // 細身のボスが出るレベル
-  name: (n = Level.n) => Boss.slim(n) ? '巨大サイボーグ' : '巨大ロボ',
-  mid: (e) => e.slim ? 10 : BOSS.mid,
+  slim: (n) => n % (BOSS.every * 2) === 0 && !Demon.is(n),               // 細身のボスが出るレベル
+  name: (n = Level.n) => Demon.is(n) ? '大魔王' : Boss.slim(n) ? '巨大サイボーグ' : '巨大ロボ',
+  mid: (e) => e.demon ? DEMON.mid : e.slim ? 10 : BOSS.mid,
   reset() { this.e = this.laser = null; },
   alive() { return !!this.e && Enemies.alive(this.e); },
   angry(e) { return e.hp <= e.max / 2; },
@@ -53,6 +54,7 @@ const Boss = {
     const e = this.e = Enemies.make(p[0], p[1] + 75, p[2], 'boss');
     e.yaw = Math.atan2(p[0] - P[0], p[2] - P[2]); e.slim = this.slim(Level.n); e.last = ''; e.jumps = 0; e.rage = false; e.stagger = 0; e.arm = [0, 0]; e.open = 0;
     Enemies.list.push(e);
+    if (Demon.is(Level.n)) { Demon.enter(e, p); return; }
     this.jump(e, p, 1.5); e.enter = true; Sound.whoosh(1);
   },
 
@@ -98,9 +100,10 @@ const Boss = {
     e.v = [0, 1, 2].map((i) => (p[i] - e.p[i]) / T + (i === 1 ? GRAVITY * T / 2 : 0));
     e.mark = { p, r: 8, T }; this.to(e, 'leap');
   },
-  eye(e) { const r = Q.rot(Q.yaw(e.yaw), [0, e.slim ? 13.8 : 12, -2.2]); return [e.p[0] + r[0], e.p[1] + r[1], e.p[2] + r[2]]; },
+  eye(e) { if (e.demon) return Demon.eye(e); const r = Q.rot(Q.yaw(e.yaw), [0, e.slim ? 13.8 : 12, -2.2]); return [e.p[0] + r[0], e.p[1] + r[1], e.p[2] + r[2]]; },
 
   think(e, dt) {
+    if (e.demon) { Demon.think(e, dt); return; }
     const P = Player, L = Level.c, rage = e.rage, slim = e.slim, d = [P.p[0] - e.p[0], P.p[1] - P.hh - e.p[1], P.p[2] - e.p[2]], flat = Math.hypot(d[0], d[2]);
     e.stagger -= dt;
     const tired = e.state === 'tired', up = e.state === 'fist' ? (e.done ? -0.9 : clamp(e.t / 0.6, 0, 1) * 2.7) : e.state === 'volley' ? 2.4 : e.state === 'leap' ? 1.6 : e.state === 'roar' ? 2 : tired ? -0.25 : 0;
@@ -205,8 +208,9 @@ const Boss = {
   // 主人公との接触。頭の上への急降下がいちばん効く
   touch(e) {
     const P = Player, d = [P.p[0] - e.p[0], P.p[2] - e.p[2]], flat = Math.hypot(...d), feet = P.p[1] - P.hh - e.p[1], n = flat > 0.1 ? [d[0] / flat, d[1] / flat] : [1, 0];
-    if (flat > 4.6 || feet > BOSS.top + 0.6 || feet < -1.5 || (Game.inv > 0.5 && P.dashT <= 0 && !P.slamming)) return;
-    const head = feet > 10.5 && P.v[1] < -3;
+    const top = e.demon ? DEMON.top : BOSS.top;
+    if (flat > (e.demon ? 3.2 : 4.6) || feet > top + 0.6 || feet < -1.5 || (Game.inv > 0.5 && P.dashT <= 0 && !P.slamming)) return;
+    const head = feet > top - 3.1 && P.v[1] < -3;
     if (P.slamming || head) {
       const slam = P.slamming;
       e.inv = 0;
@@ -216,7 +220,7 @@ const Boss = {
       return;
     }
     if (P.dashT > 0) { this.hit(e, 2, false); P.shove([n[0] * 16, 14, n[1] * 16]); P.bounce(14); Game.inv = Math.max(Game.inv, 0.35); return; }
-    const m = Math.min(0.3, 4.6 - flat), solids = P.near(1);                        // 歩いて当たったら押し出す
+    const m = Math.min(0.3, (e.demon ? 3.2 : 4.6) - flat), solids = P.near(1);                        // 歩いて当たったら押し出す
     P.moveAxis(0, n[0] * m, solids); P.moveAxis(2, n[1] * m, solids);
   },
 
@@ -234,6 +238,7 @@ const Boss = {
     this.drawLaser(e, t);
   },
   draw(e) {
+    if (e.demon) { Demon.draw(e); return; }
     if (e.slim) { this.drawSlim(e); return; }
     const fly = e.state === 'fly', t = Game.time, dying = e.state === 'dying', tired = e.state === 'tired', jit = dying ? Math.sin(t * 70) * 0.25 : 0;
     const sq = 1 - e.squash * 0.35 - (tired ? 0.06 : 0), q = fly ? e.q : Q.yaw(e.yaw), o = fly ? e.p : [e.p[0] + jit, e.p[1] + BOSS.mid * sq, e.p[2]];
