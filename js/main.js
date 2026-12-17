@@ -296,7 +296,8 @@ const Game = {
       const y = P.yaw, dx = door.x - P.p[0], dz = door.z - P.p[2], far = Math.hypot(dx, dz), down = P.p[1] - P.hh - door.y;
       const a = far < 4 ? (down > 1 ? 180 : 0) : Math.atan2(Math.cos(y) * dx - Math.sin(y) * dz, -Math.sin(y) * dx - Math.cos(y) * dz) * 180 / Math.PI;
       $('arrow').firstChild.style.transform = `rotate(${a.toFixed(0)}deg)`;
-      $('arrow').lastChild.textContent = (door.gold ? '金のドア ' : 'ドア ') + (far < 4 ? '' : far.toFixed(0) + 'm 先') + (Math.abs(down) > 2 ? (far < 4 ? '' : '・') + Math.abs(down).toFixed(0) + (down > 0 ? 'm 下' : 'm 上') : far < 4 ? 'すぐそこ' : '');
+      const L = Course.land, aim = L && L.door;
+      $('arrow').lastChild.textContent = aim ? (L.door.gold ? '◎ このまま金のドアに着地!' : '◎ このままドアに着地!') : (door.gold ? '金のドア ' : 'ドア ') + (far < 4 ? '' : far.toFixed(0) + 'm 先') + (Math.abs(down) > 2 ? (far < 4 ? '' : '・') + Math.abs(down).toFixed(0) + (down > 0 ? 'm 下' : 'm 上') : far < 4 ? 'すぐそこ' : '');
       $('arrow').classList.toggle('gold', door.gold);
     }
     for (const id of ['hp', 'lag']) $(id).style.transform = `scaleX(${this.hp / 100})`;

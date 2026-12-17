@@ -10,7 +10,6 @@ const COURSE = {
   ahead: 0.7,                     // その丸太は、何秒先に着く所に出すか
   chase: 70,
   magnet: 11,                     // コインを吸い寄せる距離 m
-  pull: 32, pullDown: 90,        // 落ちてくる時、ドアの足場へ寄せる範囲 m（横 / 下）
   pad: 5,                         // ドアの足場の大きさ（半分の幅 m）。乗れば入れる
   apeLeap: 32,                    // ゴリラが跳びかかってくる距離 m
 };
@@ -165,6 +164,24 @@ const Course = {
     this.logs.push({ b, x, y: g.y, z, ax: 0, L: S, w: S, tag: 'pad', parent: g, boxes: [] }); }
     this.doors.push({ g, x, y: g.y, z, w, gold });
   },
+  // 今の速さのまま落ちたら着く場所。丸太かドアの足場に着くなら、その場所と、ドアかどうか
+  landing(P) {
+    const p = P.p.slice(), v = P.v.slice(), dt = 1 / 20, top = p[1] - P.hh, path = [];
+    const cand = this.logs.filter((g) => g.y < top + 0.2 && g.y > top - 700 && Math.abs(g.x - p[0]) < 300 && Math.abs(g.z - p[2]) < 300 && !g.gone);
+    for (let t = 0; t < 14; t += dt) {
+      const was = p[1] - P.hh, d = 1 - TUNE.drag * V.len(v) * dt;
+      v[0] *= d; v[2] *= d; v[1] = v[1] * d - GRAVITY * dt;
+      for (let i = 0; i < 3; i++) p[i] += v[i] * dt;
+      const feet = p[1] - P.hh; if (Math.round(t / dt) % 3 === 2) path.push(p.slice());
+      let hit = null;
+      for (const g of cand) if (g.y <= was + 0.05 && g.y > feet - 0.05 && Math.abs(p[0] - g.x) <= (g.ax ? g.w : g.L) + 0.3 && Math.abs(p[2] - g.z) <= (g.ax ? g.L : g.w) + 0.3 && (!hit || g.y > hit.y)) hit = g;
+      if (hit) {
+        const door = hit.tag === 'pad' ? this.doors.find((d) => d.g === hit.parent) : null;
+        return { p: [p[0], hit.y, p[2]], g: hit, door, t, path };
+      }
+    }
+    return null;
+  },
   // いちばん近いドアまでの距離
   left() { const d = this.near(), P = Player; return d ? Math.hypot(d.x - P.p[0], d.y - P.p[1] + P.hh, d.z - P.p[2]) : 0; },
   // 行きやすいドア。上にあるドアは登りにくいので、遠いものとして選ぶ
@@ -226,13 +243,6 @@ const Course = {
     this.plog = P.grounded ? this.under(P.p[0], P.p[1] - P.hh, P.p[2]) : null;
     if (this.plog === this.edge) Level.tell('hole', '<b>大穴だ！</b>思い切って飛び込め。ずっと下に、丸太の道の続きがある');
     if (!this.done && !Game.dead && this.plog && this.plog.tag === 'pad') { const d = this.doors.find((d) => d.g === this.plog.parent); if (d) this.goal(d); }      // ドアの足場に乗れば、入れる
-    const home = !this.done && !Game.dead && this.plog && this.doors.find((d) => d.g === this.plog);
-    if (home) {      // ドアのある丸太に着いたら、ドアへ吸い寄せられる
-      if (!this.homeT) { this.homeT = 0.001; Game.sfx('ドアだ!!', 1.4); Sound.twinkle(0.8); }
-      this.homeT += dt; const dx = home.x - P.p[0], dz = home.z - P.p[2], l = Math.hypot(dx, dz), k = Math.min(1, (8 + 30 * this.homeT) * dt / Math.max(l, 0.01));
-      P.p[0] += dx * k; P.p[2] += dz * k;
-      if (Math.random() < dt * 30) Game.dust(Game.feet(), 1, 4, C.yellow);
-    } else this.homeT = 0;
     if (!this.done && !Game.dead) for (const d of this.doors) {      // ドアをくぐったら、次へ
       const a = d.g.ax ? P.p[2] - d.z : P.p[0] - d.x, c = d.g.ax ? P.p[0] - d.x : P.p[2] - d.z, h = P.p[1] - P.hh - d.y;
       if (h > -0.3 && h < 2.4 && ((Math.abs(a) < 0.6 && Math.abs(c) < d.w) || Math.hypot(a, c) < 1.7)) { this.goal(d); break; }
@@ -272,11 +282,9 @@ const Course = {
       g.got = true; this.ringN++; this.score += 30; Sound.notes([[880, 0], [1175, 0.07], [1568, 0.14]], 0.1, 0.2, 'triangle'); Game.dust(P.p, 14, 9, HOOP);
       if (this.ringN === this.rings.length) { this.head = 12; this.score += 100; Game.sfx('輪を全部くぐった!!', 2); Level.tell('rings', '<b>パーフェクト！</b>次のレベルは、狼が遅れて来る'); } else Game.sfx(`輪 ${this.ringN}/${this.rings.length}`, 1.4);
     }
-    if (!P.grounded && P.v[1] < -3) {
-      const feet = y - P.hh; let best = null, bl = COURSE.pull;
-      for (const d of this.doors) { const dy = feet - d.y; if (dy < 0.5 || dy > COURSE.pullDown) continue; const l = Math.hypot(d.x - P.p[0], d.z - P.p[2]); if (l < bl) { bl = l; best = d; } }
-      if (best && bl > 0.8) { const k = Math.min(bl - 0.8, 15 * dt) / bl; P.p[0] += (best.x - P.p[0]) * k; P.p[2] += (best.z - P.p[2]) * k; }
-    }
+    this.land = !P.grounded && P.v[1] < -2 ? this.landing(P) : null;      // このまま落ちたら、どこに着くか
+    if (this.land && this.land.door && !this.aimed) { this.aimed = true; Sound.tone(0.08, 880, 1320, 0.12, 'triangle'); }
+    if (!this.land || !this.land.door) this.aimed = false;
     if (!P.grounded) this.airT += dt;
     else { if (this.airT > 1.2 && this.plog && this.plog.tag !== 'net') this.bonus(20, 'ナイス着地!'); this.airT = 0; }
     // 崩れる丸太。乗ると、きしんで、少しして落ちる
@@ -470,6 +478,12 @@ const Course = {
     const n = this.net, I = [0, 0, 0, 1]; t = Game.time;
     if (n) { Render.push(n.x, n.y - 0.3, n.z, n.L, 0.3, n.W, FLOOR, MAT.PLAIN, I); Render.push(n.x, n.y - 0.78, n.z, n.L * 0.9, 0.18, n.W * 0.9, FLOOR_RIM, MAT.PLAIN, I); }      // 飛んでくる白い床
     const P = Player, spin = Q.yaw(t * 3);
+    if (this.land && !this.done) {      // 着地する場所の印。ドアの足場なら金色
+      const L = this.land, col = L.door ? (L.door.gold ? GOLD : C.yellow) : C.white, r = L.door ? 3 : 2.4;
+      for (let i = 0; i < 16; i++) { const a = t * 2 + i * Math.PI / 8; Render.push(L.p[0] + Math.cos(a) * r, L.p[1] + 0.12, L.p[2] + Math.sin(a) * r, 0.42, 0.07, 0.42, col, MAT.FLAT, Q.yaw(-a)); }
+      L.path.forEach((q, i) => { if (i % 2 === Math.floor(t * 8) % 2 && Math.hypot(q[0] - P.p[0], q[1] - P.p[1], q[2] - P.p[2]) > 3) Render.push(q[0], q[1] - P.hh, q[2], 0.16, 0.16, 0.16, col, MAT.FLAT, I); });      // 落ちていく道すじ（点線）
+      Render.push(L.p[0], L.p[1] + 0.1, L.p[2], 0.25, 0.05, 0.25, col, MAT.FLAT, I);
+    }
     let shown = 0;
     for (const c of this.coins) if (c.got && c.fly !== undefined && c.fly < 0.25) { c.fly += 1 / 60; const k = c.fly / 0.25; Render.push(lerp(c.x, P.p[0], k), lerp(c.y, P.p[1], k), lerp(c.z, P.p[2], k), 0.62 * (1 - k * 0.6), 0.62 * (1 - k * 0.6), 0.14, COIN, MAT.FLAT, spin); }
     for (const c of this.coins) if (!c.got && Math.abs(c.y - P.p[1]) < 90 && Math.abs(c.x - P.p[0]) < 70 && Math.abs(c.z - P.p[2]) < 70 && shown++ < 220) Render.push(c.x, c.y, c.z, 0.62, 0.62, 0.14, COIN, MAT.FLAT, spin);
