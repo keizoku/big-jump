@@ -226,6 +226,13 @@ const Course = {
     this.plog = P.grounded ? this.under(P.p[0], P.p[1] - P.hh, P.p[2]) : null;
     if (this.plog === this.edge) Level.tell('hole', '<b>大穴だ！</b>思い切って飛び込め。ずっと下に、丸太の道の続きがある');
     if (!this.done && !Game.dead && this.plog && this.plog.tag === 'pad') { const d = this.doors.find((d) => d.g === this.plog.parent); if (d) this.goal(d); }      // ドアの足場に乗れば、入れる
+    const home = !this.done && !Game.dead && this.plog && this.doors.find((d) => d.g === this.plog);
+    if (home) {      // ドアのある丸太に着いたら、ドアへ吸い寄せられる
+      if (!this.homeT) { this.homeT = 0.001; Game.sfx('ドアだ!!', 1.4); Sound.twinkle(0.8); }
+      this.homeT += dt; const dx = home.x - P.p[0], dz = home.z - P.p[2], l = Math.hypot(dx, dz), k = Math.min(1, (8 + 30 * this.homeT) * dt / Math.max(l, 0.01));
+      P.p[0] += dx * k; P.p[2] += dz * k;
+      if (Math.random() < dt * 30) Game.dust(Game.feet(), 1, 4, C.yellow);
+    } else this.homeT = 0;
     if (!this.done && !Game.dead) for (const d of this.doors) {      // ドアをくぐったら、次へ
       const a = d.g.ax ? P.p[2] - d.z : P.p[0] - d.x, c = d.g.ax ? P.p[0] - d.x : P.p[2] - d.z, h = P.p[1] - P.hh - d.y;
       if (h > -0.3 && h < 2.4 && ((Math.abs(a) < 0.6 && Math.abs(c) < d.w) || Math.hypot(a, c) < 1.7)) { this.goal(d); break; }
