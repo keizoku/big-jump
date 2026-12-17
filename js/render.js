@@ -220,7 +220,7 @@ void main(){
 
 // ビーム。線上の点ごとに太さを持たせ、視線がいちばん深く通る所で色を決める
 const BEAM_FS = `#version 300 es
-precision highp float; in vec2 v; out vec4 o; uniform vec3 uR,uU,uF,uEye,uO,uD; uniform vec2 uTan; uniform float uTime,uLen,uBall,uRad;
+precision highp float; in vec2 v; out vec4 o; uniform vec3 uR,uU,uF,uEye,uO,uD; uniform vec2 uTan; uniform float uTime,uLen,uBall,uRad; uniform vec3 uCol;
 void probe(float g, vec3 q, vec3 d, inout float best, inout float at){
   float s = clamp(g,0.0,uLen), r = min(uBall+s*uRad*0.045, uRad);                      // 奥ほど細く見える太り方
   vec3 p = q+uD*s; float t = dot(p,d), k = t>0.0 ? length(p-d*t)/max(r,0.001) : 9.0;
@@ -237,7 +237,7 @@ void main(){
   float spike = uLen<=0.0 ? 1.0 : 0.6+3.0*smoothstep(6.0,20.0,at);       // 先端は火花のように尖らせる
   float k = best*(1.0+spike*(0.05*sin(a*9.0+uTime*47.0)+0.04*sin(a*17.0-uTime*61.0))), w = fwidth(best)+0.01;
   float band = step(0.55,fract(log(1.0+at)*2.2-uTime*5.0));
-  vec3 col = mix(vec3(1.0,1.0,0.97), mix(vec3(0.35,0.82,0.98),vec3(0.62,0.92,1.0),band), smoothstep(0.52,0.52+w,k));
+  vec3 col = mix(vec3(1.0,1.0,0.97), mix(uCol,mix(uCol,vec3(1.0),0.45),band), smoothstep(0.52,0.52+w,k));
   col = mix(col, vec3(0.09,0.11,0.21), smoothstep(0.91,0.91+w,k));
   o = vec4(col, 1.0-smoothstep(1.0,1.0+w,k));
 }`;
@@ -404,7 +404,7 @@ const Render = {
       gl.useProgram(this.beam.p);
       gl.uniform3fv(b.uR, cam.right); gl.uniform3fv(b.uU, cam.up); gl.uniform3fv(b.uF, cam.fwd); gl.uniform3fv(b.uEye, cam.p);
       gl.uniform3fv(b.uO, e.o); gl.uniform3fv(b.uD, e.d); gl.uniform2f(b.uTan, tan * aspect, tan);
-      gl.uniform1f(b.uTime, time); gl.uniform1f(b.uLen, e.len); gl.uniform1f(b.uBall, e.ball); gl.uniform1f(b.uRad, e.r);
+      gl.uniform1f(b.uTime, time); gl.uniform1f(b.uLen, e.len); gl.uniform1f(b.uBall, e.ball); gl.uniform1f(b.uRad, e.r); gl.uniform3fv(b.uCol, BEAM_COLOR);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
 

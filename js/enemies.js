@@ -197,8 +197,9 @@ const Enemies = {
       for (let i = 0; i < 3; i++) { e.p[i] += hit.n[i] * hit.d; if (vn < 0) e.v[i] = (e.v[i] - hit.n[i] * vn * 1.6) * 0.75; }
       e.hits++;
       Sound.thud(0.2 * this.near(e));
+      if (World.scene === 'bounce' && hit.n[1] > 0.5 && e.kind !== 'bomb' && e.hits < 4) { e.v[1] = Math.max(Math.abs(e.v[1]) * 1.1, 24); e.w = e.w.map((w) => w * 1.3); if (this.near(e) > 0.2) { Sound.tone(0.12, 200, 520, 0.2, 'sine'); Game.sfx('ボヨーン', 0.9); } }      // トランポリンでは、倒した敵も跳ねて飛んでいく
     }
-    if (e.hits >= (e.kind === 'bomb' ? 1 : 2) || e.t > 2.2) {
+    if (e.hits >= (World.scene === 'bounce' && e.kind !== 'bomb' ? 4 : e.kind === 'bomb' ? 1 : 2) || e.t > (World.scene === 'bounce' ? 3.5 : 2.2)) {
       if (e.kind === 'bomb') Attacks.boom(e.p, 6, 0, { foes: true });                   // 倒した爆弾ロボは飛んだ先で爆発
       Game.onPoof(e.p, !e.hits && e.p[1] > 12, this.near(e), KINDS[e.kind].color);
       e.state = 'gone'; e.t = Level.c.boss ? -6 - Math.random() * 6 : -Math.random() * 2;   // ボス戦の手下は、ゆっくり補充
@@ -351,8 +352,9 @@ const Enemies = {
       const n = flat > 0.01 ? [d[0] / flat, 0, d[2] / flat] : [1, 0, 0];
       if (e.state === 'leap' && P.p[1] < c[1]) return;                             // 跳んでくる相手は下からは触れない
       if (!P.grounded && P.v[1] < -3 && P.p[1] - P.hh > c[1] - 0.35 * e.s) {    // 踏みつけ
-        const dir = P.slamming || P.dashT > 0;
-        this.hit(e, [n[0] * 20, 16, n[2] * 20], P.slamming ? 2 : 1);
+        const dir = P.slamming || P.dashT > 0, drop = P.fallFrom - P.p[1];      // 高い所から落ちてくるほど強い
+        if (drop >= 50 && !Course.on()) { Extras.meteor([P.p[0], P.p[1] - P.hh, P.p[2]], drop); return; }
+        this.hit(e, [n[0] * 20, 16, n[2] * 20], (P.slamming ? 2 : 1) + (drop > 20 ? 2 : drop > 8 ? 1 : 0));
         if (!dir) { P.bounce(18); Game.onStomp(); }
         return;
       }

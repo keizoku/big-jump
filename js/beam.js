@@ -20,7 +20,8 @@ const Beam = {
 
   // ボタンの処理（120Hz）
   input(dt, input) {
-    if (Course.on()) { this.target = null; this.charging = false; return; }                            // 空のコースでは逃げるだけ
+    if (Course.on()) { this.target = null; this.charging = false; return; }
+    if (Demon.clash) { if (input.beamPressed || input.saberPressed) Demon.push(); this.charging = false; return; }      // 押し合い中は、連打で押し返す                            // 空のコースでは逃げるだけ
     if (input.beamPressed) { if (Cells.energy < CELL.tap) { Game.onEmpty(); return; } this.charging = true; this.charge = 0; }
     if (!this.charging) return;
     if (input.beam) this.charge = Math.min(Cells.limit(), this.charge + dt / BEAM.chargeTime);

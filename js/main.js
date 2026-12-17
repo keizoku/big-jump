@@ -23,6 +23,7 @@ const Game = {
     if (near <= 0) return;
     Sound.ko(0.3 + near * 0.7); this.addShake(0.3 * near); this.stop = 0.06;
     this.dust([e.p[0], e.p[1] - 0.3, e.p[2]], 8, 8, C.yellow);
+    Extras.kill();
     this.sfx(combo > 1 ? combo + '連発!!' : ['ボカッ!!', 'ドカッ!!', 'バコーン!!'][Math.floor(Math.random() * 3)], Math.min(2, 1.15 + combo * 0.12));
   },
   onPoof(p, star, near, color) {
@@ -93,6 +94,7 @@ const Game = {
   onBump(speed, b) { Sound.thud(clamp(speed / 60, 0.2, 0.8)); this.addShake(speed / 120); if (speed > 16) this.sfx(b.car ? 'ガシャン!' : 'バキッ', 0.9); },
   onStep(speed) { if (Ride.kind) return; Sound.step(speed / 25); if (speed > 14) this.dust(this.feet(), 2, 2); },
   onLand(speed, drop, slam) {
+    if (drop >= 50 && !Course.on() && !Ride.kind) { this.dip = 0.75; Extras.meteor(this.feet(), drop); return; }      // メテオ踏みつけ
     this.dip = Math.min(0.75, speed * 0.012);
     const power = clamp((speed - 12) / 70, 0, 1);
     Sound.thud(slam ? 1 : power);
@@ -155,7 +157,7 @@ const Game = {
     this.acc += Math.min(dt, 0.1) * (this.dead ? 0.35 : this.stop > 0 && this.effects ? 0.1 : this.slowT > 0 ? 0.3 : 1);   // 当たった瞬間だけ時間をほぼ止める
     while (this.acc >= H) {
       this.acc -= H; this.time += H;
-      Player.step(H, input); Beam.input(H, input); Saber.input(H, input); Saber.step(H);
+      Player.step(H, input); Beam.input(H, input); Saber.input(H, input); Saber.step(H); Extras.step(H);
       input.jumpPressed = input.dashPressed = input.hitPressed = input.beamPressed = input.saberPressed = false;
       if (Course.on()) { if (this.tick++ & 1) { Props.step(H * 2); Course.step(H * 2); Enemies.step(H * 2); Attacks.step(H * 2); Items.step(H * 2); Level.tick(H * 2); } } else if (this.tick++ & 1) { Ride.step(H * 2); Props.step(H * 2); Wreck.step(H * 2); Enemies.step(H * 2); River.step(H * 2); Beam.step(H * 2); Shots.step(H * 2); Attacks.step(H * 2); Items.step(H * 2); Cells.step(H * 2); Level.tick(H * 2); }
     }
@@ -220,7 +222,7 @@ const Game = {
 
     Ride.draw(at, t); if (Course.on()) Course.draw(at, t, this.cam);
     if (View.bird) View.body(at, t);
-    Saber.draw(this.cam);
+    Saber.draw(this.cam); Extras.draw(t); Extras.drawGhost();
     // 一人称では、自分の影だけを描く
     const q = Q.yaw(P.yaw), sw = P.grounded ? Math.sin(this.bob * 1.3) * 0.35 * clamp(V.len(P.v) / 9, 0, 1) : 0.25, base = this.count0 = Render.count;
     if (!View.bird) for (const [x, y, z, a, b, d] of [[0, 0.68, 0, 0.16, 0.18, 0.16], [0, 0.2, 0, 0.24, 0.3, 0.14], [-0.13, -0.5, sw, 0.1, 0.4, 0.12], [0.13, -0.5, -sw, 0.1, 0.4, 0.12], [-0.34, 0.2, -sw, 0.08, 0.3, 0.1], [0.34, 0.2, sw, 0.08, 0.3, 0.1]]) {
@@ -287,6 +289,7 @@ const Game = {
     const set = (id, v) => { if (this['_' + id] !== v) { this['_' + id] = v; $(id).innerHTML = v; return true; } };
     set('lv', 'LEVEL ' + Level.n); set('left', Course.on() ? `ドアまで<b>${Course.left().toFixed(0)}</b>m` : Level.c.boss ? 'ボス戦' : `あと<b>${Level.c.quota - Level.got}</b>体`);
     set('hpn', Math.ceil(this.hp));
+    $('clash').hidden = !Demon.clash; if (Demon.clash) $('clash').querySelector('i').style.width = clamp(Demon.clash.k, 0, 1) * 100 + '%';
     const door = Course.on() && !Course.done && !this.dead ? Course.near() : null;      // 空のコースでは、行きやすいドアを矢印で指す
     $('arrow').hidden = !door;
     if (door) {
@@ -471,6 +474,9 @@ function boot() {
   $('eye').addEventListener('click', () => View.set(!View.bird));
   $('go').addEventListener('click', play);
   $('again').addEventListener('click', () => { restart(); play(); });
+  Style.init();
+  $('styles').addEventListener('click', (e) => { const b = e.target.closest('button[data-k]'); if (b) Style.set(b.dataset.k, +b.dataset.i); });
+  $('share').addEventListener('click', () => Extras.share());
   Touch.init();
   requestAnimationFrame(loop);
 }

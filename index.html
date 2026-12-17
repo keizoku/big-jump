@@ -26,6 +26,10 @@
   @keyframes lock { from { transform: scale(2) rotate(45deg); opacity: 0; } }
   #life { position: absolute; left: 0; right: 0; top: 18px; width: 400px; margin: 0 auto; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px 14px; color: var(--paper); font-weight: 800; font-size: 14px; text-shadow: 0 0 3px var(--ink), 0 0 3px var(--ink), 0 0 6px var(--ink); white-space: nowrap; }
   #lv { font-size: 20px; font-weight: 900; }
+  #clash { position: fixed; left: 50%; top: 60%; transform: translateX(-50%); width: min(70vw, 420px); text-align: center; pointer-events: none; z-index: 3; }
+  #clash b { display: block; font-size: 22px; color: #fff; text-shadow: 0 0 3px #000, 0 0 2px #000; margin-bottom: 6px; }
+  #clash div { height: 16px; border: 3px solid var(--ink); background: rgb(160 60 220); }
+  #clash i { display: block; height: 100%; background: rgb(90 210 250); }
   #arrow { position: fixed; left: 50%; bottom: calc(64px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: none; z-index: 3; }
   #arrow i { width: 54px; height: 54px; background: var(--yellow); border: 0; clip-path: polygon(50% 0, 100% 52%, 68% 52%, 68% 100%, 32% 100%, 32% 52%, 0 52%); filter: drop-shadow(0 0 2px #000) drop-shadow(0 0 1px #000); transition: transform .12s linear; }
   #arrow b { font: 800 15px/1 inherit; color: #fff; background: rgb(0 0 0 / .55); padding: 4px 9px; border-radius: 99px; white-space: nowrap; }
@@ -174,6 +178,13 @@
   #go { margin: 0 0 10px; width: 100%; font: inherit; font-size: 20px; font-weight: 800; padding: 13px; color: var(--paper); background: var(--ink); border: 0; cursor: pointer; }
   .cap { font-size: 13px; font-weight: 800; margin-bottom: 6px; }
   #places { display: grid; grid-template-columns: 1.4fr .8fr .8fr 1fr 1.2fr; gap: 6px; margin-bottom: 12px; }
+  #styles > div { display: flex; align-items: center; gap: 5px; margin: 3px 0; }
+  #styles span { width: 64px; font-size: 13px; font-weight: 800; }
+  #styles button { width: 30px; height: 26px; border: 2px solid var(--ink); background: var(--c); cursor: pointer; font-size: 12px; padding: 0; }
+  #styles button[aria-pressed=true] { outline: 3px solid var(--ink); outline-offset: 2px; }
+  #styles button:disabled { background: repeating-linear-gradient(45deg, #ddd 0 4px, #bbb 4px 8px); cursor: default; }
+  #styles p { font-size: 12px; margin: 4px 0 10px; }
+  #share { font: inherit; font-size: 14px; font-weight: 700; color: var(--ink); background: none; border: 2px solid var(--ink); padding: 8px 14px; margin: 2px 0 12px; cursor: pointer; }
   #views { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 2px 0 12px; }
   #views button, #places button { font: inherit; font-size: 15px; font-weight: 800; padding: 9px 6px; color: var(--ink); background: none; border: 2px solid var(--ink); cursor: pointer; touch-action: manipulation; }
   #places button { font-size: 14px; padding: 9px 0; white-space: nowrap; }
@@ -235,6 +246,7 @@
   <div id="banner" role="status" hidden></div>
   <div id="life"><span id="lv"></span><div id="bar"><i id="lag"></i><i id="hp"></i><span>HP<b id="hpn">100</b></span></div><span id="left"></span><span id="score"></span></div>
   <div id="arrow" hidden><i></i><b></b></div>
+  <div id="clash" hidden><b>連打で押し返せ!!</b><div><i></i></div></div>
   <div id="en" class="gauge"><span>ビーム</span><div><i id="ebar"></i></div><b id="spare" aria-label="予備の電池"></b></div>
   <div id="cell" class="mark" hidden><b></b></div>
   <div id="foe" class="mark" hidden><b></b></div>
@@ -276,6 +288,9 @@
   <div id="places" role="group" aria-label="場所を選ぶ"><button data-p="">おまかせ</button><button data-p="city">街</button><button data-p="forest">森</button><button data-p="canyon">渓谷</button><button data-p="night">夜の街</button><button data-p="bounce">トランポリン</button><button data-p="sky" class="sky">空のコース<span>敵から逃げてドアへ</span></button><button data-p="daily" class="sky">今日の空<span>今日はみんな同じコース。記録を比べよう</span></button></div>
   <div id="pick" role="group" aria-label="レベルを選んで始める"><p>レベルを選んで始める<span>赤はボス戦</span><span class="up">青は空</span></p><div id="levels"></div></div>
   <p id="note" role="status"></p>
+  <p class="cap">色</p>
+  <div id="styles"></div>
+  <button id="share">記録を送る</button>
   <dl class="t">
     <dt>左側をなぞる</dt><dd>移動。いっぱいに倒すと加速。乗り物は指を離しても進み続け、逆向きでブレーキ</dd>
     <dt>降りる</dt><dd>黄色い印の下のボードやバイクは、触ると乗れる。このボタンで降りる</dd>
@@ -285,9 +300,11 @@
     <dt>壁に向かって移動</dt><dd>壁を駆け上がる。ジャンプで壁キック</dd>
     <dt>ビーム</dt><dd>長押しで溜めて、離すと発射。赤い枠の敵を自動で狙う</dd>
     <dt>車・ビル・岩</dt><dd>車は撃つと爆発。ビルや岩の高い所を撃つと、瓦礫が下の敵に当たる。黄色い枠が狙い目</dd>
-    <dt>セーバー</dt><dd>ライトセーバーを振る。近くの敵を斬り、飛んでくる弾ははね返し、爆弾は斬り落とす。エネルギーは減らない</dd>
+    <dt>セーバー</dt><dd>ライトセーバーを振る。近くの敵を斬り、飛んでくる弾ははね返し、爆弾は斬り落とす。エネルギーは減らない。空中で振ると回転斬り、ダッシュ中は突進斬り、続けて3回振ると衝撃波が飛ぶ</dd>
     <dt>急降下</dt><dd>空中でボタンが出る。着地で衝撃波</dd>
-    <dt>トランポリン</dt><dd>床がどこでも跳ねる。ジャンプを押したまま着地すると、どんどん高く跳ねる。離すと低くなる。敵も跳ねている</dd>
+    <dt>メテオ踏みつけ</dt><dd>50m より高い所から落ちて着地すると、まわりの敵ごと吹き飛ばす。着地せずに倒し続けると空中コンボ</dd>
+    <dt>押し合い</dt><dd>大魔王の極太ビームを溜めビームで受け止めると押し合いになる。ビームを連打して押し返す</dd>
+    <dt>トランポリン</dt><dd>床がどこでも跳ねる。ジャンプを押したまま着地すると、どんどん高く跳ねる。離すと低くなる。敵も跳ねている。赤いマットは大きく跳ね、青いマットは止まれる。高い所には回復のお宝</dd>
     <dt>空のコース</dt><dd>ボス戦の次に来る。場所でも選べる。空に浮かぶ丸太を跳び降りながら敵から逃げ、光の柱が立つドアのどれかに入れば次へ。敵に触られたら終わり。どこへ落ちても白い床が受け止める。空中のコインや大穴の輪で得点。太い光の柱の金のドアは2レベル進む。白っぽい丸太は乗ると崩れる。「今日の空」はその日みんな同じコース。戦う道具はなく、逃げるだけ。矢印がいちばん近いドアを指す</dd>
     <dt>右上の「鳥瞰」</dt><dd>上から見下ろす視点に切り替え。まわりの敵を自動で狙い、ダッシュは進む方向へ出る</dd>
     <dt>敵</dt><dd>急降下、踏みつけ、ダッシュの体当たりでも倒せる。赤い輪は攻撃が落ちてくる印。救急箱は撃つか近づくと回復</dd>
@@ -302,8 +319,10 @@
     <dt>壁に向かって W</dt><dd>壁を駆け上がる、横に走る。スペースで壁キック</dd>
     <dt>クリック / E</dt><dd>ビーム。長押しで溜めて、離すと発射。赤い枠の敵を自動で狙う</dd>
     <dt>車・ビル・岩</dt><dd>車は撃つと爆発。ビルや岩の高い所を撃つと、瓦礫が下の敵に当たる。黄色い枠が狙い目</dd>
-    <dt>C / ホイールクリック</dt><dd>ライトセーバーを振る。近くの敵を斬り、飛んでくる弾ははね返し、爆弾は斬り落とす。エネルギーは減らない</dd>
-    <dt>トランポリン</dt><dd>床がどこでも跳ねる。スペースを押したまま着地すると、どんどん高く跳ねる。離すと低くなる。敵も跳ねている</dd>
+    <dt>C / ホイールクリック</dt><dd>ライトセーバーを振る。近くの敵を斬り、飛んでくる弾ははね返し、爆弾は斬り落とす。エネルギーは減らない。空中で振ると回転斬り、ダッシュ中は突進斬り、続けて3回振ると衝撃波が飛ぶ</dd>
+    <dt>メテオ踏みつけ</dt><dd>50m より高い所から落ちて着地すると、まわりの敵ごと吹き飛ばす。着地せずに倒し続けると空中コンボ</dd>
+    <dt>押し合い</dt><dd>大魔王の極太ビームを溜めビームで受け止めると押し合いになる。クリックか E を連打して押し返す</dd>
+    <dt>トランポリン</dt><dd>床がどこでも跳ねる。スペースを押したまま着地すると、どんどん高く跳ねる。離すと低くなる。敵も跳ねている。赤いマットは大きく跳ね、青いマットは止まれる。高い所には回復のお宝</dd>
     <dt>右クリック / F</dt><dd>空中で急降下。着地で衝撃波</dd>
     <dt>敵</dt><dd>急降下、踏みつけ、ダッシュの体当たりでも倒せる。赤い輪は攻撃が落ちてくる印。救急箱は撃つか近づくと回復</dd>
     <dt>エネルギー</dt><dd>ビームを撃つと減る。青い光の柱の電池は、近づくと飛んでくる。満タンの時は予備として5個まで持て、なくなると自動で入れ替わる。ビーム以外で敵を倒しても少し増える</dd>
@@ -318,29 +337,30 @@
 </div></div>
 <script src="js/math.js?v=f2252527"></script>
 <script src="js/world.js?v=44ea0254"></script>
-<script src="js/scenes.js?v=739ae2b9"></script>
+<script src="js/scenes.js?v=7ee61278"></script>
 <script src="js/physics.js?v=22f94167"></script>
 <script src="js/ride.js?v=cb47e663"></script>
-<script src="js/view.js?v=09dda841"></script>
-<script src="js/player.js?v=852c6dbb"></script>
-<script src="js/enemies.js?v=2dd2bbe6"></script>
+<script src="js/view.js?v=07ef2d6d"></script>
+<script src="js/player.js?v=736fc98b"></script>
+<script src="js/enemies.js?v=7fd0c4e0"></script>
 <script src="js/attacks.js?v=1e87b787"></script>
-<script src="js/boss.js?v=dcdd62fd"></script>
-<script src="js/demon.js?v=764fd646"></script>
+<script src="js/boss.js?v=53d31802"></script>
+<script src="js/demon.js?v=78c04dc7"></script>
 <script src="js/cyborg.js?v=b5515be2"></script>
 <script src="js/looks.js?v=fa84378b"></script>
 <script src="js/river.js?v=184b0012"></script>
 <script src="js/dino.js?v=e663b0dd"></script>
 <script src="js/wolf.js?v=fe8f4ca8"></script>
-<script src="js/course.js?v=e39fbf5d"></script>
+<script src="js/course.js?v=df6b2a4b"></script>
 <script src="js/level.js?v=e9cd93c8"></script>
 <script src="js/cells.js?v=f9d4b48c"></script>
-<script src="js/beam.js?v=ed928542"></script>
-<script src="js/saber.js?v=18525963"></script>
+<script src="js/beam.js?v=fd39237c"></script>
+<script src="js/extras.js?v=0174190d"></script>
+<script src="js/saber.js?v=05a476e1"></script>
 <script src="js/wreck.js?v=79055f8e"></script>
 <script src="js/audio.js?v=32e38d55"></script>
-<script src="js/render.js?v=02ed8635"></script>
+<script src="js/render.js?v=4883e098"></script>
 <script src="js/touch.js?v=f4032065"></script>
-<script src="js/main.js?v=d681c27d"></script>
+<script src="js/main.js?v=b5021db9"></script>
 </body>
 </html>

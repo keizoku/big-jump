@@ -84,6 +84,15 @@ Object.assign(World, {
       for (let i = 0; i < 18; i++) { const a = i / 18 * 6.283; add(x + Math.cos(yaw) * Math.cos(a) * r, y + Math.sin(a) * r - 0.6, z + Math.sin(yaw) * Math.cos(a) * r, 0.6, 1.2, 0.6, c, MAT.PLAIN, false); }
     }
     for (let i = 0; i < 10; i++) this.spawns.push({ kind: 'crate', x: R(-30, 30), y: 0, z: R(-40, -20), s: R(0.5, 0.8), yaw: R(0, 3) });
+    // 赤いマットは 3 倍跳ねる。青いマットは跳ねずに止まれる休憩所
+    for (let n = 0, tries = 0; n < 34 && tries < 400; tries++) {
+      const x = (Math.floor(R(-15, 15)) + 0.5) * 16, z = (Math.floor(R(-15, 15)) + 0.5) * 16, red = n % 5 < 3;
+      if (!clear(x, z, 8) || Math.hypot(x, z) < 20) continue;
+      n++; taken.push([x, z, 10]);
+      add(x, 0, z, 7.6, 0.3, 7.6, red ? [0.98, 0.42, 0.40] : [0.55, 0.80, 1.0]).spring = red ? 'red' : 'blue';
+      add(x, 0.3, z, 6.2, 0.04, 6.2, red ? [0.75, 0.10, 0.18] : [0.16, 0.36, 0.78], MAT.PLAIN, false);
+    }
+    Extras.build(rnd);
   },
 
   forest() {

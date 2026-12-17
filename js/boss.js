@@ -23,8 +23,8 @@ const Boss = {
 
   slim: (n) => n % (BOSS.every * 2) === 0 && !Demon.is(n),               // 細身のボスが出るレベル
   name: (n = Level.n) => Demon.is(n) ? '大魔王' : Boss.slim(n) ? '巨大サイボーグ' : '巨大ロボ',
-  mid: (e) => e.demon ? DEMON.mid : e.slim ? 10 : BOSS.mid,
-  reset() { this.e = this.laser = null; },
+  mid: (e) => e.demon ? DEMON.mid * (e.scale || 1) : e.slim ? 10 : BOSS.mid,
+  reset() { this.e = this.laser = null; Demon.clash = null; },
   alive() { return !!this.e && Enemies.alive(this.e); },
   angry(e) { return e.hp <= e.max / 2; },
 
@@ -70,7 +70,7 @@ const Boss = {
     if (weak) Game.sfx('効いてる!!', 1.2); else if (n > 2) Game.sfx('ガキィン!!', 1.2);
     if (e.hp <= 0) {
       Sound.screech(e.slim ? 1 : 0); e.state = 'dying'; e.t = 0; e.boomT = 0; e.mark = null; this.laser = null; Attacks.list = []; Attacks.waves = [];
-      Sound.over(); Game.stop = 0.15;
+      Sound.over(); Game.stop = 0.15; Game.slowT = 1.2;      // 最期はスローモーション
     } else if (!e.rage && this.angry(e) && e.state !== 'leap') { e.rage = true; this.to(e, 'roar'); this.laser = null; e.mark = null; Sound.roar(); Game.sfx('グオオオッ!!', 1.8); }
     return true;
   },
@@ -89,7 +89,7 @@ const Boss = {
     this.e = null;
     Enemies.blast(p[0], p[1] + 2, p[2], 45, 24, null, 9);
     Game.crack(p, 16); Game.dust(p, 50, 22); Game.dust(p, 30, 18, C.yellow); Props.blast(...p, 26, 26);
-    Sound.ko(1); Game.addShake(1); Game.stop = 0.2; Game.sfx('ドッゴォォン!!', 2.2); Game.banner('撃破!!', `${this.name()}を吹っ飛ばした！`);
+    Sound.ko(1); Game.addShake(1); Game.stop = 0.2; Game.slowT = 0.7; Style.reward(); Game.sfx('ドッゴォォン!!', 2.2); Game.banner('撃破!!', `${this.name()}を吹っ飛ばした！`);
     for (let i = 0; i < 3; i++) Items.add([p[0] + Math.cos(i * 2.1) * 3, p[1], p[2] + Math.sin(i * 2.1) * 3]);
   },
 
@@ -208,8 +208,8 @@ const Boss = {
   // 主人公との接触。頭の上への急降下がいちばん効く
   touch(e) {
     const P = Player, d = [P.p[0] - e.p[0], P.p[2] - e.p[2]], flat = Math.hypot(...d), feet = P.p[1] - P.hh - e.p[1], n = flat > 0.1 ? [d[0] / flat, d[1] / flat] : [1, 0];
-    const top = e.demon ? DEMON.top : BOSS.top;
-    if (flat > (e.demon ? 3.2 : 4.6) || feet > top + 0.6 || feet < -1.5 || (Game.inv > 0.5 && P.dashT <= 0 && !P.slamming)) return;
+    const top = e.demon ? DEMON.top * (e.scale || 1) : BOSS.top;
+    if (flat > (e.demon ? 3.2 * (e.scale || 1) : 4.6) || feet > top + 0.6 || feet < -1.5 || (Game.inv > 0.5 && P.dashT <= 0 && !P.slamming)) return;
     const head = feet > top - 3.1 && P.v[1] < -3;
     if (P.slamming || head) {
       const slam = P.slamming;

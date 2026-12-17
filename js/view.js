@@ -94,7 +94,7 @@ const View = {
     else if (fly > 0.05 && !Beam.on && !Beam.charging) for (const s of [-1, 1]) limb(s * 0.36, 0.44, s * fly * (1.95 + Math.sin(t * 7 + s * 2) * 0.08), 0.3, 0.09, 0.1, C.white);      // 大の字の腕
     else if (Beam.on || Beam.charging) for (const x of [-0.2, 0.2]) part(x, 0.28, -0.42, 0.09, 0.09, 0.34, C.white);
     else { part(-0.38, 0.16, -sw, 0.09, 0.3, 0.1, C.white); part(0.38, 0.16, sw, 0.09, 0.3, 0.1, C.white); }
-    for (let i = 0; i < 3; i++) part(0.05 * Math.sin(t * 9 + i), 0.44 + Math.sin(t * 11 - i) * 0.05 * (1 + run), 0.28 + i * 0.22, 0.1, 0.05, 0.13, C.yellow);   // マフラー
+    for (let i = 0; i < 3; i++) part(0.05 * Math.sin(t * 9 + i), 0.44 + Math.sin(t * 11 - i) * 0.05 * (1 + run), 0.28 + i * 0.22, 0.1, 0.05, 0.13, MUFFLER);   // マフラー
     const h = p[1] - P.hh - World.floorBelow(p[0], p[1] - P.hh, p[2]);
     if (air && h > 2) Render.push(p[0], p[1] - P.hh - h / 2, p[2], 0.05, h / 2, 0.05, C.vermilion, 5, [0, 0, 0, 1]);      // 真下に着地点までの線
   },

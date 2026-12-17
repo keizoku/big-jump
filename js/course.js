@@ -177,6 +177,7 @@ const Course = {
   // ---- はじめる ----
   begin() {
     const P = Player, n = this.n;
+    Extras.startGhost();
     Object.assign(this, { calm: 1.5, done: false, time: 0, plog: null, netT: 0, freeT: 0, net: null, got: false, hunt: 0, score: 0, falling: [], shaking: [], airT: 0, growlT: 0, lastY: this.top + P.hh, ringN: 0, coinN: 0, wolfNear: null });
     for (const c of this.coins) { c.got = false; c.fly = undefined; } for (const g of this.rings) g.got = false;
     const best = +store.get(this.key(), 0); this.rec = best ? `このレベルのベスト <b>${best.toFixed(1)}</b>秒` : ''; this.recT = best ? 4 : 0;
@@ -213,7 +214,8 @@ const Course = {
   bonus(pts, text) { this.score += pts; Game.sfx(text, 1.4); Sound.good(); },
   goal(d) {
     const t = this.time, key = this.key(), best = +store.get(key, 0), top = !best || t < best;
-    if (top) store.set(key, t.toFixed(1));
+    if (top) { store.set(key, t.toFixed(1)); Extras.saveGhost(); }
+    Extras.rec = `${this.daily() ? '今日の空' : '空のコース'} LEVEL ${Level.n} を ${t.toFixed(1)} 秒でクリア！ ★${this.score}` + (top ? '（自己ベスト）' : '');
     this.rec = `記録 <b>${t.toFixed(1)}</b>秒　★<b>${this.score}</b>` + (top ? '　<em>自己ベスト！</em>' : `　ベスト ${best.toFixed(1)}秒`); this.recT = 4;
     if (d && d.gold) { Level.set(Level.n + 1); Game.sfx('金のドア!! 2レベル進む', 2); }
     this.done = true; Game.dust(Game.feet(), 40, 16, C.yellow); Game.sfx('セーフ!!', 2.2); Sound.levelUp(); Enemies.list = Enemies.list.filter((e) => !Enemies.alive(e)); this.packs = []; Level.winT = 1.6; },
