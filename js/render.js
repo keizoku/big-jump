@@ -91,6 +91,12 @@ void main(){
       }
       col = mix(col, uScene==1?vec3(0.86,0.78,0.58):vec3(0.74,0.55,0.40), 1.0-smoothstep(1.6,1.6+fw,bank));
       ink = max(1.0-smoothstep(0.08,0.08+fw,abs(bank)), 1.0-smoothstep(0.1,0.1+fw,abs(edge-uIsland)));
+    } else if(edge<=uIsland && uScene==5){                  // トランポリンの床。縁どりの色がひとつずつ違う
+      vec2 t = q/16.0, f = fract(t)-0.5; float r = h1(floor(t)), b = max(abs(f.x),abs(f.y)), w = fw/16.0;
+      vec3 rim = r<0.2?vec3(0.98,0.52,0.68):r<0.4?vec3(0.48,0.76,0.98):r<0.6?vec3(0.99,0.84,0.36):r<0.8?vec3(0.52,0.88,0.66):vec3(0.74,0.60,0.96);
+      vec3 mat = vec3(0.20,0.22,0.36) + 0.05*step(0.5,fract(length(f)*7.0))*(1.0-smoothstep(0.15,0.6,fw));
+      col = mix(rim, mat, 1.0-smoothstep(0.40-w,0.40+w,b));
+      ink = max(ink, (1.0-smoothstep(0.004,0.006+w,abs(b-0.40)))*0.7);
     } else if(edge>uIsland){
       float n = vn(q*0.11+vec2(uTime*0.25,uTime*0.1))+0.5*vn(q*0.27-vec2(uTime*0.3,0.0));
       col = mix(vec3(0.10,0.52,0.62), vec3(0.18,0.66,0.72), step(0.8,n));

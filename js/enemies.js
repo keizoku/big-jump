@@ -100,7 +100,7 @@ const Enemies = {
     return ok;
   },
 
-  center(e) { return [e.p[0], e.p[1] + (e.kind === 'boss' ? Boss.mid(e) : 0.85 * e.s + (e.lift || 0)), e.p[2]]; },
+  center(e) { return [e.p[0], e.p[1] + (e.kind === 'boss' ? Boss.mid(e) : 0.85 * e.s + (e.lift || 0) + (e.bob || 0)), e.p[2]]; },
   alive(e) { return e.state !== 'fly' && e.state !== 'gone' && e.state !== 'dying'; },
 
   // ---- やっつける ----
@@ -177,6 +177,7 @@ const Enemies = {
       else {
         if (Math.abs(e.push[0]) + Math.abs(e.push[1]) > 0.2) { this.walk(e, e.push[0] * dt, e.push[1] * dt); const k = Math.exp(-5 * dt); e.push[0] *= k; e.push[1] *= k; }
         this.think(e, dt); if (this.alive(e)) this.touch(e); }
+      if (World.scene === 'bounce') this.bounce(e, dt); else e.bob = 0;
     }
     this.crowd(); Cyborg.step(dt); Wolf.step(dt);
   },
@@ -330,7 +331,16 @@ const Enemies = {
     } else if (!aim && e.cool <= 0 && this.skillCalm <= 0 && flat < 20 && d[1] < 0 && !Game.dead) { e.state = 'aim'; e.t = 0; this.skillCalm = L.gap * 0.9; }
   },
 
-  muzzle(e) { return [e.p[0] - Math.sin(e.yaw) * 0.8 * e.s, e.p[1] + 1.0 * e.s, e.p[2] - Math.cos(e.yaw) * 0.8 * e.s]; },
+  // トランポリンの世界では、敵も跳ねている。大きい敵は低く、重く
+  bounce(e, dt) {
+    if (!this.alive(e) || e.course || ['boss', 'rex', 'fly'].includes(e.kind) || e.air || e.state === 'leap') { e.bob = Math.max(0, (e.bob || 0) - 30 * dt); e.bv = 0; return; }
+    e.bv = (e.bv || 0) - GRAVITY * dt; e.bob = (e.bob || 0) + e.bv * dt;
+    if (e.bob <= 0) {
+      e.bob = 0; e.bv = (e.s > 2 ? 7 : 9.5) + Math.random() * 6; e.squash = Math.max(e.squash, 0.5);
+      const n = this.near(e); if (n > 0.3 && Math.random() < 0.5) Sound.tone(0.05 * n, 120 + 200 / e.s, 220 + 300 / e.s, 0.12, 'sine');
+    }
+  },
+  muzzle(e) { return [e.p[0] - Math.sin(e.yaw) * 0.8 * e.s, e.p[1] + 1.0 * e.s + (e.bob || 0), e.p[2] - Math.cos(e.yaw) * 0.8 * e.s]; },
 
   // 主人公や飛んできた物との接触
   touch(e) {
@@ -340,7 +350,7 @@ const Enemies = {
     if (!blown && flat < reach + 0.45 && Math.abs(d[1]) < h + 0.15) {
       const n = flat > 0.01 ? [d[0] / flat, 0, d[2] / flat] : [1, 0, 0];
       if (e.state === 'leap' && P.p[1] < c[1]) return;                             // 跳んでくる相手は下からは触れない
-      if (!P.grounded && P.v[1] < -3 && P.p[1] - P.hh > e.p[1] + 0.5 * e.s) {    // 踏みつけ
+      if (!P.grounded && P.v[1] < -3 && P.p[1] - P.hh > c[1] - 0.35 * e.s) {    // 踏みつけ
         const dir = P.slamming || P.dashT > 0;
         this.hit(e, [n[0] * 20, 16, n[2] * 20], P.slamming ? 2 : 1);
         if (!dir) { P.bounce(18); Game.onStomp(); }
@@ -390,7 +400,7 @@ const Enemies = {
       const tilt = fly || thin || e.kind === 'rex' ? 0 : wind * 0.35 - (e.state === 'lunge' || e.state === 'rush' ? 0.4 : 0) + (dizzy ? Math.sin(time * 9) * 0.15 : 0), sw = fly ? 0.25 : Math.sin(e.step) * 0.22;
       const sq = 1 - e.squash * (thin ? 0.2 : 0.45) - wind * 0.15, hop = fly || thin ? 0 : Math.abs(Math.sin(e.step)) * (e.kind === 'rex' ? 0.03 : 0.06);
       const ty = Q.yaw(e.yaw), q = fly ? e.q : Q.mul(ty, [Math.sin(tilt / 2), 0, 0, Math.cos(tilt / 2)]);          // 向き × 前後の傾き
-      const o = fly ? e.p : [e.p[0], e.p[1] + (0.85 * sq + hop) * s + (e.lift || 0) - (e.sink || 0), e.p[2]];
+      const o = fly ? e.p : [e.p[0], e.p[1] + (0.85 * sq + hop) * s + (e.lift || 0) + (e.bob || 0) - (e.sink || 0), e.p[2]];
       const { part, seg } = this.rig(o, q, s, sq);
       if (thin) { const g = e.state === 'burst' ? 1 : e.state === 'chase' ? clamp(Math.hypot(...(e.gv || [0, 0])) / 14, 0.05, 1) : 0.05; e.glide = fly ? 0 : lerp(e.glide || 0.05, g, 0.15); }
       const white = e.flash > 0 || (fuse && Math.sin(e.t * 45) > 0);

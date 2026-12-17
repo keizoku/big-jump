@@ -68,6 +68,11 @@ const Game = {
     Sound.whoosh(c);
     if (c) { Sound.thud(c * 0.8); this.dust(this.feet(), 10 + c * 30, 5 + c * 12); this.addShake(c * 0.5); this.sfx(c > 0.75 ? 'ドンッ!!' : 'ダンッ', 0.8 + c * 0.6); this.crack(this.feet(), c > 0.5 ? 2 + c * 4 : 0); if (c > 0.5) this.blast(...this.feet(), 3 + c * 4, 8 * c); }
   },
+  onBounce(vin, up) {                              // トランポリンで跳ね返った
+    Sound.tone(0.06 + Math.min(0.2, up * 0.004), 140 + up * 4, 260 + up * 9, 0.16, 'sine');
+    if (up > 30) { this.sfx(up > 55 ? 'ボヨヨーン!!' : 'ボヨーン!', 0.8 + up * 0.012); this.dust(this.feet(), 10, 5, C.white); }
+    Level.tell('bounce', Touch.on ? '<b>トランポリンの世界</b>ジャンプを押したまま着地すると、どんどん高く跳ねる。離すと低くなる' : '<b>トランポリンの世界</b>スペースを押したまま着地すると、どんどん高く跳ねる。離すと低くなる');
+  },
   onDouble() { Sound.whoosh(0.6); Sound.tone(0.2, 300, 700, 0.15, 'triangle'); this.dust(this.feet(), 10, 5); this.sfx('タンッ', 0.8); },
   onWallKick(n) { Sound.thud(0.4); Sound.whoosh(0.7); this.dust([Player.p[0] - n[0] * 0.4, Player.p[1] - 0.5, Player.p[2] - n[2] * 0.4], 14, 6); this.addShake(0.15); this.sfx('ダンッ!', 1); },
   onWallStart() { Sound.step(1); },

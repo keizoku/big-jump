@@ -6,8 +6,9 @@ const SCENES = {
   canyon: { name: '渓谷', id: 2, sky: [[1.0, 0.82, 0.55], [0.97, 0.63, 0.48], [0.40, 0.38, 0.64]], lit: [1.04, 0.96, 0.86], shade: [0.60, 0.46, 0.62], fog: 520, river: [38, 12, 0.028, 14], lake: [0, 0, 0] },
   night: { name: '夜の街', id: 3, sky: [[0.40, 0.28, 0.55], [0.17, 0.18, 0.42], [0.05, 0.06, 0.20]], lit: [0.50, 0.55, 0.82], shade: [0.30, 0.33, 0.58], fog: 560 },
   sky: { name: '空のコース', id: 4, sky: [[1.0, 0.90, 0.76], [0.66, 0.86, 0.95], [0.20, 0.50, 0.84]], lit: [1.02, 1, 0.96], shade: [0.58, 0.62, 0.84], fog: 420 },      // js/course.js
+  bounce: { name: 'トランポリン', id: 5, sky: [[1.0, 0.88, 0.92], [0.74, 0.82, 1.0], [0.42, 0.46, 0.92]], lit: [1.03, 1, 1], shade: [0.66, 0.58, 0.86], fog: 560 },      // 床がぜんぶトランポリン
 };
-const ROUTE = ['city', 'forest', 'canyon', 'night'];    // 2レベルごとに、この順で移る。ボス戦の次のレベルだけは空のコース
+const ROUTE = ['city', 'forest', 'canyon', 'night', 'bounce'];    // 2レベルごとに、この順で移る。ボス戦の次のレベルだけは空のコース
 MAT.ROCK = 6; MAT.FALL = 7;
 const GRASS = [0.45, 0.70, 0.36], BARK = [0.46, 0.31, 0.23], PINE = [0.20, 0.50, 0.36], ROCKS = [[0.88, 0.50, 0.32], [0.82, 0.43, 0.29], [0.92, 0.59, 0.38]];
 
@@ -20,7 +21,7 @@ Object.assign(World, {
   load(name) {
     this.scene = name; this.broken = false; this.boxes = []; this.spawns = []; this.grid = new Map();
     this.boxes.push({ x: 0, y: -1, z: 0, hx: 3000, hy: 1, hz: 3000, color: [0.5, 0.5, 0.55], mat: MAT.GROUND });
-    if (name === 'forest') this.forest(); else if (name === 'canyon') this.canyon(); else if (name === 'sky') Course.build(); else this.city(name === 'night');
+    if (name === 'forest') this.forest(); else if (name === 'canyon') this.canyon(); else if (name === 'sky') Course.build(); else if (name === 'bounce') this.bounce(); else this.city(name === 'night');
     if (Render.gl) Render.load();
   },
 
@@ -43,6 +44,46 @@ Object.assign(World, {
     this.add(x, y, z, L, 0.5, w, C.wood);
     for (const s of [-1, 1]) for (let i = -2; i <= 2; i++) this.add(x + i * L / 2.1, y + 0.5, z + s * (w - 0.12), 0.1, 1, 0.1, BARK);
     if (y > 1) for (const s of [-1, 1]) this.add(x + s * L * 0.94, 0, z, 0.5, y, w * 0.8, BARK);
+  },
+
+  // トランポリンの世界。床はどこでも跳ねる（js/player.js、敵は js/enemies.js）。浮かぶ足場と、しま模様の塔、跳ねる城
+  bounce() {
+    const rnd = makeRng(23), R = (a, b) => a + (b - a) * rnd(), add = this.add.bind(this), taken = [[0, 10, 26], [0, -80, 40]];
+    const CANDY = [[0.98, 0.52, 0.68], [0.48, 0.76, 0.98], [0.99, 0.84, 0.36], [0.52, 0.88, 0.66], [0.74, 0.60, 0.96]], MATTE = [0.20, 0.22, 0.36];
+    const col = () => CANDY[Math.floor(rnd() * CANDY.length)];
+    const clear = (x, z, m) => taken.every((t) => Math.hypot(t[0] - x, t[1] - z) > t[2] + m);
+    const pad = (x, y, z, s, c = col()) => { add(x, y, z, s, 0.8, s, c); add(x, y + 0.8, z, s - 0.7, 0.05, s - 0.7, MATTE, MAT.PLAIN, false); };      // 縁どりのあるトランポリンの足場
+    // 正面の跳ねる城。段々に高くなり、てっぺんは 90m
+    const cx = 0, cz = -80;
+    for (let i = 0; i < 7; i++) { const s = 26 - i * 3.4, y = i * 13; add(cx, y, cz, s, 12, s, CANDY[i % 5]); add(cx, y + 12, cz, s - 1, 0.05, s - 1, MATTE, MAT.PLAIN, false); for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) add(cx + a * s, y + 12, cz + b * s, 1.4, 3, 1.4, CANDY[(i + 2) % 5]); }
+    add(cx, 91, cz, 0.6, 14, 0.6, C.white); add(cx + 3, 101, cz, 3, 2, 0.1, C.vermilion, MAT.PLAIN, false);
+    // しま模様の塔。上に足場
+    for (let n = 0, tries = 0; n < 14 && tries < 300; tries++) {
+      const x = R(-250, 250), z = R(-250, 250), w = R(3, 6), h = R(22, 72);
+      if (!clear(x, z, 14)) continue;
+      n++; taken.push([x, z, 10]);
+      const a = col(), b = C.white; for (let y = 0, k = 0; y < h; y += 4, k++) add(x, y, z, w, Math.min(4, h - y), w, k % 2 ? b : a);
+      pad(x, h, z, w + 4, a);
+    }
+    // 空に浮かぶ足場。跳ねて登っていける
+    for (let n = 0, tries = 0; n < 80 && tries < 600; tries++) {
+      const x = R(-260, 260), z = R(-260, 260), y = R(10, 110), s = R(4, 10);
+      if (!clear(x, z, s) || Math.abs(x) + Math.abs(z) < 30) continue;
+      n++; pad(x, y, z, s);
+    }
+    // 隠れられる、やわらかいブロック
+    for (let n = 0, tries = 0; n < 110 && tries < 900; tries++) {
+      const x = R(-270, 270), z = R(-270, 270), s = R(1.5, 4.5);
+      if (!clear(x, z, s + 2) || Math.hypot(x, z) < 22) continue;
+      n++; add(x, 0, z, s, R(2, 7), s * R(0.7, 1.4), col(), MAT.SOFT);
+    }
+    // 大きな輪（くぐれる飾り）
+    for (let n = 0; n < 7; n++) {
+      const x = R(-200, 200), z = R(-200, 200), r = R(8, 13), y = r + R(4, 30), yaw = rnd() * 3.14, c = col();
+      if (!clear(x, z, r)) continue;
+      for (let i = 0; i < 18; i++) { const a = i / 18 * 6.283; add(x + Math.cos(yaw) * Math.cos(a) * r, y + Math.sin(a) * r - 0.6, z + Math.sin(yaw) * Math.cos(a) * r, 0.6, 1.2, 0.6, c, MAT.PLAIN, false); }
+    }
+    for (let i = 0; i < 10; i++) this.spawns.push({ kind: 'crate', x: R(-30, 30), y: 0, z: R(-40, -20), s: R(0.5, 0.8), yaw: R(0, 3) });
   },
 
   forest() {

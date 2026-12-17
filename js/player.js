@@ -149,11 +149,12 @@ const Player = {
     this.eye = damp(this.eye, 0, 12, dt);
 
     // ---- ボタン ----
+    const tramp = World.scene === 'bounce' && !Ride.kind;      // トランポリンの世界では、いつも跳ねている。溜めジャンプの代わりに、押したまま着地すると高く跳ねる
     if (input.jumpPressed) {
-      if (this.grounded || (this.airTime < 0.12 && this.jumpGrace <= 0)) this.charging = true;
-      else this.airJump(w);
+      if (!tramp && (this.grounded || (this.airTime < 0.12 && this.jumpGrace <= 0))) this.charging = true;
+      else if (!this.grounded) this.airJump(w);
     }
-    if (this.grounded && input.jump && !this.charging) this.charging = true;   // 押したまま着地しても溜まる
+    if (this.grounded && input.jump && !this.charging && !tramp) this.charging = true;   // 押したまま着地しても溜まる
     if (this.charging) {
       if (input.jump) {
         this.charge = Math.min(1, this.charge + dt / TUNE.chargeTime);
@@ -200,7 +201,7 @@ const Player = {
     }
 
     // ---- 移動（速い時は細かく刻む） ----
-    const wasGround = this.grounded, vyIn = v[1], n = Math.max(1, Math.ceil(V.len(v) * dt / 0.3));
+    const wasGround = this.grounded, vyIn = v[1], slam = this.slamming, n = Math.max(1, Math.ceil(V.len(v) * dt / 0.3));
     this.grounded = false;
     let land = null;
     for (let s = 0; s < n; s++) {
@@ -227,6 +228,11 @@ const Player = {
     } else {
       this.airTime += dt;
       this.fallFrom = Math.max(this.fallFrom, this.p[1]);
+    }
+    if (this.grounded && tramp) {                     // 跳ね返る。押したままなら前より高く、離せばだんだん低く
+      const vin = Math.max(0, -vyIn), up = slam ? Math.max(52, vin * 0.6) : input.jump ? clamp(vin * 0.97 + 7, 17, 70) : Math.max(9.5, vin * 0.68);
+      v[1] = up; this.grounded = false; this.airTime = 0; this.jumpGrace = 0.1; this.fallFrom = this.p[1];
+      Game.onBounce(vin, up);
     }
     // 転がっている物を体で押しのける
     for (const b of Props.list) {
