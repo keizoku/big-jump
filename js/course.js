@@ -29,7 +29,7 @@ const Course = {
   daily: () => World.choice === 'daily',
   day() { const d = new Date(); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); },
   seed(a, b) { return Level.n * a + b + (this.daily() ? this.day() * 7 : 0); },
-  get n() { return World.choice === 'sky' || this.daily() ? Level.n : Math.max(1, Math.floor(Level.n / 5) * 2); },
+  get n() { return World.choice === 'sky' || World.choice === 'spiral' || this.daily() ? Level.n : Math.max(1, Math.floor(Level.n / 5) * 2); },
 
   // ---- 丸太 ----
   // 上面の高さ y、x 向き(ax=0) か z 向き(ax=1) で、長さの半分 L
@@ -48,9 +48,15 @@ const Course = {
   },
   // 丸太の上で、点にいちばん近い所（端と縁から m 内側）
   onLog(g, x, z, m = 0.4) { return g.ax ? [clamp(x, g.x - g.w + m, g.x + g.w - m), clamp(z, g.z - g.L + m, g.z + g.L - m)] : [clamp(x, g.x - g.L + m, g.x + g.L - m), clamp(z, g.z - g.w + m, g.z + g.w - m)]; },
-  under(x, y, z) { return this.logs.find((g) => Math.abs(y - g.y) < 0.35 && Math.abs(x - g.x) <= (g.ax ? g.w : g.L) + 0.3 && Math.abs(z - g.z) <= (g.ax ? g.L : g.w) + 0.3); },
+  under(x, y, z) {
+    const on = (g) => Math.abs(y - g.y) < 0.35 && Math.abs(x - g.x) <= (g.ax ? g.w : g.L) + 0.3 && Math.abs(z - g.z) <= (g.ax ? g.L : g.w) + 0.3;
+    const g = this.logs.find(on);
+    if (g && g.tag === 'stair') { const b = this.logs.find((o) => o.tag === 'balcony' && on(o)); if (b) return b; }      // らせん階段：段と踊り場が重なる所では、踊り場（ドア）を先に
+    return g;
+  },
 
   build() {
+    if (Spiral.on()) { Spiral.build(); return; }      // らせん階段のモード
     const n = this.n, rnd = makeRng(this.seed(97, 5)), R = (a, b) => a + (b - a) * rnd(), wood = () => WOOD[Math.floor(rnd() * 3)];
     World.boxes.length = 0; this.logs = []; this.nets = 0;      // 地面はない
     const D = COURSE.depth + Math.min(140, n * COURSE.more), goal = 1200, top = goal + D + COURSE.hole, path = [];
@@ -167,7 +173,7 @@ const Course = {
   // 今の速さのまま落ちたら着く場所。丸太かドアの足場に着くなら、その場所と、ドアかどうか
   landing(P) {
     const p = P.p.slice(), v = P.v.slice(), dt = 1 / 20, top = p[1] - P.hh, path = [];
-    const cand = this.logs.filter((g) => g.y < top + 0.2 && g.y > top - 700 && Math.abs(g.x - p[0]) < 300 && Math.abs(g.z - p[2]) < 300 && !g.gone);
+    const cand = this.logs.filter((g) => g.y < top + 0.2 && g.y > top - 700 && Math.abs(g.x - p[0]) < (Spiral.on() ? 70 : 300) && Math.abs(g.z - p[2]) < (Spiral.on() ? 70 : 300) && !g.gone);
     for (let t = 0; t < 14; t += dt) {
       const was = p[1] - P.hh, d = 1 - TUNE.drag * V.len(v) * dt;
       v[0] *= d; v[2] *= d; v[1] = v[1] * d - GRAVITY * dt;
@@ -201,6 +207,7 @@ const Course = {
     const head = this.head; this.head = 0;      // 前のレベルで輪を全部くぐったら、狼が遅れて来る
     P.p = [0, this.top + P.hh, 3.5]; P.was = P.p.slice(); P.v = [0, 0, 0]; P.yaw = 0; P.pitch = -0.3; P.grounded = true; P.fallFrom = P.p[1];
     Ride.kind = null; Enemies.list = [];
+    if (Spiral.on()) { this.packs = []; this.hunt = 0; Spiral.begin(); return; }
     // 狼は上から追ってくる。最初の群れはスタートの筏から
     this.packs = [{ n: Math.min(4, 2 + (n >> 1)), wait: 7 + head, from: 'start' }, { n: Math.min(5, 2 + (n >> 1)), wait: 24 - n + head, from: 'above' }, { n: Math.min(5, 3 + (n >> 1)), wait: 44 - n * 2 + head, from: 'above' }];
     this.hunt = head;
@@ -226,7 +233,7 @@ const Course = {
     if (this.done || Game.dead) return;
     Game.hp = 0; Game.dead = true; Game.deadT = 0; Sound.over(); Game.addShake(0.6); Game.sfx(e.kind === 'wolf' ? 'ガブッ!!' : e.kind === 'gorilla' ? 'ガシッ!! ウホッ!!' : 'つかまった!!', 1.8); this.got = true;
   },
-  key() { return (this.daily() ? 'day' + this.day() + '-' : 'sky') + Level.n; },
+  key() { return (this.daily() ? 'day' + this.day() + '-' : Spiral.on() ? 'spiral' : 'sky') + Level.n; },
   // ごほうび
   bonus(pts, text) { this.score += pts; Game.sfx(text, 1.4); Sound.good(); },
   goal(d) {
@@ -242,6 +249,7 @@ const Course = {
     const P = Player; this.time += dt; this.calm -= dt; this.netT -= dt;
     this.plog = P.grounded ? this.under(P.p[0], P.p[1] - P.hh, P.p[2]) : null;
     if (this.plog === this.edge) Level.tell('hole', '<b>大穴だ！</b>思い切って飛び込め。ずっと下に、丸太の道の続きがある');
+    if (!this.done && !Game.dead && this.plog && this.plog.tag === 'balcony') { const d = this.doors.find((d) => d.g === this.plog); if (d) this.goal(d); }      // らせん階段：ドアのある踊り場に乗れば、入れる
     if (!this.done && !Game.dead && this.plog && this.plog.tag === 'pad') { const d = this.doors.find((d) => d.g === this.plog.parent); if (d) this.goal(d); }      // ドアの足場に乗れば、入れる
     if (!this.done && !Game.dead) for (const d of this.doors) {      // ドアをくぐったら、次へ
       const a = d.g.ax ? P.p[2] - d.z : P.p[0] - d.x, c = d.g.ax ? P.p[0] - d.x : P.p[2] - d.z, h = P.p[1] - P.hh - d.y;
@@ -255,6 +263,7 @@ const Course = {
     this.catch(P, dt);
     this.extras(P, dt);
     if (P.p[1] - this.deep.y < 140 && (this.deep.t -= dt) <= 0) { this.deep.t = 0.25; this.deepen(P); }
+    if (Spiral.on()) { Spiral.update(dt); return; }
     // 遠く置いていかれた番人と狼は消える。狼は、そのぶん近くの上から新しく来るので、どこまでも追ってくる
     Enemies.list = Enemies.list.filter((e) => e.state !== 'gone' && !(Enemies.alive(e) && e.kind !== 'fly' && (e.state !== 'hop' || e.p[1] - P.p[1] > 200) && (e.kind === 'wolf' ? e.p[1] < P.p[1] - 30 || Math.hypot(e.p[0] - P.p[0], e.p[1] - P.p[1], e.p[2] - P.p[2]) > 140 : e.p[1] - P.p[1] > 70 || e.p[1] < P.p[1] - 160)));
     // 狼は、やられても、置いていっても、上から次々に来る
@@ -352,6 +361,7 @@ const Course = {
     const n = this.net; this.place(n, true); this.net = null;
     const b = World.add(n.x, n.y - 0.6, n.z, n.L, 0.6, n.W, FLOOR, MAT.PLAIN); World.add(n.x, n.y - 0.95, n.z, n.L * 0.9, 0.35, n.W * 0.9, FLOOR_RIM, MAT.PLAIN, false);
     const g = { b, x: n.x, y: n.y, z: n.z, ax: 0, L: n.L, w: n.W, tag: 'net', boxes: [] }; this.logs.push(g);
+    if (Spiral.on()) { Spiral.bridge(g); Render.load(); return; }      // らせん階段では、近くの階段まで短い階段をかける
     if (this.nets >= 2 && !this.doors.some((d) => Math.hypot(d.x - n.x, d.z - n.z) < 40 && Math.abs(d.y - n.y) < 30)) this.door(g, Math.random() < 0.5 ? 0.8 : -0.8, false, false);      // 近くにドアがなければ、白い床にもドアを
     Render.load();
   },
@@ -363,6 +373,7 @@ const Course = {
     const turn = (r, a = Math.atan2(-d[0], -d[2])) => { e.yaw += Math.atan2(Math.sin(a - e.yaw), Math.cos(a - e.yaw)) * (1 - Math.exp(-r * dt)); };
     const wolf = e.kind === 'wolf', big = e.kind === 'big', WIND = wolf ? 'coil' : 'wind', LUNGE = wolf ? 'pounce' : 'lunge';
     if (e.kind === 'fly') { this.swoop(e, d, flat, turn, to, dt); return; }
+    if (e.stair) { Spiral.think(e, dt); return; }
     const ape = e.kind === 'gorilla';
     if (ape && this.ape(e, d, flat, turn, to, dt)) return;
     if (e.state === 'drop') {                           // 追いかけて飛び降りる。少し遅れて落ちながら、横へ寄ってくる（真上には落ちず、少し離れた所へ）
@@ -465,6 +476,7 @@ const Course = {
   },
 
   guide() {
+    if (Spiral.on()) return Spiral.guide();
     if (Game.dead) return '';
     if (this.time < 6) return '<b>空のコース</b>敵に触られたら終わり！ 光の柱が立つドアに逃げ込め';
     if (this.time < 12) return '<b>落ちても大丈夫</b>どこへ落ちても、丸太か白い床が受け止める';

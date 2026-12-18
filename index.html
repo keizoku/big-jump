@@ -34,6 +34,8 @@
   #arrow i { width: 54px; height: 54px; background: var(--yellow); border: 0; clip-path: polygon(50% 0, 100% 52%, 68% 52%, 68% 100%, 32% 100%, 32% 52%, 0 52%); filter: drop-shadow(0 0 2px #000) drop-shadow(0 0 1px #000); transition: transform .12s linear; }
   #arrow b { font: 800 15px/1 inherit; color: #fff; background: rgb(0 0 0 / .55); padding: 4px 9px; border-radius: 99px; white-space: nowrap; }
   #arrow.gold i { background: #ffd54a; }
+  #fork { position: fixed; left: 50%; bottom: calc(150px + env(safe-area-inset-bottom)); transform: translateX(-50%); font: 800 17px/1 inherit; color: #fff; background: rgb(20 110 100 / .8); padding: 7px 14px; border-radius: 99px; white-space: nowrap; pointer-events: none; z-index: 3; }
+  #fork em { font-style: normal; color: #ffe066; }
   #left b { font-size: 20px; margin: 0 2px; font-variant-numeric: tabular-nums; }
   #bar { position: relative; flex: 0 0 100%; order: 3; height: 30px; background: rgb(23 28 54 / .85); border: 3px solid var(--ink); outline: 3px solid var(--paper); transform: skewX(-12deg); overflow: hidden; }
   #bar i { position: absolute; inset: 0; transform-origin: left; }
@@ -246,6 +248,7 @@
   <div id="banner" role="status" hidden></div>
   <div id="life"><span id="lv"></span><div id="bar"><i id="lag"></i><i id="hp"></i><span>HP<b id="hpn">100</b></span></div><span id="left"></span><span id="score"></span></div>
   <div id="arrow" hidden><i></i><b></b></div>
+  <div id="fork" hidden></div>
   <div id="clash" hidden><b>連打で押し返せ!!</b><div><i></i></div></div>
   <div id="en" class="gauge"><span>ビーム</span><div><i id="ebar"></i></div><b id="spare" aria-label="予備の電池"></b></div>
   <div id="cell" class="mark" hidden><b></b></div>
@@ -285,7 +288,7 @@
   <button id="again" hidden>最初からやりなおす</button>
   <div id="views" role="group" aria-label="視点"><button id="v1">一人称<span>自分の目で見る</span></button><button id="v2">鳥瞰<span>酔いにくい</span></button></div>
   <p class="cap">場所</p>
-  <div id="places" role="group" aria-label="場所を選ぶ"><button data-p="">おまかせ</button><button data-p="city">街</button><button data-p="forest">森</button><button data-p="canyon">渓谷</button><button data-p="night">夜の街</button><button data-p="bounce">トランポリン</button><button data-p="sky" class="sky">空のコース<span>敵から逃げてドアへ</span></button><button data-p="daily" class="sky">今日の空<span>今日はみんな同じコース。記録を比べよう</span></button></div>
+  <div id="places" role="group" aria-label="場所を選ぶ"><button data-p="">おまかせ</button><button data-p="city">街</button><button data-p="forest">森</button><button data-p="canyon">渓谷</button><button data-p="night">夜の街</button><button data-p="bounce">トランポリン</button><button data-p="sky" class="sky">空のコース<span>敵から逃げてドアへ</span></button><button data-p="daily" class="sky">今日の空<span>今日はみんな同じコース。記録を比べよう</span></button><button data-p="spiral" class="sky">らせん階段<span>階段を駆け下りて、狼から逃げる</span></button></div>
   <div id="pick" role="group" aria-label="レベルを選んで始める"><p>レベルを選んで始める<span>赤はボス戦</span><span class="up">青は空</span></p><div id="levels"></div></div>
   <p id="note" role="status"></p>
   <p class="cap">色</p>
@@ -305,6 +308,7 @@
     <dt>メテオ踏みつけ</dt><dd>50m より高い所から落ちて着地すると、まわりの敵ごと吹き飛ばす。着地せずに倒し続けると空中コンボ</dd>
     <dt>押し合い</dt><dd>大魔王の極太ビームを溜めビームで受け止めると押し合いになる。ビームを連打して押し返す</dd>
     <dt>トランポリン</dt><dd>床がどこでも跳ねる。ジャンプを押したまま着地すると、どんどん高く跳ねる。離すと低くなる。敵も跳ねている。赤いマットは大きく跳ね、青いマットは止まれる。高い所には回復のお宝</dd>
+    <dt>らせん階段</dt><dd>場所で選べる。空に浮かぶらせん階段を駆け下りて、狼から逃げる。前へ進むだけで階段に沿って走る。分かれ道は画面に出るので、手前で ← →（A・D）を一度押せば、そちらへ曲がる（押した向きは分かれ道までおぼえている）。階段の上では横へは動かないので、離れたい時はジャンプ。黄色い手すりのある分かれ道と橋は、跳ばない限り落ちない。狼は上からも下からも来る。挟まれたら、下の段やとなりの階段へ跳び移れ。階段の外に張り出した踊り場のドアに入れば次へ</dd>
     <dt>空のコース</dt><dd>ボス戦の次に来る。場所でも選べる。空に浮かぶ丸太を跳び降りながら敵から逃げ、光の柱が立つドアのどれかに入れば次へ。敵に触られたら終わり。どこへ落ちても白い床が受け止める。空中のコインや大穴の輪で得点。太い光の柱の金のドアは2レベル進む。白っぽい丸太は乗ると崩れる。「今日の空」はその日みんな同じコース。戦う道具はなく、逃げるだけ。矢印がいちばん近いドアを指す</dd>
     <dt>右上の「鳥瞰」</dt><dd>上から見下ろす視点に切り替え。まわりの敵を自動で狙い、ダッシュは進む方向へ出る</dd>
     <dt>敵</dt><dd>急降下、踏みつけ、ダッシュの体当たりでも倒せる。赤い輪は攻撃が落ちてくる印。救急箱は撃つか近づくと回復</dd>
@@ -326,6 +330,7 @@
     <dt>右クリック / F</dt><dd>空中で急降下。着地で衝撃波</dd>
     <dt>敵</dt><dd>急降下、踏みつけ、ダッシュの体当たりでも倒せる。赤い輪は攻撃が落ちてくる印。救急箱は撃つか近づくと回復</dd>
     <dt>エネルギー</dt><dd>ビームを撃つと減る。青い光の柱の電池は、近づくと飛んでくる。満タンの時は予備として5個まで持て、なくなると自動で入れ替わる。ビーム以外で敵を倒しても少し増える</dd>
+    <dt>らせん階段</dt><dd>場所で選べる。空に浮かぶらせん階段を駆け下りて、狼から逃げる。前へ進むだけで階段に沿って走る。分かれ道は画面に出るので、手前で ← →（A・D）を一度押せば、そちらへ曲がる（押した向きは分かれ道までおぼえている）。階段の上では横へは動かないので、離れたい時はジャンプ。黄色い手すりのある分かれ道と橋は、跳ばない限り落ちない。狼は上からも下からも来る。挟まれたら、下の段やとなりの階段へ跳び移れ。階段の外に張り出した踊り場のドアに入れば次へ</dd>
     <dt>空のコース</dt><dd>ボス戦の次に来る。場所でも選べる。空に浮かぶ丸太を跳び降りながら敵から逃げ、光の柱が立つドアのどれかに入れば次へ。敵に触られたら終わり。どこへ落ちても白い床が受け止める。空中のコインや大穴の輪で得点。太い光の柱の金のドアは2レベル進む。白っぽい丸太は乗ると崩れる。「今日の空」はその日みんな同じコース。戦う道具はなく、逃げるだけ。矢印がいちばん近いドアを指す</dd>
     <dt>V</dt><dd>一人称と鳥瞰の切り替え。鳥瞰では、まわりの敵を自動で狙い、ダッシュは進む方向へ出る</dd>
     <dt>R / M / Esc</dt><dd>最初からやりなおす / 音の切り替え / 一時停止</dd>
@@ -337,11 +342,11 @@
 </div></div>
 <script src="js/math.js?v=f2252527"></script>
 <script src="js/world.js?v=44ea0254"></script>
-<script src="js/scenes.js?v=7ee61278"></script>
+<script src="js/scenes.js?v=2e608069"></script>
 <script src="js/physics.js?v=22f94167"></script>
 <script src="js/ride.js?v=cb47e663"></script>
 <script src="js/view.js?v=35680035"></script>
-<script src="js/player.js?v=736fc98b"></script>
+<script src="js/player.js?v=75c9c042"></script>
 <script src="js/enemies.js?v=7fd0c4e0"></script>
 <script src="js/attacks.js?v=1e87b787"></script>
 <script src="js/boss.js?v=53d31802"></script>
@@ -351,7 +356,8 @@
 <script src="js/river.js?v=184b0012"></script>
 <script src="js/dino.js?v=e663b0dd"></script>
 <script src="js/wolf.js?v=fe8f4ca8"></script>
-<script src="js/course.js?v=3a89d3db"></script>
+<script src="js/spiral.js?v=476f3579"></script>
+<script src="js/course.js?v=a1cbcaeb"></script>
 <script src="js/level.js?v=e9cd93c8"></script>
 <script src="js/cells.js?v=f9d4b48c"></script>
 <script src="js/beam.js?v=fd39237c"></script>
@@ -361,6 +367,6 @@
 <script src="js/audio.js?v=32e38d55"></script>
 <script src="js/render.js?v=4883e098"></script>
 <script src="js/touch.js?v=f4032065"></script>
-<script src="js/main.js?v=669601f9"></script>
+<script src="js/main.js?v=680ac1c0"></script>
 </body>
 </html>

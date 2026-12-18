@@ -134,7 +134,12 @@ const Game = {
     input.f = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
     input.r = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
     input.f += Touch.f; input.r += Touch.r;
-    const turn = (keys.has('ArrowLeft') ? 1 : 0) - (keys.has('ArrowRight') ? 1 : 0);
+    let turn = (keys.has('ArrowLeft') ? 1 : 0) - (keys.has('ArrowRight') ? 1 : 0);
+    if (Spiral.on() && Spiral.onStair()) {      // らせん階段の上：左右は「次の分かれ道でどちらへ行くか」を選ぶだけ。横へは動かない
+      const s = -turn || (Math.abs(input.r) > 0.4 ? Math.sign(input.r) : 0);
+      if (s) Spiral.choose(s);
+      input.r = 0; turn = 0;
+    }
     this.turn = damp(this.turn, turn * TURN_SPEED, 14, dt);   // 左右の矢印キーで見回す
     Player.yaw += this.turn * dt;
     input.beam = keys.has('Mouse') || keys.has('KeyE') || Touch.beam;
@@ -289,6 +294,7 @@ const Game = {
     const set = (id, v) => { if (this['_' + id] !== v) { this['_' + id] = v; $(id).innerHTML = v; return true; } };
     set('lv', 'LEVEL ' + Level.n); set('left', Course.on() ? `ドアまで<b>${Course.left().toFixed(0)}</b>m` : Level.c.boss ? 'ボス戦' : `あと<b>${Level.c.quota - Level.got}</b>体`);
     set('hpn', Math.ceil(this.hp));
+    const fork = Spiral.on() && !Course.done && !this.dead ? Spiral.forkText() : ''; $('fork').hidden = !fork; if (fork && $('fork').innerHTML !== fork) $('fork').innerHTML = fork;      // らせん階段の分かれ道
     $('clash').hidden = !Demon.clash; if (Demon.clash) $('clash').querySelector('i').style.width = clamp(Demon.clash.k, 0, 1) * 100 + '%';
     const door = Course.on() && !Course.done && !this.dead ? Course.near() : null;      // 空のコースでは、行きやすいドアを矢印で指す
     $('arrow').hidden = !door;
@@ -466,7 +472,7 @@ function boot() {
   $('v1').addEventListener('click', () => View.set(false)); $('v2').addEventListener('click', () => View.set(true));
   Ride.auto = store.get('auto', '1') === '1'; $('auto').checked = Ride.auto;
   $('auto').addEventListener('change', (e) => { Ride.auto = e.target.checked; store.set('auto', Ride.auto ? '1' : '0'); });
-  const places = [...$('places').children], mark = () => { places.forEach((b) => b.setAttribute('aria-pressed', b.dataset.p === World.choice)); $('pick').classList.toggle('calm', World.choice === 'sky' || World.choice === 'daily'); $('pick').classList.toggle('tour', !SCENES[World.choice]); };      // 空のコースにボスはいない
+  const places = [...$('places').children], mark = () => { places.forEach((b) => b.setAttribute('aria-pressed', b.dataset.p === World.choice)); $('pick').classList.toggle('calm', World.choice === 'sky' || World.choice === 'daily' || World.choice === 'spiral'); $('pick').classList.toggle('tour', !SCENES[World.choice]); };      // 空のコースにボスはいない
   for (const b of places) b.addEventListener('click', () => {      // 場所を変えたら、いまのレベルをその場所で始め直す
     World.choice = b.dataset.p; store.set('place', World.choice); mark();
     if (World.sceneFor(Level.n) !== World.scene || Course.on()) restart(Level.n, true);

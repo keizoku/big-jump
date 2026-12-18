@@ -143,7 +143,8 @@ const Player = {
   },
 
   step(dt, input) {
-    const w = this.wish(input), moving = w[0] || w[2], v = this.v;
+    let w = this.wish(input); if (Spiral.on() && this.grounded) w = Spiral.steer(this, w, input, dt);      // らせん階段では、階段に沿って走る
+    const moving = w[0] || w[2], v = this.v;
     this.was = this.p.slice();
     this.wallCool -= dt; this.jumpGrace -= dt;
     this.eye = damp(this.eye, 0, 12, dt);
@@ -216,6 +217,12 @@ const Player = {
       }
     }
     if (!this.grounded) { const top = Extras.onLift(this); if (top !== null) { this.p[1] = top + this.hh + 0.001; this.grounded = true; land = { spring: 'move' }; v[1] = 0; } }      // 動くマット
+    if (!this.grounded && wasGround && v[1] <= 0.5 && Spiral.on()) {      // らせん階段では、段を下りても足が離れない（速く走っても、カーブの外へ飛び出さない）
+      const f = World.floorBelow(this.p[0], this.p[1], this.p[2]), gap = this.p[1] - this.hh - f;
+      if (gap > 0 && gap < 1.0) {      // 1 段とばしても、足は離れない
+      this.p[1] = f + this.hh + 0.001; this.grounded = true; v[1] = 0; }
+      else if (Spiral.guarded(this.was, this.hh)) { this.p = this.was.slice(); this.grounded = true; v[1] = 0; }      // 手すりのある段からは、跳ばない限り落ちない
+    }
     if (this.grounded) this.mat = land && land.spring || null;
     River.carry(this, dt);
     this.p[0] = clamp(this.p[0], -900, 900); this.p[2] = clamp(this.p[2], -900, 900);

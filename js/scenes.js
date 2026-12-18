@@ -16,7 +16,7 @@ Object.assign(World, {
   scene: 'city', choice: '',
   // そのレベルの場所。メニューで選んだ場所があれば、それに固定
   skyAt: (n) => n > 5 && n % 5 === 1,
-  sceneFor(n) { return this.choice === 'daily' ? 'sky' : SCENES[this.choice] ? this.choice : this.skyAt(n) ? 'sky' : ROUTE[Math.floor(n / 2) % ROUTE.length]; },
+  sceneFor(n) { return this.choice === 'daily' || this.choice === 'spiral' ? 'sky' : SCENES[this.choice] ? this.choice : this.skyAt(n) ? 'sky' : ROUTE[Math.floor(n / 2) % ROUTE.length]; },
 
   load(name) {
     this.scene = name; this.broken = false; this.boxes = []; this.spawns = []; this.grid = new Map();
