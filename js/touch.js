@@ -13,9 +13,15 @@ const Touch = {
     for (const t of ['pointerup', 'pointercancel']) el.addEventListener(t, (e) => this.up(e));
     for (const t of ['touchstart', 'touchmove']) el.addEventListener(t, (e) => e.preventDefault(), { passive: false });
     document.addEventListener('gesturestart', (e) => e.preventDefault());
-    $('pause').addEventListener('click', () => pause());
+    // iPhone・iPad では、下の touchstart を止めると click が来ないことがある。指を離した時に直接動かす
+    this.tap('pause', () => pause());
   },
 
+  tap(id, fn) {
+    const b = $(id); let at = -1e9;
+    b.addEventListener('pointerup', (e) => { if (e.pointerType === 'mouse') return; at = performance.now(); fn(); });
+    b.addEventListener('click', () => { if (performance.now() - at > 700) fn(); });      // マウスやキーボードでは、ふつうの click
+  },
   setMode(on) { this.on = on; document.body.classList.toggle('touch', on); },
 
   down(e) {

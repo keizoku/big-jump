@@ -478,7 +478,7 @@ function boot() {
     if (World.sceneFor(Level.n) !== World.scene || Course.on()) restart(Level.n, true);
   });
   mark();
-  $('eye').addEventListener('click', () => View.set(!View.bird));
+  Touch.tap('eye', () => View.set(!View.bird));
   $('go').addEventListener('click', play);
   $('again').addEventListener('click', () => { restart(); play(); });
   Style.init();
