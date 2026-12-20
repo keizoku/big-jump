@@ -96,7 +96,6 @@ const Game = {
   onLand(speed, drop, slam) {
     if (drop >= 50 && !Course.on() && !Ride.kind) { this.dip = 0.75; Extras.meteor(this.feet(), drop); return; }      // メテオ踏みつけ
     this.dip = Math.min(0.75, speed * 0.012);
-    View.squash = Math.max(View.squash, clamp((speed - 4) / 30, 0, 1));
     const power = clamp((speed - 12) / 70, 0, 1);
     Sound.thud(slam ? 1 : power);
     if (slam) {
