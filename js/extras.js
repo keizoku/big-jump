@@ -8,8 +8,8 @@ const STYLES = {
   muffler: [['きいろ', [0.98, 0.77, 0.20]], ['あか', [0.93, 0.29, 0.18]], ['みずいろ', [0.35, 0.80, 0.95]], ['ピンク', [0.98, 0.52, 0.72]], ['くろ', [0.16, 0.16, 0.24]], ['みどり', [0.36, 0.80, 0.45]]],
   beam: [['みずいろ', [0.35, 0.82, 0.98]], ['ピンク', [1.0, 0.45, 0.75]], ['きん', [1.0, 0.80, 0.30]], ['みどり', [0.45, 0.95, 0.55]], ['むらさき', [0.70, 0.50, 1.0]], ['あか', [1.0, 0.35, 0.30]]],
 };
-const STYLE_NAME = { saber: 'セーバー', muffler: 'マフラー', beam: 'ビーム' };
-const MUFFLER = [0.98, 0.77, 0.20];
+const STYLE_NAME = { saber: 'セーバー', muffler: 'ぼうし', beam: 'ビーム' };      // muffler は、ニット帽の色。保存した選択を生かすため名前はそのまま
+const ACCENT = [0.98, 0.77, 0.20], VISOR = [0.45, 0.95, 1.0], SKIN = [1.0, 0.87, 0.76], CHEEK = [1.0, 0.58, 0.62], HAIR = [0.36, 0.23, 0.17];
 
 const Style = {
   pick: { saber: 0, muffler: 0, beam: 0 },
@@ -24,7 +24,7 @@ const Style = {
   },
   apply() {
     SABER_COLOR.splice(0, 3, ...STYLES.saber[this.pick.saber][1]);
-    MUFFLER.splice(0, 3, ...STYLES.muffler[this.pick.muffler][1]);
+    ACCENT.splice(0, 3, ...STYLES.muffler[this.pick.muffler][1]);
     BEAM_COLOR.splice(0, 3, ...STYLES.beam[this.pick.beam][1]);
   },
   set(kind, i) { if (!this.open(kind, i)) return; this.pick[kind] = i; store.set('style', JSON.stringify(this.pick)); this.apply(); this.menu(); },

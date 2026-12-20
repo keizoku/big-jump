@@ -153,7 +153,7 @@ const Saber = {
       if (this.mode === 'thrust') { this.blade(put([0.3, 0.3, -0.6 - e * 0.6]), Q.rot(q0, V.norm([0, 0.05, -1])), 2.1 * B, [0, 0, 0, 1], 0.11 * B); return; }
       for (let i = 3; i >= 0; i--) {      // 振った跡。回転斬りは、ぐるりと 1 周
         const kk = Math.max(0, e - i * 0.12), th = this.mode === 'spin' ? s * kk * 6.6 - s * 1.7 : s * lerp(-1.7, 1.7, kk);
-        const hand = put([s * lerp(0.42, -0.3, kk), 0.25, -0.35]);
+        const hand = put([s * lerp(0.3, -0.22, kk), 0.04, -0.3]);
         if (i === 0) this.blade(hand, dir(th, 0.12), 2.1 * B, [0, 0, 0, 1], 0.11 * B);
         else { const d = dir(th, 0.12), L = 2.1 * B * this.grow, m = 0.15 + L / 2; Render.push(hand[0] + d[0] * m, hand[1] + d[1] * m, hand[2] + d[2] * m, 0.09 * B * (1 - i * 0.2), L / 2, 0.02, SABER_COLOR, MAT.FLAT, Q.mul([0, 0, 0, 1], this.toward(d))); }
       }
