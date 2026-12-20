@@ -29,7 +29,7 @@ const Level = {
       gap: Math.max(0.25, 1.3 - n * 0.18),             // 次の敵が仕掛けるまでの間
       damage: Math.min(24, 9 + n),                     // たいあたりのダメージ（デカいロボは2倍）
       kinds: boss ? (dino ? { raptor: 1, jump: 1, gun: 1 } : { bomb: 1, jump: 1, gun: 1 }) : {   // 種類ごとの数 from(出始めるレベル, 上限)。残りは紫のロボ
-        ...(dino ? { rex: n < 4 ? 0 : 1, raptor: Math.min(n < 10 ? 3 : 4, n), mantis: n < 7 ? 0 : 1 } : { rex: n < 10 ? 0 : 1, mantis: n < 3 ? 0 : 1 }),   // 恐竜と巨大カマキリ
+        ...(dino ? { rex: n < 4 ? 0 : 1, raptor: Math.min(n < 10 ? 3 : 4, n), mantis: n < 7 ? 0 : n < 12 ? 1 : 2 } : { rex: n < 10 ? 0 : 1, mantis: n < 3 ? 0 : n < 5 ? 1 : 2 }),   // 恐竜と巨大カマキリ
         wolf: scene === 'night' ? Math.min(4, 2 + Math.floor(n / 6)) : scene === 'forest' && n > 9 ? 2 : 0,
         cyborg: from(3, 2), shield: from(6, 2), fly: from(4, 2), jump: from(4, 2), bomb: from(2, 2), gun: from(2, 2), big: dino && n > 3 ? 0 : from(1, 2),
       },

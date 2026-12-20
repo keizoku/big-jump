@@ -42,7 +42,7 @@ const Attacks = {
       const b = Beam.on && Beam.off(o, a.p);
       if (b && b.r < Beam.radius() + 0.7) { a.done = true; Game.dust(a.p, 8, 7, C.yellow); Sound.pop(0.6); continue; }   // ビームで撃ち落とせる
       const close = Math.hypot(a.p[0] - P.p[0], (a.p[1] - P.p[1]) * 0.7, a.p[2] - P.p[2]) < 0.9;
-      if (close || a.t > a.T + 1.5 || (a.t > 0.25 && World.pointHit(a.p))) { a.done = true; this.boom(a.p, a.r, a.damage, { foes: a.kind === 'bomb' && !a.boss }); }
+      if (close || a.t > a.T + 1.5 || (a.t > 0.25 && World.pointHit(a.p))) { a.done = true; Enemies.stray = true; this.boom(a.p, a.r, a.damage, { foes: a.kind === 'bomb' && !a.boss }); Enemies.stray = false; }      // 敵の弾の巻きぞえは、巨大な敵には効かない
     }
     this.list = this.list.filter((a) => !a.done);
     for (const w of this.waves) {

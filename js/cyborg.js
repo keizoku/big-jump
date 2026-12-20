@@ -1,6 +1,6 @@
 'use strict';
 // サイボーグ。細身の強敵。足を動かさず、こちらを見つめたまま音もなく滑ってくる。目を離すと速くなる。
-// ちょん押しのビームは横っ跳びでかわす（続けてはかわせない）。溜めビームと急降下はかわせない。斬った後は隙ができる。
+// 離れていると、しゃがんでから狙った場所へ跳びかかる（赤い輪）。ちょん押しのビームは横っ跳びでかわす（続けてはかわせない）。溜めビームと急降下はかわせない。斬った後は隙ができる。
 const CYBORG = {
   speed: 11, unseen: 1.5,         // 滑る速さ m/s と、見られていない時の倍率
   slip: 48,                       // 横っ跳びの出だしの速さ m/s
@@ -33,6 +33,8 @@ const Cyborg = {
       if (Game.dead) return;
       if (!sees && flat > L.sight * 1.4) { to('walk'); return; }
       if (Math.abs(d[1]) > 2.5) { if (e.cool <= 0 && flat < 48) to('crouch'); else if (flat > 6) this.glide(e, face, flat, dt); return; }   // 高い所へも跳んで追う
+      e.jcool = (e.jcool ?? 2 + Math.random() * 2) - dt;
+      if (e.jcool <= 0 && flat > 12 && flat < 40 && Enemies.calm <= 0 && Enemies.skillCalm <= 0) { e.jcool = 4 + Math.random() * 3; Enemies.skillCalm = L.gap * 0.9; e.gv = [0, 0]; to('crouch'); Sound.blade(0.3 * Enemies.near(e)); return; }      // 離れていると、狙って跳びかかる
       if (flat < 7.5 && e.cool <= 0 && Enemies.calm <= 0) { Enemies.calm = L.gap; e.gv = [0, 0]; to('slash'); Sound.blade(0.4 + 0.6 * Enemies.near(e)); return; }
       this.glide(e, face, flat, dt);
     } else if (e.state === 'burst') {                   // 横や後ろへ、姿勢を変えずにスッとずれる

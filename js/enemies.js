@@ -108,7 +108,7 @@ const Enemies = {
   // ---- やっつける ----
   // 当てる。体力が残れば後ずさり、なくなれば吹っ飛ぶ。当たったら true
   hit(e, v, damage = 1, beam = false) {
-    if (!this.alive(e) || e.inv > 0) return false;
+    if (!this.alive(e) || e.inv > 0 || (this.stray && this.giant(e))) return false;
     if (e.kind === 'boss') return Boss.hit(e, Math.min(damage, 2), beam);
     if (e.guard && beam && e.state !== 'dizzy' && -Math.sin(e.yaw) * v[0] - Math.cos(e.yaw) * v[2] < -0.3 * Math.hypot(v[0], v[2])) {   // 正面のビームは盾で防ぐ
       e.inv = 0.3; e.flash = 0.1;
@@ -268,7 +268,7 @@ const Enemies = {
       }
     } else if (e.state === 'fuse') {                    // 自爆：点滅して、少し後に爆発
       turn(face, 8); go(1.5);
-      if (e.t > 0.75) { e.state = 'gone'; e.t = 0; Attacks.boom(this.center(e), 4.6, L.damage * K.damage, { foes: true }); }
+      if (e.t > 0.75) { e.state = 'gone'; e.t = 0; this.stray = true; Attacks.boom(this.center(e), 4.6, L.damage * K.damage, { foes: true }); this.stray = false; }      // 自爆の巻きぞえ。巨大な敵には効かない
     } else if (e.state === 'throw') {                   // 岩投げ
       turn(face, 8);
       if (e.t > 0.8) {
@@ -277,8 +277,9 @@ const Enemies = {
       }
     } else if (e.state === 'crouch') {                  // 踏みつけ：しゃがんで、狙った所へ跳ぶ
       turn(face, 8); e.squash = Math.max(e.squash, clamp(e.t * 2, 0, 1) * 0.8);
-      if (e.t > 0.6) {
-        const T = 1.35 + flat * 0.012 + Math.max(0, d[1]) * 0.03, c = Attacks.ahead(T, 0.45);
+      const cy = e.kind === 'cyborg';                   // サイボーグは構えが短く、低く速く跳ぶ
+      if (e.t > (cy ? 0.45 : 0.6)) {
+        const T = (1.35 + flat * 0.012 + Math.max(0, d[1]) * 0.03) * (cy ? 0.75 : 1), c = Attacks.ahead(T, 0.45);
         let p = null;                                   // 物があれば、すぐ隣に降りる
         for (let k = 0; k < 9 && !p; k++) { const a = k * 2.4, r = k ? 2 + k * 0.3 : 0, x = c[0] + Math.cos(a) * r, z = c[2] + Math.sin(a) * r, y = World.floorBelow(x, c[1] + 2, z); if (Math.abs(y - c[1]) < 2.5 && !this.blocked(e, x, y, z)) p = [x, y, z]; }
         if (!p) { e.cool = 1; to('chase'); return; }
@@ -315,8 +316,10 @@ const Enemies = {
     for (let i = 0; i < 3; i++) e.p[i] += e.v[i] * dt;
     if (e.t < e.mark.T) return;
     const m = e.mark;
-    e.p = m.p.slice(); e.v = [0, 0, 0]; e.mark = null; e.squash = 1; e.state = 'chase'; e.t = 0; e.cool = 1.8 + Math.random() * 1.2;
-    Attacks.boom(m.p, m.r, Level.c.damage * KINDS.jump.damage, { ground: true });
+    const cy = e.kind === 'cyborg';
+    e.p = m.p.slice(); e.v = [0, 0, 0]; e.mark = null; e.squash = 1; e.state = 'chase'; e.t = 0; e.cool = cy ? 0.5 : 1.8 + Math.random() * 1.2;      // サイボーグは着地からすぐ斬りにくる
+    Attacks.boom(m.p, m.r * (cy ? 0.8 : 1), Level.c.damage * KINDS[cy ? 'cyborg' : 'jump'].damage, { ground: true });
+    if (cy) Game.sfx('ザンッ!!', 1.3);
   },
 
   // 飛ぶロボ。主人公の斜め上を回りながら爆弾を落とす
@@ -381,11 +384,12 @@ const Enemies = {
     const l = this.list.filter((e) => this.alive(e) && !e.air && e.state !== 'leap');
     for (let i = 0; i < l.length; i++) for (let k = i + 1; k < l.length; k++) {
       const a = l[i], b = l[k]; if (a.kind === 'boss' || b.kind === 'boss') continue;
-      const x = b.p[0] - a.p[0], z = b.p[2] - a.p[2], d = Math.hypot(x, z), r = this.giant(a) || this.giant(b) ? 4 : 0.65 * (a.s + b.s);
+      const x = b.p[0] - a.p[0], z = b.p[2] - a.p[2], d = Math.hypot(x, z), r = this.giant(a) && this.giant(b) ? 7 : this.giant(a) || this.giant(b) ? 4 : 0.65 * (a.s + b.s);
       if (d >= r || d < 0.01 || Math.abs(a.p[1] - b.p[1]) > 1.5) continue;
       const m = (r - d) * 0.15 / d;
       if (!this.giant(a)) this.walk(a, -x * m, -z * m);
       if (!this.giant(b)) this.walk(b, x * m, z * m);
+      if (this.giant(a) && this.giant(b) && d < 7) for (const [e, k] of [[a, -1], [b, 1]]) { const y = Dino.stand(e.p[0] + k * x / d * 0.15, e.p[2] + k * z / d * 0.15); if (y !== null) { e.p[0] += k * x / d * 0.15; e.p[2] += k * z / d * 0.15; } }      // 巨大な敵どうしは、重ならないように離れる
     }
   },
 

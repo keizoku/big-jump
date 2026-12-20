@@ -2,22 +2,23 @@
 // 巨大カマキリ。立ち上がると高さ約12m。
 //   近くでは、2本の鎌を振り上げてから、前の地面ごと斬りつける（赤い輪の中が危ない）
 //   離れると、低く構えてから大きく跳び、狙った場所へ鎌を突き立てる
-//   跳びつきをよけると、鎌が地面に刺さって抜けない。その間はダメージが2倍
+//   跳びつきをよけると、鎌が地面に刺さって少しの間抜けない。その間はダメージが2倍
+//   街では Level 5 から2匹同時に出る
 //   背中や頭は踏める
 const MANTIS = {
   size: 5.6,                                       // 大きさ
-  run: 11, runUp: 0.6, runMax: 19,                 // 歩く速さ m/s、1レベルごとの増え方、上限
+  run: 13, runUp: 0.7, runMax: 21,                 // 歩く速さ m/s、1レベルごとの増え方、上限
   leap: 1.0,                                       // 跳びつきの時間（秒）
-  stuck: 2.6,                                      // 鎌が地面に刺さって動けない秒数
+  stuck: 1.8,                                      // 鎌が地面に刺さって動けない秒数
 };
 const MANTIS_BLADE = [0.30, 0.62, 0.24], MANTIS_DARK = [0.24, 0.50, 0.20], MANTIS_EYE = [0.74, 0.95, 0.42], MANTIS_WING = [0.62, 0.86, 0.48];
 Object.assign(KINDS, {
-  mantis: { color: [0.46, 0.80, 0.32], size: () => MANTIS.size, speed: 1, windup: 1, damage: 1.8 },
+  mantis: { color: [0.46, 0.80, 0.32], size: () => MANTIS.size, speed: 1, windup: 1, damage: 2.2 },
 });
 
 const Mantis = {
-  hp: () => 10 + Math.floor(Math.max(0, Level.n - 3) / 2),
-  windup: () => Math.max(0.5, 0.8 - Level.n * 0.02),
+  hp: () => 14 + Math.floor(Math.max(0, Level.n - 3) / 2),
+  windup: () => Math.max(0.42, 0.68 - Level.n * 0.02),
 
   // 遠くに置く。fall なら空から降ってくる
   place(e, fall) {
@@ -67,8 +68,9 @@ const Mantis = {
     } else if (e.state === 'threat') {                    // 立ち上がって、鎌と羽を広げておどす
       turn(3); if (e.t > 1.3) { e.cool = 0.3; to('chase'); }
     } else if (e.state === 'chase') {
-      if (e.cool <= 0 && flat < 12 && d[1] < 7) { e.mark = { p: aim(T, 6, 10), r: 5, T }; e.combo = Level.n >= 6 ? 1 : 0; to('raise'); Sound.mantis(0.4); return; }
-      if (e.cool <= 0 && flat > 16 && flat < 45 && ahead > 0.85 && d[1] < 6) { e.mark = { p: aim(MANTIS.leap + 0.7, 0, 45), r: 5, T: 0.7 + MANTIS.leap }; to('crouch'); Sound.mantis(0.5 * near + 0.2); return; }
+      if (e.cool <= 0 && flat < 12 && d[1] < 7) { e.mark = { p: aim(T, 6, 10), r: 5, T }; e.combo = Level.n >= 8 ? 2 : 1; to('raise'); Sound.mantis(0.4); return; }
+      const busy = Enemies.list.some((o) => o !== e && o.kind === 'mantis' && (o.state === 'crouch' || o.state === 'leap'));      // 2匹いても、跳ぶのは1匹ずつ
+      if (e.cool <= 0 && !busy && flat > 16 && flat < 45 && ahead > 0.85 && d[1] < 6) { e.mark = { p: aim(MANTIS.leap + 0.7, 0, 45), r: 5, T: 0.7 + MANTIS.leap }; to('crouch'); Sound.mantis(0.5 * near + 0.2); return; }
       turn(3.8, flat < 12 ? face : Dino.way(e, face));
       if (flat > 9) this.stride(e, e.yaw, Math.min(MANTIS.runMax, MANTIS.run + Level.n * MANTIS.runUp) * (flat > 35 ? 1.25 : 1), dt);
     } else if (e.state === 'raise') {                     // 鎌を振り上げる
@@ -81,7 +83,7 @@ const Mantis = {
     } else if (e.state === 'slash') {                     // 振り下ろしたあと。続けてもう一度振ることもある
       if (e.t > 0.55) {
         if (e.combo > 0 && flat < 14) { e.combo--; e.mark = { p: aim(T * 0.8, 6, 10), r: 5, T: T * 0.8 }; e.state = 'raise'; e.t = T * 0.2; return; }
-        e.cool = 0.7 + Math.random() * 0.8; to('chase');
+        e.cool = 0.4 + Math.random() * 0.5; to('chase');
       }
     } else if (e.state === 'crouch') {                    // 低く構えて、跳ぶ先を狙う
       turn(8, Math.atan2(e.p[0] - e.mark.p[0], e.p[2] - e.mark.p[2]));
@@ -97,14 +99,14 @@ const Mantis = {
       }
     } else if (e.state === 'stuck') {                     // 鎌が地面に刺さって抜けない。ここが隙
       if (Math.random() < dt * 4) Game.dust([e.p[0] - Math.sin(e.yaw) * 5, e.p[1], e.p[2] - Math.cos(e.yaw) * 5], 2, 4);
-      if (e.t > MANTIS.stuck) { e.cool = 0.8 + Math.random() * 0.6; to('chase'); Sound.mantis(0.4 * near); }
+      if (e.t > MANTIS.stuck) { e.cool = 0.4 + Math.random() * 0.4; to('chase'); Sound.mantis(0.4 * near); }
     } else to('chase');
   },
 
   // 倒れた時。空の彼方へ吹っ飛ばす
   fell(e, v) {
     const l = Math.hypot(v[0], v[2]) || 1; e.v = [v[0] / l * 24, 60, v[2] / l * 24]; e.w = [2.8, 1.6, 2.2];
-    Level.c.kinds.mantis = 0;                             // 1つのレベルに1匹だけ
+    Level.c.kinds.mantis = Math.max(0, Level.c.kinds.mantis - 1);      // 倒したカマキリは補充しない
     for (let i = 0; i < 2; i++) { const a = i * 3 + e.yaw, x = e.p[0] + Math.cos(a) * 3, z = e.p[2] + Math.sin(a) * 3; Items.add([x, World.floorBelow(x, 3, z), z]); }
     Game.dust(e.p, 36, 18, MANTIS_WING); Game.addShake(0.8); Sound.ko(1); Sound.mantis(0.6); Game.sfx('ドッゴォォン!!', 2.2); Game.banner('撃破!!', '巨大カマキリを吹っ飛ばした！');
   },
