@@ -243,6 +243,34 @@ const Game = {
   },
 
   // 世界の点が画面のどこに映るか（中央が 0、端が ±1）。後ろなら null
+  // 一人称：画面に映っていない近くの敵を、その向きの画面のふちに赤い弧で出す（上が前、下が後ろ）。すぐ後ろなら「うしろ!!」と音
+  behind() {
+    const P = Player, arcs = $('behind').children, list = [];
+    if (!View.bird && !this.dead && this.cam) for (const e of Enemies.list) {
+      if (!Enemies.alive(e)) continue;
+      const c = Enemies.center(e), d = Math.hypot(c[0] - P.p[0], c[1] - P.p[1], c[2] - P.p[2]), far = e.kind === 'boss' || e.kind === 'rex' ? 45 : 28;
+      if (d > far) continue;
+      const s = this.toScreen(c);
+      if (s && Math.abs(s.x) < 0.9 && Math.abs(s.y) < 0.9) continue;       // 見えている敵は出さない
+      const dx = c[0] - P.p[0], dz = c[2] - P.p[2], a = Math.atan2(dx * Math.cos(P.yaw) - dz * Math.sin(P.yaw), -dx * Math.sin(P.yaw) - dz * Math.cos(P.yaw));
+      list.push({ a, k: 1 - d / far, d });
+    }
+    list.sort((x, y) => x.d - y.d);
+    const R = Math.min(innerWidth, innerHeight) * 0.4;
+    for (let i = 0; i < 4; i++) {
+      const el = arcs[i], o = list[i];
+      el.style.display = o ? 'block' : 'none';
+      if (!o) continue;
+      el.style.transform = `rotate(${o.a}rad) translateY(${-R}px)`;
+      el.style.opacity = (0.35 + o.k * 0.65).toFixed(2);
+      el.classList.toggle('close', o.d < 9);
+    }
+    const back = list.find((o) => o.d < 9 && Math.abs(o.a) > 1.9), now = performance.now();
+    arcs[4].hidden = !back;
+    if (back && !this.backOn && now - (this.backAt || 0) > 1500) { this.backAt = now; Sound.tone(0.22, 1250, 820, 0.12, 'square'); setTimeout(() => Sound.tone(0.22, 1250, 820, 0.12, 'square'), 140); }
+    this.backOn = !!back;
+  },
+
   toScreen(p) {
     const c = this.cam, d = [p[0] - c.eye[0], p[1] - c.eye[1], p[2] - c.eye[2]], z = V.dot(d, c.fwd);
     return z < 0.1 ? null : { x: V.dot(d, c.right) / z / c.tx, y: V.dot(d, c.up) / z / c.ty, z };
@@ -324,6 +352,7 @@ const Game = {
     set('score', sky ? `★<b>${Course.score}</b>` : ''); $('skyrec').hidden = !(sky && Course.recT > 0 && Course.rec); if (sky) set('skyrec', Course.rec);
     $('wolf').hidden = !wolf; if (wolf) { this.birdMark($('wolf'), Enemies.center(wolf.e), wolf.e.kind === 'gorilla' ? 'ゴリラ' : '狼'); $('wolf').classList.toggle('close', wolf.d < 12); }
     $('rush').style.opacity = sky ? Course.rush * 0.9 : 0;
+    this.behind();
     const foe = View.lost(); $('foe').hidden = !foe;
     if (foe) this.birdMark($('foe'), Enemies.center(foe), '敵');
     const g = Level.guide(); $('guide').hidden = !g;

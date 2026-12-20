@@ -35,6 +35,11 @@
   #arrow b { font: 800 15px/1 inherit; color: #fff; background: rgb(0 0 0 / .55); padding: 4px 9px; border-radius: 99px; white-space: nowrap; }
   #arrow.gold i { background: #ffd54a; }
   #fork { position: fixed; left: 50%; bottom: calc(150px + env(safe-area-inset-bottom)); transform: translateX(-50%); font: 800 17px/1 inherit; color: #fff; background: rgb(20 110 100 / .8); padding: 7px 14px; border-radius: 99px; white-space: nowrap; pointer-events: none; z-index: 3; }
+  #behind { position: fixed; inset: 0; pointer-events: none; z-index: 2; }      /* 一人称：見えていない敵の向き。上が前、下が後ろ */
+  #behind i { position: absolute; left: 50%; top: 50%; width: 30vmin; height: 9vmin; margin: -4.5vmin 0 0 -15vmin; border-top: 1.6vmin solid rgb(255 60 40); border-radius: 50% / 100% 100% 0 0; filter: drop-shadow(0 0 1.2vmin rgb(255 40 20)) drop-shadow(0 0 2px #000); display: none; }
+  #behind i.close { border-top-width: 2.6vmin; animation: pulse .3s infinite alternate; }
+  @keyframes pulse { to { scale: 1.18; } }
+  #behind b { position: absolute; left: 50%; bottom: calc(118px + env(safe-area-inset-bottom)); transform: translateX(-50%); font: 900 26px/1 inherit; color: #fff; background: var(--red); border: 3px solid var(--ink); padding: 6px 14px; animation: pulse .3s infinite alternate; }
   #fork em { font-style: normal; color: #ffe066; }
   #left b { font-size: 20px; margin: 0 2px; font-variant-numeric: tabular-nums; }
   #bar { position: relative; flex: 0 0 100%; order: 3; height: 30px; background: rgb(23 28 54 / .85); border: 3px solid var(--ink); outline: 3px solid var(--paper); transform: skewX(-12deg); overflow: hidden; }
@@ -249,6 +254,7 @@
   <div id="life"><span id="lv"></span><div id="bar"><i id="lag"></i><i id="hp"></i><span>HP<b id="hpn">100</b></span></div><span id="left"></span><span id="score"></span></div>
   <div id="arrow" hidden><i></i><b></b></div>
   <div id="fork" hidden></div>
+  <div id="behind"><i></i><i></i><i></i><i></i><b hidden>うしろ!!</b></div>
   <div id="clash" hidden><b>連打で押し返せ!!</b><div><i></i></div></div>
   <div id="en" class="gauge"><span>ビーム</span><div><i id="ebar"></i></div><b id="spare" aria-label="予備の電池"></b></div>
   <div id="cell" class="mark" hidden><b></b></div>
@@ -367,6 +373,6 @@
 <script src="js/audio.js?v=32e38d55"></script>
 <script src="js/render.js?v=4883e098"></script>
 <script src="js/touch.js?v=de107e94"></script>
-<script src="js/main.js?v=8dd5f790"></script>
+<script src="js/main.js?v=38850674"></script>
 </body>
 </html>
