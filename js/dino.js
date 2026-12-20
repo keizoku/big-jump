@@ -57,7 +57,7 @@ const Dino = {
 
   // ---- ティラノサウルス（高さ 約15m）----
   // 起きているティラノ。体力の表示やカメラの引きに使う
-  big() { return Enemies.list.find((e) => e.kind === 'rex' && Enemies.alive(e) && e.state !== 'walk') || null; },
+  big() { return Enemies.list.find((e) => (e.kind === 'rex' || e.kind === 'mantis') && Enemies.alive(e) && e.state !== 'walk') || null; },      // 巨大カマキリも
   windup: () => Math.max(0.55, 0.85 - Level.n * 0.025),    // 攻撃の溜め（秒）
   hp: () => 14 + Math.floor(Math.max(0, Level.n - 4) / 2),
 

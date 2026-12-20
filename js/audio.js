@@ -89,6 +89,7 @@ const Sound = {
   rex(p) { this.tone(0.5 * p, 170, 55, 1.2, 'sawtooth'); this.tone(0.4 * p, 118, 38, 1.4, 'sawtooth'); this.tone(0.14 * p, 620, 190, 0.8, 'square'); this.burst(0.8 * p, 1100, 180, 1.2, 'lowpass'); },
   howl(p) { this.tone(0.16 * p, 290, 560, 0.45, 'triangle'); setTimeout(() => this.tone(0.2 * p, 560, 500, 0.8, 'triangle'), 380); setTimeout(() => this.tone(0.14 * p, 500, 300, 0.6, 'triangle'), 1080); },
   bark(p) { this.tone(0.3 * p, 520, 170, 0.11, 'sawtooth'); this.burst(0.3 * p, 1500, 500, 0.1); },
+  mantis(p) { for (let i = 0; i < 6; i++) setTimeout(() => { this.tone(0.12 * p, 2300 + Math.random() * 600, 1500, 0.05, 'square'); this.burst(0.15 * p, 4200, 2400, 0.04); }, i * 55); this.tone(0.14 * p, 900, 2600, 0.35, 'sawtooth'); },
   growl(p) { for (let i = 0; i < 4; i++) setTimeout(() => this.tone(0.2 * p, 95 + i * 6, 70, 0.1, 'sawtooth'), i * 75); },
   splash(p) { this.burst(0.5 * p, 2600, 350, 0.45, 'lowpass'); this.burst(0.2 * p, 5200, 1800, 0.25); },
   explode(p) { this.tone(0.9 * p, 150, 24, 0.9); this.burst(1.1 * p, 2600, 60, 0.9, 'lowpass'); this.burst(0.5 * p, 5000, 900, 0.12); },

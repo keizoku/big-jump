@@ -2,10 +2,11 @@
 // 視点。一人称と、ななめ上から見下ろす鳥瞰の2つ。酔いを抑える設定もここ。
 const VIEW = {
   tilt: 0.76,                     // 鳥瞰：見下ろす角度（ラジアン）
-  dist: 36, distTall: 50,         // 鳥瞰：主人公までの距離 m。横長の画面 / 縦長の画面
+  dist: 46, distTall: 62,         // 鳥瞰：主人公までの距離 m。横長の画面 / 縦長の画面
+  ahead: 9,                       // 鳥瞰：向いている方へ、画面の中心をずらす m（前を広く見せる）
   rise: 0.3,                      // 鳥瞰：高く跳ぶほどカメラを引く割合
   fov: 50,
-  body: 1.7,                      // 鳥瞰での主人公の大きさ
+  body: 1.85,                     // 鳥瞰での主人公の大きさ
   tunnel: 0.85,                   // 酔い止め：速い時に画面の端を暗くする強さ（0〜1）
 };
 
@@ -44,6 +45,7 @@ const View = {
     const sp = Math.hypot(P.v[0], P.v[2]);
     let far = 1 + clamp((sp - 12) / 60, 0, 1) * 0.3;                                // 速いほど引いて、進む先を広く見せる
     for (const i of [0, 2]) at[i] += P.v[i] * (0.11 + Math.min(0.2, 9 / Math.max(sp, 1) * 0.5));
+    at[0] -= Math.sin(P.yaw) * VIEW.ahead; at[2] -= Math.cos(P.yaw) * VIEW.ahead;      // 前を広く
     const L = Course.on() && !P.grounded && Course.land;      // 空のコースで落ちている時は、着地する場所も画面に入るように下を見る
     if (L) { const k = Math.min(0.5, 22 / Math.max(P.p[1] - L.p[1], 1)); for (const i of [0, 1, 2]) at[i] += (L.p[i] - P.p[i]) * Math.min(k, 0.5); far = Math.max(far, 1.15); }
     if (boss) { const d = [boss[0] - at[0], boss[2] - at[2]], l = Math.hypot(...d) || 1, k = Math.min(12, l * 0.4) / l; at[0] += d[0] * k; at[2] += d[1] * k; far = Math.max(far, 1.35); }

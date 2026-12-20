@@ -55,7 +55,7 @@ const Beam = {
     const o = this.eye(), f = Player.look(), found = [];
     const add = (e, c, extra) => {
       const s = Game.toScreen(c), d = [c[0] - o[0], c[1] - o[1], c[2] - o[2]], l = V.len(d), n = V.norm(d);
-      if (l > BEAM.lockRange || (e.kind !== 'boss' && e.kind !== 'rex' && l > 22 && (!s || Math.abs(s.x) > 1 || Math.abs(s.y) > 1))) return;
+      if (l > BEAM.lockRange || (e.kind !== 'boss' && !Enemies.giant(e) && l > 22 && (!s || Math.abs(s.x) > 1 || Math.abs(s.y) > 1))) return;
       found.push({ e, n, l, score: l * 0.03 - V.dot(n, f) * 0.35 + extra - (e === this.target ? 0.15 : 0) + (this.on && this.hurt.has(e) ? 9 : 0) });
     };
     for (const e of Enemies.list) if (Enemies.alive(e)) add(e, Enemies.center(e), 0);
@@ -78,10 +78,10 @@ const Beam = {
     for (const e of Enemies.list) {
       if (!Enemies.alive(e)) continue;
       const c = Enemies.center(e), s = Game.toScreen(c);
-      const boss = e.kind === 'boss' || e.kind === 'rex';                       // 近くで見上げるほど大きいので、画面の端でも狙える
+      const boss = e.kind === 'boss' || Enemies.giant(e);                       // 近くで見上げるほど大きいので、画面の端でも狙える
       if (!boss && (!s || Math.abs(s.x) > 0.92 || Math.abs(s.y) > 0.92)) continue;
       const d = [c[0] - o[0], c[1] - o[1], c[2] - o[2]], l = V.len(d), n = V.norm(d);
-      const a = Math.max(0, Math.acos(clamp(V.dot(n, cam.fwd), -1, 1)) - (boss ? Math.atan((e.kind === 'rex' ? 6 : 5) / l) : 0)) + (e.kind === 'rex' ? 0.05 : 0);
+      const a = Math.max(0, Math.acos(clamp(V.dot(n, cam.fwd), -1, 1)) - (boss ? Math.atan((e.kind === 'rex' ? 6 : e.kind === 'mantis' ? 4 : 5) / l) : 0)) + (Enemies.giant(e) ? 0.05 : 0);
       if (l > BEAM.lockRange || a > BEAM.lockAngle) continue;
       found.push({ e, n, l, score: a + l * 0.004 - (e === this.target ? 0.1 : 0) + (this.on && this.hurt.has(e) ? 9 : 0) });   // 近い敵を優先。狙った敵はころころ変えない
     }
@@ -142,7 +142,7 @@ const Beam = {
       if (!c && this.hurt.size) break;                                       // ちょん押しは1体まで。溜めると貫通する
       if (!Enemies.alive(e) || this.hurt.has(e)) continue;                 // 1回のビームで当たるのは1度だけ
       const h = this.off(o, Enemies.center(e));
-      if (h && h.r < R + (e.kind === 'rex' ? 3.6 : 0.7 * e.s) + h.s * 0.008 && Enemies.hit(e, [d[0] * (36 + c * 22), 12 + Math.max(0, d[1]) * 40 + Math.random() * 6, d[2] * (36 + c * 22)], c > 0.6 ? 2 : 1, true)) this.hurt.add(e);
+      if (h && h.r < R + (e.kind === 'rex' ? 3.6 : e.kind === 'mantis' ? 2.6 : 0.7 * e.s) + h.s * 0.008 && Enemies.hit(e, [d[0] * (36 + c * 22), 12 + Math.max(0, d[1]) * 40 + Math.random() * 6, d[2] * (36 + c * 22)], c > 0.6 ? 2 : 1, true)) this.hurt.add(e);
     }
     if (Boss.alive()) { const h = this.off(o, Enemies.center(Boss.e)); if (h && h.r < 4) this.len = Math.min(this.len, Math.max(1, h.s - 3)); }   // 巨大ロボの体で止まる
     const rex = Dino.big(); if (rex) { const h = this.off(o, Enemies.center(rex)); if (h && h.r < 2.8) this.len = Math.min(this.len, Math.max(1, h.s - 2.6)); }
