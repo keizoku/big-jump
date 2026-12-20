@@ -337,7 +337,7 @@ const Game = {
     for (const id of ['hp', 'lag']) $(id).style.transform = `scaleX(${this.hp / 100})`;
     const low = this.hp <= 30; $('life').classList.toggle('mid', this.hp <= 60 && !low); $('life').classList.toggle('low', low); $('danger').hidden = !low;
     const b = Boss.e || Dino.big(); $('boss').hidden = !b; $('hud').classList.toggle('fight', !!b);
-    if (b) { set('bname', b.kind === 'rex' ? 'ティラノサウルス' : b.kind === 'mantis' ? '巨大カマキリ' : Boss.name()); $('bhp').style.transform = $('blag').style.transform = `scaleX(${b.hp / b.max})`; $('boss').classList.toggle('open', b.state === 'tired' || b.state === 'dizzy' || b.state === 'stuck'); }
+    if (b) { set('bname', b.kind === 'rex' ? 'ティラノサウルス' : b.kind === 'mantis' ? '巨大カマキリ' : b.demon ? ['大魔王', '大魔王・真の姿', '大魔王・最終形態'][(b.form || 1) - 1] : Boss.name()); $('bhp').style.transform = $('blag').style.transform = `scaleX(${b.hp / b.max})`; $('boss').classList.toggle('open', b.state === 'tired' || b.state === 'dizzy' || b.state === 'stuck'); }
     $('dread').style.opacity = this.effects || Cyborg.dread < 0.02 ? Cyborg.dread : 0.3 * Cyborg.dread;
     const en = Cells.energy; $('ebar').style.transform = `scaleX(${en / CELL.max})`; $('en').classList.toggle('low', en <= CELL.low && !Cells.spare); set('spare', '<u></u>'.repeat(Cells.spare)); $('beam').classList.toggle('empty', en < CELL.tap);
     const cell = en <= CELL.low && !Cells.spare && !this.dead && Cells.nearest(), mk = $('cell');   // 電池の場所。画面の外なら、ふちに出して向きを知らせる

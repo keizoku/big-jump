@@ -91,8 +91,9 @@ const Looks = {
     part(0, neck[1] - 0.2, neck[2] - 0.13, 0.05, 0.1, 0.03, BLOOD, 5); for (let i = 0; i < 3; i++) part(0, 0.3 - low + i * 0.14, lean * (0.3 + i * 0.2) + 0.17, 0.03, 0.04, 0.05, BLOOD, 5);   // 胸と背骨の光
     const hd = [tw, neck[1] + 0.22, neck[2] - 0.06];
     part(...hd, 0.11, 0.17, 0.14, col, mat); part(hd[0], hd[1] + 0.01, hd[2] - 0.14, 0.1, 0.15, 0.03, BONE); part(hd[0], hd[1] - 0.1, hd[2] - 0.17, 0.05, 0.015, 0.02, BLACK);
+    if (s === 'aim') { const g = 0.03 + 0.07 * clamp(e.t / 0.6, 0, 1) + Math.sin(t * 40) * 0.012; part(hd[0], hd[1] + 0.04, hd[2] - 0.24, g, g, g, BLOOD, 5); }      // ビームを溜める赤い光
     for (const i of [-1, 1]) {
-      part(hd[0] + i * 0.05, hd[1] + 0.04, hd[2] - 0.18, 0.036, fly || down ? 0.008 : s === 'slash' ? 0.04 : 0.018, 0.02, BLOOD, 5);
+      part(hd[0] + i * 0.05, hd[1] + 0.04, hd[2] - 0.18, 0.036, fly || down ? 0.008 : s === 'slash' || s === 'aim' ? 0.04 : 0.018, 0.02, BLOOD, 5);
       const sh = [i * 0.28, neck[1] - 0.1, neck[2]], st = Math.sin(e.step + (i > 0 ? Math.PI : 0)), cut = s === 'cut' ? clamp(e.t / 0.16, 0, 1) : 0;
       let el, ha, tip;                                                                                            // ひじ、手首、刃の先
       if (run) { el = [i * 0.4, sh[1] - 0.1, sh[2] + 0.36]; ha = [i * 0.42, sh[1] - 0.12, sh[2] + 0.75]; tip = [i * 0.5, sh[1] + 0.1, sh[2] + 1.45]; }

@@ -68,6 +68,7 @@ const Boss = {
     const c = Enemies.center(e), d = V.norm([Player.p[0] - c[0], 0, Player.p[2] - c[2]]);
     Game.dust([c[0] + d[0] * 3.4, c[1], c[2] + d[2] * 3.4], 4 + Math.min(12, n * 2), 9, weak ? C.yellow : C.white);
     if (weak) Game.sfx('効いてる!!', 1.2); else if (n > 2) Game.sfx('ガキィン!!', 1.2);
+    if (e.hp <= 0 && e.demon && (e.form || 1) < 3) { Demon.next(e); return true; }      // 大魔王は変身する
     if (e.hp <= 0) {
       Sound.screech(e.slim ? 1 : 0); e.state = 'dying'; e.t = 0; e.boomT = 0; e.mark = null; this.laser = null; Attacks.list = []; Attacks.waves = [];
       Sound.over(); Game.stop = 0.15; Game.slowT = 1.2;      // 最期はスローモーション
@@ -168,7 +169,7 @@ const Boss = {
       if (e.t > BOSS.tired) this.rest(e);
     }
   },
-  rest(e) { e.cool = (e.rage ? 0.5 + Math.random() * 0.5 : 1 + Math.random() * 0.8) * (e.slim ? 0.7 : 1); this.to(e, 'chase'); },
+  rest(e) { e.cool = (e.rage ? 0.5 + Math.random() * 0.5 : 1 + Math.random() * 0.8) * (e.slim ? 0.7 : 1) * (e.form3 ? 0.5 : 1); this.to(e, 'chase'); },
   sees(e) { const o = this.eye(e), a = [0, 1, 2].map((i) => Player.p[i] - o[i]), l = V.len(a); return Beam.cast(o, V.norm(a), l) >= l - 1; },
 
   // 歩く。1歩ごとに地響き

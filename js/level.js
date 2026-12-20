@@ -106,10 +106,10 @@ const Items = {
 // 敵の弾。まっすぐ飛ぶ。ビームで消せる
 const Shots = {
   list: [],
-  add(from) {                                           // レベルが上がると弾が速くなり、動く先を読んで撃つ
-    const P = Player.p, sp = Math.min(34, 17 + Level.n * 1.8), k = Math.random() * Math.min(1, 0.25 + Level.n * 0.1), t = Math.hypot(P[0] - from[0], P[1] - from[1], P[2] - from[2]) / sp;
+  add(from, { beam = false } = {}) {                    // レベルが上がると弾が速くなり、動く先を読んで撃つ。beam はサイボーグの細く速いビーム
+    const P = Player.p, sp = beam ? Math.min(44, 28 + Level.n * 1.2) : Math.min(34, 17 + Level.n * 1.8), k = Math.random() * Math.min(1, 0.25 + Level.n * 0.1), t = Math.hypot(P[0] - from[0], P[1] - from[1], P[2] - from[2]) / sp;
     const d = V.norm([P[0] + Player.v[0] * t * k - from[0], P[1] - from[1], P[2] + Player.v[2] * t * k - from[2]]);
-    this.list.push({ p: from.slice(), v: d.map((x) => x * sp), t: 0 });
+    this.list.push({ p: from.slice(), v: d.map((x) => x * sp), t: 0, beam, damage: Level.c.damage * (beam ? 1.2 : 1) });
   },
   step(dt) {
     const P = Player, o = Beam.eye();
@@ -118,7 +118,7 @@ const Shots = {
       for (let i = 0; i < 3; i++) s.p[i] += s.v[i] * dt;
       const x = s.p[0] - P.p[0], z = s.p[2] - P.p[2], y = Math.max(0, Math.abs(s.p[1] - P.p[1]) - P.hh);
       if (s.mine) { for (const e of Enemies.list) { if (!Enemies.alive(e)) continue; const c = Enemies.center(e); if (Math.hypot(c[0] - s.p[0], c[1] - s.p[1], c[2] - s.p[2]) < 0.8 + 0.5 * e.s) { s.t = 99; e.inv = 0; Enemies.hit(e, s.v.map((v, i) => i === 1 ? 10 : v * 0.6), 2); Game.dust(s.p, 8, 6, C.yellow); break; } } if (World.pointHit(s.p)) s.t = 99; continue; }      // ライトセーバーではね返した弾は、敵に当たる
-      if (Math.hypot(x, y, z) < 0.75) { s.t = 99; Game.hurt(Level.c.damage, [s.v[0] * 0.35, 4, s.v[2] * 0.35]); continue; }
+      if (Math.hypot(x, y, z) < 0.75) { s.t = 99; Game.hurt(s.damage ?? Level.c.damage, [s.v[0] * 0.35, 4, s.v[2] * 0.35]); continue; }
       const b = Beam.on && Beam.off(o, s.p);
       if (b && b.r < Beam.radius() + 0.5) { s.t = 99; Game.dust(s.p, 4, 5, C.yellow); continue; }
       if (World.pointHit(s.p)) { s.t = 99; Game.dust(s.p, 3, 4); }
@@ -126,6 +126,9 @@ const Shots = {
     this.list = this.list.filter((s) => s.t < 6);
   },
   draw(t) {
-    for (const s of this.list) { const q = Q.yaw(t * 9 + s.t); Render.push(...s.p, 0.3, 0.3, 0.3, C.vermilion, 0, q); Render.push(...s.p, 0.14, 0.42, 0.14, C.yellow, 5, q); }
+    for (const s of this.list) {
+      if (s.beam) { const l = V.len(s.v) || 1, b = s.p.map((x, i) => x - s.v[i] / l * 2.6); Demon.ray(b, s.p, 0.16, s.mine ? SABER_COLOR : BLOOD); Demon.ray(b, s.p, 0.06, C.white); continue; }      // 赤く細長い光
+      const q = Q.yaw(t * 9 + s.t); Render.push(...s.p, 0.3, 0.3, 0.3, C.vermilion, 0, q); Render.push(...s.p, 0.14, 0.42, 0.14, C.yellow, 5, q);
+    }
   },
 };
