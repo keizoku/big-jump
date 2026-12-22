@@ -165,7 +165,7 @@ const Wreck = {
       if (landed) { const k = clamp(1 - Math.hypot(b.p[0] - Player.p[0], b.p[2] - Player.p[2]) / 70, 0, 1); Sound.thud(0.35 * k); Game.dust([b.p[0], b.p[1] - b.h[1], b.p[2]], 4, 5); }
       if (!landed && V.len(b.v) < 5) continue;
       for (const e of Enemies.list) {
-        if (!Enemies.alive(e) || b.volley.has(e) || Enemies.giant(e)) continue;      // 巨大な敵には、がれきは効かない
+        if (!Enemies.alive(e) || b.volley.has(e) || Enemies.giant(e) || (e.kind === 'rhino' && e.state === 'dizzy')) continue;      // 巨大な敵には、がれきは効かない。サイも、自分で崩したがれきでは倒れない
         const c = Enemies.center(e), rr = b.r + (e.kind === 'boss' ? 3 : 0.3 + 0.8 * e.s) + (landed ? 1.3 : 0);
         if (Math.abs(b.p[0] - c[0]) > rr || Math.hypot(b.p[0] - c[0], b.p[1] - c[1], b.p[2] - c[2]) > rr) continue;
         const a = landed ? Math.atan2(c[0] - b.p[0], c[2] - b.p[2]) : Math.atan2(b.v[0], b.v[2]);

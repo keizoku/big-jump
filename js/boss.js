@@ -208,10 +208,11 @@ const Boss = {
 
   // 主人公との接触。頭の上への急降下がいちばん効く
   touch(e) {
+    const wide = e.demon ? Math.max(1.6, 3.2 * (e.scale || 1)) : 4.6;
     const P = Player, d = [P.p[0] - e.p[0], P.p[2] - e.p[2]], flat = Math.hypot(...d), feet = P.p[1] - P.hh - e.p[1], n = flat > 0.1 ? [d[0] / flat, d[1] / flat] : [1, 0];
     const top = e.demon ? DEMON.top * (e.scale || 1) : BOSS.top;
-    if (flat > (e.demon ? 3.2 * (e.scale || 1) : 4.6) || feet > top + 0.6 || feet < -1.5 || (Game.inv > 0.5 && P.dashT <= 0 && !P.slamming)) return;
-    const head = feet > top - 3.1 && P.v[1] < -3;
+    if (flat > wide || feet > top + 0.6 || feet < -1.5 || (Game.inv > 0.5 && P.dashT <= 0 && !P.slamming)) return;
+    const head = feet > top - Math.min(3.1 * Math.max(1, e.scale || 1), top * 0.5) && P.v[1] < -3;
     if (P.slamming || head) {
       const slam = P.slamming;
       e.inv = 0;
@@ -221,7 +222,7 @@ const Boss = {
       return;
     }
     if (P.dashT > 0) { this.hit(e, 2, false); P.shove([n[0] * 16, 14, n[1] * 16]); P.bounce(14); Game.inv = Math.max(Game.inv, 0.35); return; }
-    const m = Math.min(0.3, (e.demon ? 3.2 : 4.6) - flat), solids = P.near(1);                        // 歩いて当たったら押し出す
+    const m = Math.min(0.3, wide - flat), solids = P.near(1);                        // 歩いて当たったら押し出す
     P.moveAxis(0, n[0] * m, solids); P.moveAxis(2, n[1] * m, solids);
   },
 

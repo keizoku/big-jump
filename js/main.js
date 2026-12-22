@@ -249,7 +249,7 @@ const Game = {
     const P = Player, arcs = $('behind').children, list = [];
     if (!View.bird && !this.dead && this.cam) for (const e of Enemies.list) {
       if (!Enemies.alive(e)) continue;
-      const c = Enemies.center(e), d = Math.hypot(c[0] - P.p[0], c[1] - P.p[1], c[2] - P.p[2]), far = e.kind === 'boss' || Enemies.giant(e) ? 45 : 28;
+      const c = Enemies.center(e), d = Math.hypot(c[0] - P.p[0], c[1] - P.p[1], c[2] - P.p[2]), far = e.kind === 'boss' || e.kind === 'rhino' || Enemies.giant(e) ? 45 : 28;
       if (d > far) continue;
       const s = this.toScreen(c);
       if (s && Math.abs(s.x) < 0.9 && Math.abs(s.y) < 0.9) continue;       // 見えている敵は出さない

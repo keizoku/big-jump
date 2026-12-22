@@ -58,14 +58,15 @@ const Enemies = {
 
   // p は足もと。state: walk(うろつく) chase wind(溜め) lunge(突進) fly(吹っ飛び中) gone(補充待ち)
   make(x, y, z, kind = 'small') {
-    const hp = kind === 'boss' ? BOSS.hp + (Level.n - BOSS.every) * BOSS.hpUp : kind === 'big' ? Level.c.bigHp : kind === 'rex' ? Dino.hp() : kind === 'mantis' ? Mantis.hp() : kind === 'raptor' ? (Level.n < 8 ? 1 : 2) : kind === 'cyborg' ? (Level.n < 7 ? 2 : 3) : 1;
-    return { kind, hp, max: hp, inv: 0, flash: 0, guard: kind === 'shield', mark: null, push: [0, 0], p: [x, y, z], v: [0, 0, 0], yaw: Math.random() * 6.283, s: KINDS[kind].size(), state: 'walk', t: Math.random() * 2, air: false, step: Math.random() * 6, squash: 0, cool: 0, alert: 0, hits: 0, q: null, w: null };
+    const hp = kind === 'boss' ? BOSS.hp + (Level.n - BOSS.every) * BOSS.hpUp : kind === 'big' ? Level.c.bigHp : kind === 'rex' ? Dino.hp() : kind === 'mantis' ? Mantis.hp() : kind === 'rhino' ? Rhino.hp() : kind === 'raptor' ? (Level.n < 8 ? 1 : 2) : kind === 'cyborg' ? (Level.n < 7 ? 2 : 3) : 1;
+    return { kind, hp, max: hp, inv: 0, flash: 0, guard: kind === 'shield', mark: null, push: [0, 0], p: [x, y, z], v: [0, 0, 0], yaw: Math.random() * 6.283, s: KINDS[kind].size(), state: 'walk', t: Math.random() * 2, air: false, step: Math.random() * 6, squash: 0, cool: 0, alert: 0, hits: 0, q: null, w: null, rammed: false };
   },
 
   // 主人公の近くの、平らで空いた場所に置く。fall なら空から降ってくる
   place(e, fall, kind = this.pick(e), range = [Math.max(20, 34 - Level.n * 2), Math.max(48, 90 - Level.n * 7)], yaw = null) {
     if (kind === 'rex') return Dino.place(e, fall);
     if (kind === 'mantis') return Mantis.place(e, fall);
+    if (kind === 'rhino') return Rhino.place(e, fall);
     const P = Player.p, w = kind === 'big' ? 2.6 : 1.6, pv = Player.v, fast = yaw === null && Math.hypot(pv[0], pv[2]) > 20;   // 飛ばしている時は、行く手に出す
     for (let n = 0; n < 60; n++) {
       const a = fast && n < 40 ? Math.atan2(-pv[0], -pv[2]) + (Math.random() - 0.5) * 2 : yaw === null || n > 40 ? Math.random() * 6.283 : yaw + (Math.random() - 0.5) * 1.2, d = range[0] + Math.random() * (range[1] - range[0]), x = P[0] - Math.sin(a) * d, z = P[2] - Math.cos(a) * d;
@@ -108,7 +109,7 @@ const Enemies = {
   // ---- やっつける ----
   // 当てる。体力が残れば後ずさり、なくなれば吹っ飛ぶ。当たったら true
   hit(e, v, damage = 1, beam = false) {
-    if (!this.alive(e) || e.inv > 0 || (this.stray && this.giant(e))) return false;
+    if (!this.alive(e) || e.inv > 0 || (this.stray && (this.giant(e) || e.kind === 'rhino'))) return false;
     if (e.kind === 'boss') return Boss.hit(e, Math.min(damage, 2), beam);
     if (e.guard && beam && e.state !== 'dizzy' && -Math.sin(e.yaw) * v[0] - Math.cos(e.yaw) * v[2] < -0.3 * Math.hypot(v[0], v[2])) {   // 正面のビームは盾で防ぐ
       e.inv = 0.3; e.flash = 0.1;
@@ -116,7 +117,7 @@ const Enemies = {
       Game.onGuard(e, damage > 1);
       return true;
     }
-    if ((e.kind === 'rex' && e.state === 'dizzy') || (e.kind === 'mantis' && e.state === 'stuck')) { damage *= 2; Game.sfx('効いてる!!', 1.3); }
+    if (((e.kind === 'rex' || e.kind === 'rhino') && e.state === 'dizzy') || (e.kind === 'mantis' && e.state === 'stuck')) { damage *= 2; Game.sfx('効いてる!!', 1.3); }
     e.hp -= damage;
     if (e.hp <= 0) { this.ko(e, v); return true; }
     const l = Math.hypot(v[0], v[2]) || 1;
@@ -128,7 +129,7 @@ const Enemies = {
 
   ko(e, v) {
     if (!this.alive(e)) return;
-    if ((e.kind === 'big' || this.giant(e) || Math.random() < (e.kind === 'cyborg' ? 0.4 : 0.08))) Items.add(e.p);
+    if ((e.kind === 'big' || e.kind === 'rhino' || this.giant(e) || Math.random() < (e.kind === 'cyborg' ? 0.4 : 0.08))) Items.add(e.p);
     if (!Beam.on && this.near(e) > 0.5) Cells.add(CELL.body);                  // 体を使って倒すと、エネルギーが少し戻る
     e.p = this.center(e);                               // ここからは体の中心で扱う
     e.state = 'fly'; e.mark = null; e.t = 0; e.hits = 0; e.alert = 0; e.v = v.slice(); e.q = Q.yaw(e.yaw);
@@ -143,7 +144,8 @@ const Enemies = {
       if (to) { const T = 0.35 + best / 45; e.v = [(to[0] - e.p[0]) / T, (to[1] - e.p[1]) / T + GRAVITY * 0.4 * T, (to[2] - e.p[2]) / T]; }
     }
     e.w = [0, 1, 2].map(() => (Math.random() < 0.5 ? -1 : 1) * (9 + Math.random() * 9));
-    this.kills++; if (e.kind !== 'boss') Ult.add(this.giant(e) ? ULT.giant : e.kind === 'big' ? ULT.big : ULT.kill);
+    if (e.rammed) return;                               // サイがはね飛ばした敵は、自分の手柄にならない
+    this.kills++; if (e.kind !== 'boss') Ult.add(this.giant(e) ? ULT.giant : e.kind === 'big' || e.kind === 'rhino' ? ULT.big : ULT.kill);
     this.combo = this.comboT > 0 ? this.combo + 1 : 1; this.comboT = 1.5;
     Game.onKo(e, this.combo);
     if (e.kind === 'rex') Dino.fell(e, v);
@@ -178,6 +180,7 @@ const Enemies = {
       else if (e.kind === 'boss') { Boss.think(e, dt); if (this.alive(e)) Boss.touch(e); }
       else if (e.kind === 'rex') { Dino.rex(e, dt); if (this.alive(e)) Dino.touch(e); }
       else if (e.kind === 'mantis') { Mantis.think(e, dt); if (this.alive(e)) Mantis.touch(e); }
+      else if (e.kind === 'rhino') { Rhino.think(e, dt); if (this.alive(e)) Rhino.touch(e); }
       else {
         if (Math.abs(e.push[0]) + Math.abs(e.push[1]) > 0.2) { this.walk(e, e.push[0] * dt, e.push[1] * dt); const k = Math.exp(-5 * dt); e.push[0] *= k; e.push[1] *= k; }
         this.think(e, dt); if (this.alive(e)) this.touch(e); }
@@ -191,9 +194,9 @@ const Enemies = {
     for (let i = 0; i < 3; i++) e.p[i] += e.v[i] * dt;
     Q.integrate(e.q, e.w, dt);
     for (const o of this.list) {                        // 吹っ飛んだ敵が別の敵に当たると巻き込む
-      if (!this.alive(o)) continue;
+      if (!this.alive(o) || (e.rammed && o.kind === 'rhino')) continue;      // サイがはね飛ばした敵は、サイには当たらない
       const c = this.center(o);
-      if (Math.hypot(c[0] - e.p[0], c[1] - e.p[1], c[2] - e.p[2]) < 0.85 * (e.s + o.s) + (e.kind === 'bomb' ? 1 : 0) && (e.kind !== 'bomb' || !(e.hits = 2))) { this.hit(o, [e.v[0] * 0.8, 14, e.v[2] * 0.8]); if (o.kind === 'boss') e.hits = 2; }
+      if (Math.hypot(c[0] - e.p[0], c[1] - e.p[1], c[2] - e.p[2]) < 0.85 * (e.s + o.s) + (e.kind === 'bomb' ? 1 : 0) && (e.kind !== 'bomb' || !(e.hits = 2))) { o.rammed = e.rammed; this.hit(o, [e.v[0] * 0.8, 14, e.v[2] * 0.8]); if (this.alive(o)) o.rammed = false; if (o.kind === 'boss') e.hits = 2; }
     }
     const hit = World.pointHit([e.p[0], e.p[1] - 0.4, e.p[2]]);
     if (hit) {
@@ -341,7 +344,7 @@ const Enemies = {
 
   // トランポリンの世界では、敵も跳ねている。大きい敵は低く、重く
   bounce(e, dt) {
-    if (!this.alive(e) || e.course || ['boss', 'rex', 'mantis', 'fly'].includes(e.kind) || e.air || e.state === 'leap') { e.bob = Math.max(0, (e.bob || 0) - 30 * dt); e.bv = 0; return; }
+    if (!this.alive(e) || e.course || ['boss', 'rex', 'mantis', 'fly'].includes(e.kind) || e.air || e.state === 'leap' || e.state === 'charge' || e.state === 'paw') { e.bob = Math.max(0, (e.bob || 0) - 30 * dt); e.bv = 0; return; }
     e.bv = (e.bv || 0) - GRAVITY * dt; e.bob = (e.bob || 0) + e.bv * dt;
     if (e.bob <= 0) {
       e.bob = 0; e.bv = (e.s > 2 ? 7 : 9.5) + Math.random() * 6; e.squash = Math.max(e.squash, 0.5);

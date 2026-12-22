@@ -53,7 +53,8 @@ const Saber = {
     const near = Enemies.list.filter((e) => Enemies.alive(e)).map((e) => {
       const c = Enemies.center(e), d = [c[0] - P.p[0], c[1] - P.p[1], c[2] - P.p[2]];
       return { e, d, l: Math.hypot(d[0], d[2]) - 0.6 * (e.s - 1) - 0.4 };
-    }).filter((h) => h.l < SABER.reach + (this.mode === 'spin' ? 1.4 : 0) && Math.abs(h.d[1]) < 2.4 + h.e.s * 0.8).sort((a, b) => a.l - b.l);
+    }).filter((h) => h.l < SABER.reach + (this.mode === 'spin' ? 1.4 : 0) && (Math.abs(h.d[1]) < 2.4 + h.e.s * 0.8 || (h.e.scale > 1 && h.d[1] > 0 && P.p[1] > h.e.p[1] - 4)))      // 巨体の大魔王は、足もとも斬れる
+     .sort((a, b) => a.l - b.l);
     if (View.bird && near.length) View.face = Math.atan2(-near[0].d[0], -near[0].d[2]);
     const face = View.bird && near.length ? [-Math.sin(View.face), -Math.cos(View.face)] : f;
     let n = 0;
