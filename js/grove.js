@@ -4,16 +4,16 @@
 //   木漏れ日は、葉のすき間の模様を太陽の向きに落として作る。空気の中の光の筋も、同じ模様から求める
 //   速く走ると、まわりの景色だけが流れてぶれる（自分と敵の機体はぶれない）
 const LIGHT = V.norm([-0.42, 0.66, -0.62]);      // 太陽の向き。走り出す方の、少し左の上
-const GROVE = { cell: 17, view: 235, fern: 3.3, fernView: 62, log: 62 };
+const GROVE = { cell: 21, view: 235, fern: 3.3, fernView: 62, log: 62 };
 const landAt = (x, z) => 1.7 * Math.sin(x * 0.021 + 1.3 * Math.sin(z * 0.013)) + 1.3 * Math.sin(z * 0.027 + 0.7) + 0.35 * Math.sin(x * 0.085 + z * 0.06);
 const GROVE_GLSL = `
 uniform vec3 uEye, uSun; uniform sampler2D uTex, uSh; uniform mat4 uLVP; uniform float uTime;
 float land(vec2 p){ return 1.7*sin(p.x*0.021+1.3*sin(p.y*0.013))+1.3*sin(p.y*0.027+0.7)+0.35*sin(p.x*0.085+p.y*0.06); }
-float leafGap(vec3 p){ vec2 q = p.xz-uSun.xz/uSun.y*p.y; float a = textureLod(uTex,q*0.0125,0.0).a, b = textureLod(uTex,q*0.055+a*0.05+vec2(uTime*0.0011,0.0),0.0).r; return smoothstep(0.50,0.66,a*0.62+b*0.45); }
-vec3 mist(vec3 d){ float s = max(dot(d,uSun),0.0), u = clamp(d.y,-0.2,1.0); return mix(vec3(0.150,0.195,0.165),vec3(0.27,0.34,0.27),smoothstep(-0.05,0.55,u))+vec3(1.0,0.72,0.36)*(0.42*pow(s,5.0)+0.55*pow(s,26.0)); }
+float leafGap(vec3 p){ vec2 q = p.xz-uSun.xz/uSun.y*p.y; float a = textureLod(uTex,q*0.0125,0.0).a, b = textureLod(uTex,q*0.055+a*0.05+vec2(uTime*0.0011,0.0),0.0).r; return smoothstep(0.545,0.70,a*0.62+b*0.45); }
+vec3 mist(vec3 d){ float s = max(dot(d,uSun),0.0), u = clamp(d.y,-0.2,1.0); return mix(vec3(0.050,0.072,0.064),vec3(0.105,0.140,0.115),smoothstep(-0.05,0.55,u))+vec3(1.0,0.74,0.42)*(0.15*pow(s,5.0)+0.26*pow(s,26.0)); }
 float shadowAt(vec3 p){ vec3 s = (uLVP*vec4(p,1.0)).xyz*0.5+0.5; if(any(lessThan(s,vec3(0.005)))||any(greaterThan(s,vec3(0.995)))) return 1.0; float k = 0.0; for(int x=-1;x<2;x++) for(int y=-1;y<2;y++) k += step(s.z-0.0011,texture(uSh,s.xy+vec2(x,y)/2048.0).r); return k/9.0; }
-const vec3 SUNC = vec3(7.4,5.7,3.5);
-vec3 sky(vec3 n){ return mix(vec3(0.060,0.052,0.034),vec3(0.215,0.265,0.225),n.y*0.5+0.5); }
+const vec3 SUNC = vec3(5.4,4.2,2.7);
+vec3 sky(vec3 n){ return mix(vec3(0.036,0.032,0.022),vec3(0.128,0.162,0.146),n.y*0.5+0.5); }
 vec4 veil(vec3 c, vec3 w, float mark){ vec3 v = w-uEye; float d = length(v); vec3 r = v/d; float f = 1.0-exp(-max(d-6.0,0.0)*0.0098*mix(1.25,0.75,smoothstep(0.0,30.0,w.y))); return vec4(mix(c,mist(r),f),d*mark); }
 `;
 const PLANT_VS = COSMOS_HEAD + `layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec2 aU; layout(location=3) in vec3 iP; layout(location=4) in vec3 iS; layout(location=5) in vec4 iQ; layout(location=6) in float iR;
@@ -59,7 +59,7 @@ void main(){ vec3 n = normalize(vN), v = normalize(uEye-vW), alb = vC; if(dot(n,
   vec3 c = alb*(1.0-metal)*(sky(n)*1.7+SUNC*sh*nl)+(f0+(1.0-f0)*pow(1.0-max(dot(h,v),0.0),5.0))*min(a*a/(q*q*4.0*max(nl+0.3,0.3)),14.0)*nl*SUNC*sh*0.6; vec3 env = mix(vec3(0.045,0.040,0.026),mist(r)*(0.55+0.9*texture(uTex,r.xz*0.9+r.y).r),smoothstep(-0.25,0.25,r.y)); c += env*1.25*(f0+(max(vec3(1.0-ro),f0)-f0)*fr); c += vec3(0.16,0.18,0.12)*pow(1.0-max(dot(n,v),0.0),3.0)*(0.4+2.0*pow(max(dot(-v,uSun),0.0),3.0));
   vec3 bl = uBlastP-vW; float bd = dot(bl,bl); c += alb*max(dot(n,bl/sqrt(bd+0.01)),0.0)*uBlastC/(1.0+bd*0.02); c += vC*vM.z*uGlow; o = veil(mix(c,vec3(2.4,1.6,0.9),uFlash),vW,-1.0); }`;
 const AIR_FS = COSMOS_HEAD + `in vec2 v; out vec4 o; uniform vec3 uR, uU, uF; uniform vec2 uTan;` + COSMOS_GLSL + GROVE_GLSL + `
-void main(){ vec3 d = normalize(uF+uR*v.x*uTan.x+uU*v.y*uTan.y), c = mist(d); if(d.y>0.0){ vec2 p = d.xz/(d.y+0.25)*0.55+uEye.xz*0.0016; float l = texture(uTex,p*0.9).r*0.6+texture(uTex,p*3.1).g*0.45; float k = smoothstep(0.42,0.60,l)*smoothstep(0.10,0.5,d.y); c = mix(c,vec3(0.05,0.075,0.04)+c*0.25,k*0.85); c += vec3(1.5,1.35,1.0)*smoothstep(0.42,0.30,l)*smoothstep(0.12,0.6,d.y)*(0.5+2.0*pow(max(dot(d,uSun),0.0),6.0)); } o = vec4(c,600.0); }`;
+void main(){ vec3 d = normalize(uF+uR*v.x*uTan.x+uU*v.y*uTan.y), c = mist(d); if(d.y>0.0){ vec2 p = d.xz/(d.y+0.25)*0.55+uEye.xz*0.0016; float l = texture(uTex,p*0.9).r*0.6+texture(uTex,p*3.1).g*0.45; float k = smoothstep(0.42,0.60,l)*smoothstep(0.10,0.5,d.y); c = mix(c,vec3(0.05,0.075,0.04)+c*0.25,k*0.85); c += vec3(0.75,0.70,0.55)*smoothstep(0.42,0.30,l)*smoothstep(0.12,0.6,d.y)*(0.5+2.0*pow(max(dot(d,uSun),0.0),6.0)); } o = vec4(c,600.0); }`;
 // 空気の中の光の筋（半分の細かさで求める）
 const SHAFT_FS = COSMOS_HEAD + `in vec2 v; out vec4 o; uniform vec3 uR, uU, uF; uniform vec2 uTan; uniform sampler2D uT;` + COSMOS_GLSL + GROVE_GLSL + `
 void main(){ vec3 r = uF+uR*v.x*uTan.x+uU*v.y*uTan.y, d = normalize(r); float D = min(abs(texture(uT,v*0.5+0.5).a),95.0), s = 0.0, j = fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(0.06711,0.00584)))); for(int i=0;i<14;i++){ float t = (float(i)+j)/14.0; t = t*t*D; vec3 p = uEye+d*t; s += leafGap(p)*exp(-t*0.012)*2.0*sqrt(max(t/max(D,0.1),0.001))*(0.6+0.8*texture(uTex,p.xz*0.02+p.y*0.03+uTime*0.004).r); }
@@ -67,7 +67,8 @@ void main(){ vec3 r = uF+uR*v.x*uTan.x+uU*v.y*uTan.y, d = normalize(r); float D 
 // 光の筋を足し、動いた分だけ景色をぶらす
 const BLUR_FS = COSMOS_HEAD + `in vec2 v; out vec4 o; uniform sampler2D uT, uS; uniform vec3 uR, uU, uF, uEye; uniform vec2 uTan; uniform mat4 uWas; uniform float uAmt;
 void main(){ vec2 u = v*0.5+0.5; vec4 c = texture(uT,u); vec3 s = c.rgb; if(c.a>0.0 && uAmt>0.01){ vec3 d = normalize(uF+uR*v.x*uTan.x+uU*v.y*uTan.y), w = uEye+d*c.a; vec4 q = uWas*vec4(w,1.0); if(q.w>0.05){ vec2 m = (u-(q.xy/q.w*0.5+0.5))*uAmt; float l = length(m); m *= min(1.0,0.06/max(l,1e-5)); float j = fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(0.06711,0.00584))))-0.5, n = 1.0; for(int i=-5;i<=5;i++){ if(i==0) continue; vec4 t = texture(uT,u+m*(float(i)+j)/10.0); if(t.a>0.0){ s += t.rgb; n += 1.0; } } s /= n; } }
-  o = vec4(s+texture(uS,u).rgb,1.0); }`;
+  vec2 e = 1.0/vec2(textureSize(uS,0)); vec3 f = vec3(0.0); for(int x=0;x<4;x++) for(int y=0;y<4;y++) f += texture(uS,u+(vec2(x,y)-1.5)*e*1.25).rgb;      // 光の筋のざらつきをならす
+  o = vec4(s+f/16.0,1.0); }`;
 
 const Grove = {
   ready: false, items: [], kinds: {}, trees: new Map(), last: null,
@@ -76,7 +77,7 @@ const Grove = {
   tree(i, k) {
     const key = i * 100003 + k; let t = this.trees.get(key); if (t !== undefined) return t;
     const C = GROVE.cell, r = (n) => this.rnd(i, k, n), x = (i + 0.15 + r(1) * 0.7) * C, z = (k + 0.15 + r(2) * 0.7) * C, open = 0.5 + 0.5 * Math.sin(x * 0.013 + 2) * Math.sin(z * 0.011 + 1); t = null;
-    if (r(3) < 0.36 + open * 0.36 && Math.hypot(x, z) > 26 && !(Math.abs(x) < 6 && z < 0 && z > -130)) { const big = r(4); t = { x, z, r: 0.75 + big * big * 1.75, h: 48 + r(5) * 26, a: r(6) * 6.28, s: r(7), y: landAt(x, z) }; }
+    if (r(3) < 0.36 + open * 0.36 && Math.hypot(x, z) > 26 && !(Math.abs(x) < 9 && z < 0 && z > -130)) { const big = r(4); t = { x, z, r: 1.35 + big * big * 2.5, h: 60 + r(5) * 30, a: r(6) * 6.28, s: r(7), y: landAt(x, z) }; }
     if (this.trees.size > 9000) this.trees.clear(); this.trees.set(key, t); return t;
   },
   around(x, z, R, fn) { const C = GROVE.cell; for (let i = Math.floor((x - R) / C); i <= Math.floor((x + R) / C); i++) for (let k = Math.floor((z - R) / C); k <= Math.floor((z + R) / C); k++) { const t = this.tree(i, k); if (t) fn(t); } },
