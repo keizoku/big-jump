@@ -19,7 +19,6 @@ Object.assign(World, {
 
   load(name) {
     this.scene = name; this.broken = false; this.boxes = []; this.spawns = []; this.grid = new Map();
-    if (name === 'space' || name === 'speeder') { if (Render.gl) Render.load(); return; }      // 宇宙と森の疾走は、専用の描き方をする（js/space.js、js/speeder.js）
     this.boxes.push({ x: 0, y: -1, z: 0, hx: 3000, hy: 1, hz: 3000, color: [0.5, 0.5, 0.55], mat: MAT.GROUND });
     if (name === 'forest') this.forest(); else if (name === 'canyon') this.canyon(); else if (name === 'sky') Course.build(); else this.city(name === 'night');
     if (Render.gl) Render.load();

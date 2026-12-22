@@ -39,7 +39,6 @@ const Level = {
     };
   },
 
-  bestKey: () => ({ space: 'spaceBest', speeder: 'riderBest' })[World.choice] || 'bestLevel',      // 宇宙と森の疾走の波は、地上のレベルとは別に数える
   set(n) { this.n = n; this.c = this.rule(n); this.got = 0; this.bossT = this.c.boss ? 1.8 : 0; this.winT = 0; },
 
   guide() { if (Course.on()) return Course.guide() || (this.noteT > 0 ? this.note : ''); return Boss.alive() && Boss.e.state === 'tired' ? '<b>チャンス</b>胸のコアを撃て！ 2倍効く' : Enemies.list.some((e) => e.kind === 'rex' && e.state === 'dizzy') ? '<b>チャンス</b>ティラノが目を回した！ 2倍効く' : Math.max(Math.abs(Player.p[0]), Math.abs(Player.p[2])) > ISLAND + 25 ? '<b>海の上</b>敵は陸にいる。引き返そう' : this.low > 0 && Cells.energy <= CELL.low && !Cells.spare ? '<b>残りわずか</b>青い光の柱の電池で、ビームを補充しよう' : this.tip > 0 ? '<b>回復</b>救急箱は撃つか近づくと取れる' : this.noteT > 0 ? this.note : null; },
@@ -60,7 +59,7 @@ const Level = {
 
   up() {
     this.set(this.n + 1);
-    const key = this.bestKey();
+    const key = 'bestLevel';
     if (this.n > +store.get(key, 0)) store.set(key, this.n);
     if (World.sceneFor(this.n) !== World.scene || Course.on()) Game.trip = 1; else Enemies.fit();
     Game.heal(30); Cells.add(40); Sound.levelUp();
