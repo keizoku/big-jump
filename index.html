@@ -27,6 +27,11 @@
   #life { position: absolute; left: 0; right: 0; top: 18px; width: 400px; margin: 0 auto; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px 14px; color: var(--paper); font-weight: 800; font-size: 14px; text-shadow: 0 0 3px var(--ink), 0 0 3px var(--ink), 0 0 6px var(--ink); white-space: nowrap; }
   #lv { font-size: 20px; font-weight: 900; }
   #clash { position: fixed; left: 50%; top: 60%; transform: translateX(-50%); width: min(70vw, 420px); text-align: center; pointer-events: none; z-index: 3; }
+  #mount { position: fixed; left: 50%; top: 84%; transform: translateX(-50%); width: min(44vw, 230px); text-align: center; pointer-events: none; z-index: 3; }
+  #mount b { display: block; font-size: 15px; color: #fff; text-shadow: 0 0 3px #000, 0 0 2px #000; margin-bottom: 3px; }
+  #mount div { height: 10px; border: 3px solid var(--ink); background: var(--ink); }
+  #mount i { display: block; height: 100%; background: rgb(250 200 60); }
+  #mount.low i { background: rgb(235 80 50); }
   #clash b { display: block; font-size: 22px; color: #fff; text-shadow: 0 0 3px #000, 0 0 2px #000; margin-bottom: 6px; }
   #clash div { height: 16px; border: 3px solid var(--ink); background: rgb(160 60 220); }
   #clash i { display: block; height: 100%; background: rgb(90 210 250); }
@@ -259,6 +264,7 @@
   <div id="arrow" hidden><i></i><b></b></div>
   <div id="fork" hidden></div>
   <div id="behind"><i></i><i></i><i></i><i></i><b hidden>うしろ!!</b></div>
+  <div id="mount" hidden><b>サイ</b><div><i></i></div></div>
   <div id="clash" hidden><b>連打で押し返せ!!</b><div><i></i></div></div>
   <div id="en" class="gauge"><span>ビーム</span><div><i id="ebar"></i></div><b id="spare" aria-label="予備の電池"></b><span id="un">必殺</span><div class="u"><i id="ubar"></i></div></div>
   <div id="cell" class="mark" hidden><b></b></div>
@@ -307,7 +313,7 @@
   <button id="share">記録を送る</button>
   <dl class="t">
     <dt>左側をなぞる</dt><dd>移動。いっぱいに倒すと加速。乗り物は指を離しても進み続け、逆向きでブレーキ</dd>
-    <dt>降りる</dt><dd>黄色い印の下のボードやバイクは、触ると乗れる。このボタンで降りる</dd>
+    <dt>降りる</dt><dd>黄色い印の下のボードやバイクは、触ると乗れる。目を回したサイには、背中に飛び乗れる。このボタンで降りる</dd>
     <dt>右側をなぞる</dt><dd>見回す</dd>
     <dt>ジャンプ</dt><dd>長押しで溜めて大ジャンプ。押したまま指を動かすと狙える。空中でもう1回</dd>
     <dt>ダッシュ</dt><dd>空中で、見ている方へダッシュ</dd>
@@ -328,7 +334,7 @@
   </dl>
   <dl class="d">
     <dt>W A S D</dt><dd>移動。乗り物は手を離しても進み続け、進む向きと逆でブレーキ</dd>
-    <dt>Q</dt><dd>乗り物から降りる。黄色い印の下のボードやバイクは、触ると乗れる</dd>
+    <dt>Q</dt><dd>乗り物から降りる。黄色い印の下のボードやバイクは、触ると乗れる。目を回したサイには、背中に飛び乗れる</dd>
     <dt>マウス / ← →</dt><dd>見回す（矢印キーは左右だけ）</dd>
     <dt>スペース</dt><dd>短く押すと小ジャンプ、長押しで溜めて大ジャンプ。空中でもう1回</dd>
     <dt>Shift</dt><dd>地上で加速、空中で見ている方へダッシュ</dd>
@@ -357,10 +363,10 @@
 <script src="js/world.js?v=44ea0254"></script>
 <script src="js/scenes.js?v=2e608069"></script>
 <script src="js/physics.js?v=22f94167"></script>
-<script src="js/ride.js?v=cb47e663"></script>
-<script src="js/view.js?v=13356de4"></script>
+<script src="js/ride.js?v=00a95cbf"></script>
+<script src="js/view.js?v=e4b9a495"></script>
 <script src="js/player.js?v=75c9c042"></script>
-<script src="js/enemies.js?v=1324f1a6"></script>
+<script src="js/enemies.js?v=00097a3f"></script>
 <script src="js/attacks.js?v=e5d5d759"></script>
 <script src="js/boss.js?v=4f0ecb03"></script>
 <script src="js/demon.js?v=f872f774"></script>
@@ -369,7 +375,7 @@
 <script src="js/river.js?v=184b0012"></script>
 <script src="js/dino.js?v=cb00a104"></script>
 <script src="js/mantis.js?v=99bf7afa"></script>
-<script src="js/rhino.js?v=c4eeb402"></script>
+<script src="js/rhino.js?v=aa628c75"></script>
 <script src="js/wolf.js?v=fe8f4ca8"></script>
 <script src="js/spiral.js?v=476f3579"></script>
 <script src="js/course.js?v=a1cbcaeb"></script>
@@ -379,11 +385,11 @@
 <script src="js/extras.js?v=5e1aa9ce"></script>
 <script src="js/saber.js?v=703cad13"></script>
 <script src="js/wreck.js?v=38343e1f"></script>
-<script src="js/audio.js?v=98a36799"></script>
+<script src="js/audio.js?v=18cde417"></script>
 <script src="js/mood.js?v=47eae0fd"></script>
 <script src="js/ultimate.js?v=796ce7f8"></script>
 <script src="js/render.js?v=0943b3fc"></script>
 <script src="js/touch.js?v=19812ba7"></script>
-<script src="js/main.js?v=f92ecd0e"></script>
+<script src="js/main.js?v=b64677a5"></script>
 </body>
 </html>

@@ -104,7 +104,7 @@ const Enemies = {
 
   center(e) { return [e.p[0], e.p[1] + (e.kind === 'boss' ? Boss.mid(e) : 0.85 * e.s + (e.lift || 0) + (e.bob || 0)), e.p[2]]; },
   giant(e) { return e.kind === 'rex' || e.kind === 'mantis'; },      // ティラノと巨大カマキリ
-  alive(e) { return e.state !== 'fly' && e.state !== 'gone' && e.state !== 'dying'; },
+  alive(e) { return e.state !== 'fly' && e.state !== 'ridden' && e.state !== 'gone' && e.state !== 'dying'; },
 
   // ---- やっつける ----
   // 当てる。体力が残れば後ずさり、なくなれば吹っ飛ぶ。当たったら true
@@ -174,6 +174,7 @@ const Enemies = {
     for (const e of this.list) {
       e.t += dt; e.cool -= dt; e.alert -= dt; e.inv -= dt; e.flash -= dt; e.squash = damp(e.squash, 0, 9, dt);
       if (e.state === 'gone') { if (e.t > Level.c.respawn && (!Level.c.boss || (Boss.alive() && this.list.filter((o) => this.alive(o)).length <= Level.c.count))) this.place(e, true); }
+      else if (e.state === 'ridden') { if (Ride.rhino !== e) { e.state = 'gone'; e.t = 0; } }      // 主人公が乗っているサイは、js/ride.js が動かす
       else if (e.state === 'dying') Boss.dying(e, dt);
       else if (e.state === 'fly') this.fly(e, dt);
       else if (e.course) Course.think(e, dt);
@@ -406,6 +407,7 @@ const Enemies = {
   draw() {
     for (const e of this.list) {
       if (e.state === 'gone') continue;
+      if (e.state === 'ridden') { const at = Player.at(clamp(Game.acc * 120, 0, 1)); const k = View.bird ? 0 : 1.5; e.yaw = View.bird ? Ride.yaw : Player.yaw; e.p = [at[0] + Math.sin(e.yaw) * k, at[1] - Player.hh, at[2] + Math.cos(e.yaw) * k]; }      // 一人称では肩の上に座り、頭と角が見えるように
       if (e.kind === 'boss') { Boss.draw(e); continue; }
       if (e.mark) Attacks.ring(e.mark.p, e.mark.r, e.t / e.mark.T);
       const fuse = e.state === 'fuse' ? clamp(e.t / 0.75, 0, 1) : 0, s = e.s * (1 + fuse * 0.35), fly = e.state === 'fly', time = Game.time, dizzy = e.state === 'dizzy', thin = e.kind === 'cyborg';
@@ -424,7 +426,7 @@ const Enemies = {
         for (let i = 1; i < tr.length; i++) { const a = tr[i - 1], b = tr[i], d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = V.len(d); if (l > 0.15 && l < 4) Render.push((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, 0.012 * i, l / 2, 0.012 * i, BLOOD, 5, Q.up(d)); }
       }
       if (dizzy) for (let k = 0; k < 3; k++) { const a = time * 5 + k * 2.1; part(Math.cos(a) * 0.6, 1.25, Math.sin(a) * 0.6, 0.09, 0.09, 0.09, C.yellow, 5); }
-      if (e.max > 1 && !fly && !this.giant(e) && !(thin && e.hp === e.max)) for (let i = 0; i < e.max; i++) {                               // 残りの体力
+      if (e.max > 1 && !fly && e.state !== 'ridden' && !this.giant(e) && !(thin && e.hp === e.max)) for (let i = 0; i < e.max; i++) {                               // 残りの体力
         const r = Q.rot(Q.yaw(Player.yaw), [(i - (e.max - 1) / 2) * 0.62, 0, 0]);
         Render.push(o[0] + r[0], e.p[1] + (thin ? 2.35 : 2.15) * s, o[2] + r[2], 0.25, 0.12, 0.05, i < e.hp ? C.vermilion : C.navy, 0, Q.yaw(Player.yaw));
       }

@@ -3,13 +3,14 @@
 //   見つけると地面をかいてから、一直線に突っ込んでくる。走り出すとほとんど曲がれない
 //   車も細い木も、ほかの敵もはね飛ばす。横へよけるのが正解
 //   壁や岩にぶつかると目を回し、その間はダメージが2倍。背中は踏める
+//   目を回している間に背中へ飛び乗ると、しばらく操縦できる（js/ride.js）
 const RHINO = {
   size: 3,                                         // 大きさ
   run: 8, runUp: 0.4, runMax: 13,                  // ふだん追いかける速さ m/s、1レベルごとの増え方、上限
   charge: 30, chargeUp: 0.7, chargeMax: 40,        // 突進の速さ m/s
   time: 2.1,                                       // 突進を続ける長さ（秒）
   turn: 0.45,                                      // 突進中に曲がれる強さ。小さいほどよけやすい
-  stun: 2.6,                                       // 壁にぶつかって目を回す秒数
+  stun: 3.6,                                       // 壁にぶつかって目を回す秒数
 };
 const RHINO_DARK = [0.33, 0.34, 0.40], RHINO_PALE = [0.68, 0.67, 0.72], RHINO_HORN = [0.95, 0.90, 0.78];
 Object.assign(KINDS, {
@@ -99,13 +100,14 @@ const Rhino = {
   crash(e, f, near) {
     e.state = 'dizzy'; e.t = 0; e.squash = 0.6;
     found: for (const y of [2.5, 1.5]) for (const n of [3, 4, 5]) if (Wreck.smash([e.p[0] + f[0] * n, e.p[1] + y, e.p[2] + f[1] * n], [f[0], 0, f[1]], 0.4)) break found;
-    Sound.thud(near); Game.addShake(0.5 * near); if (near > 0.2) { Game.sfx('ゴチーン!!', 1.8); Level.tell('rhino', '<b>チャンス</b>サイが壁にぶつかって目を回した！ 今なら2倍効く'); }
+    Sound.thud(near); Game.addShake(0.5 * near); if (near > 0.2) { Game.sfx('ゴチーン!!', 1.8); Level.tell('rhino', '<b>チャンス</b>目を回したサイの<b>背中に飛び乗ると、操縦できる！</b> 攻撃も2倍効く'); }
   },
 
   // 主人公との接触。背中は踏める。突進していなければ、押されるだけ
   touch(e) {
     const P = Player, c = Math.cos(e.yaw), s = Math.sin(e.yaw), x = P.p[0] - e.p[0], z = P.p[2] - e.p[2], lx = x * c - z * s, lz = x * s + z * c, feet = P.p[1] - P.hh - e.p[1] - (e.bob || 0), n = V.norm([-x, 0, -z]);
     if (e.air || (Game.inv > 0.35 && P.dashT <= 0 && !P.slamming)) return;
+    if (e.state === 'dizzy' && e.t > 0.15 && !P.slamming && P.dashT <= 0 && !Game.dead && Ride.kind !== 'rhino' && Math.abs(lx) < 2 && lz > -4 && lz < 3.4 && P.v[1] < 0 && !P.grounded && feet > 1 && feet < 5) { Ride.tame(e); return; }      // 飛び乗る
     if (Math.abs(lx) < 1.7 && lz > -4 && lz < 2.9 && P.v[1] < -3 && feet > 1.4 && feet < 4.6) {
       const slam = P.slamming; if (Enemies.hit(e, [n[0] * 20, 16, n[2] * 20], slam ? 3 : 1)) { P.bounce(slam ? 28 : 22); Game.inv = Math.max(Game.inv, 0.4); Game.onStomp(); }
       return;
@@ -124,7 +126,7 @@ const Rhino = {
 Object.assign(Looks, {
   // サイ：樽のような体、よろいのような皮のひだ、低い頭に大小2本の角、短く太い脚
   rhino(e, { part, seg, fly, body, mat, dizzy, t }) {
-    const s = e.state, run = s === 'charge', low = run ? 1 : s === 'paw' ? clamp(e.t * 4, 0, 1) : 0, dark = mat ? body : RHINO_DARK, pale = mat ? body : RHINO_PALE, horn = mat ? body : RHINO_HORN;
+    const s = e.state, run = s === 'charge' || (s === 'ridden' && e.fast), low = run ? 1 : s === 'ridden' ? 0.8 : s === 'paw' ? clamp(e.t * 4, 0, 1) : 0, dark = mat ? body : RHINO_DARK, pale = mat ? body : RHINO_PALE, horn = mat ? body : RHINO_HORN;
     const X = (a) => [Math.sin(a / 2), 0, 0, Math.cos(a / 2)], breathe = Math.sin(t * 3 + e.step) * 0.01, by = run ? Math.sin(e.step * 2) * 0.04 : 0;
     part(0, -0.08 + by, 0.12, 0.37, 0.33 + breathe, 0.55, body, mat); part(0, 0.04 + by, 0.62, 0.32, 0.29, 0.2, body, mat); part(0, 0.08 + by, -0.36, 0.34, 0.32, 0.24, body, mat);      // 胴、しり、肩
     part(0, 0.36 + by, -0.32, 0.24, 0.1, 0.24, body, mat, X(0.15)); part(0, -0.38 + by, 0.12, 0.28, 0.06, 0.5, pale, mat);                                       // 肩のこぶ、おなか

@@ -57,7 +57,7 @@ const Sound = {
       o.connect(g); g.connect(this.out); o.start(t); o.stop(t + l * 1.6);
     }
   },
-  mount(kind) { (kind === 'bike' ? [220, 329.63, 440, 554.37, 659.26] : kind ? [440, 659.26, 880] : [659.26, 440]).forEach((f, i) => this.bell(f, 0.1, 1, i * 0.08)); },
+  mount(kind) { if (kind !== 'rhino') (kind === 'bike' ? [220, 329.63, 440, 554.37, 659.26] : kind ? [440, 659.26, 880] : [659.26, 440]).forEach((f, i) => this.bell(f, 0.1, 1, i * 0.08)); },
   pause() { if (this.ctx) this.ctx.suspend(); },
   toggle() { this.muted = !this.muted; if (this.ctx) this.out.gain.value = this.muted ? 0 : 0.5; return this.muted; },
   update(speed, charge) {

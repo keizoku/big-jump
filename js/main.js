@@ -39,12 +39,13 @@ const Game = {
     if (broken) { Sound.ko(0.6); this.stop = 0.06; }
     this.sfx(broken ? 'バリーン!!' : 'カキン!', broken ? 1.4 : 0.9);
   },
-  onRide(kind) { Sound.mount(kind); this.sfx(kind === 'bike' ? 'フワッ!!' : kind ? 'スイッ' : 'スタッ', kind === 'bike' ? 1.4 : 0.9); this.dust(this.feet(), kind ? 14 : 5, 6, kind ? JET : C.white); },
+  onRide(kind) { Sound.mount(kind); this.sfx(kind === 'rhino' ? 'ドッシーン!!' : kind === 'bike' ? 'フワッ!!' : kind ? 'スイッ' : 'スタッ', kind === 'rhino' ? 1.7 : kind === 'bike' ? 1.4 : 0.9); this.dust(this.feet(), kind ? 14 : 5, 6, kind && kind !== 'rhino' ? JET : C.white); },
   onStomp() { Sound.whoosh(0.5); this.sfx('ムギュッ', 1); },
 
   // ---- 体力 ----
   hurt(damage, push) {                             // ダッシュ中と急降下中、当たった直後は無敵
     if (this.dead || this.inv > 0 || Player.dashT > 0 || Player.slamming) return;
+    if (Ride.kind === 'rhino') { damage *= 0.5; push = [push[0] * 0.25, Math.min(push[1], 3), push[2] * 0.25]; }      // サイの上では、半分しか効かない
     damage = Math.round(damage); this.hp = Math.max(0, this.hp - damage); this.inv = 1.1;
     Player.shove(push); Sound.hurt(); this.addShake(0.6); this.sfx(damage > 20 ? 'ドガァッ!!' : 'ボコッ!', damage > 20 ? 1.4 : 1);
     this.hpMove(-damage);
@@ -186,7 +187,7 @@ const Game = {
     this.lines = damp(this.lines, fx && !still ? clamp((sp - 24) / 55, 0, 1) : 0, 10, dt);
     if (P.grounded) this.bob += Math.hypot(P.v[0], P.v[2]) * dt;
     this.best = Math.max(this.best, P.p[1] - P.hh);
-    Sound.engine(this.dead ? null : Ride.kind, Math.hypot(P.v[0], P.v[2]), Math.abs(Ride.lean));
+    Sound.engine(this.dead || Ride.kind === 'rhino' ? null : Ride.kind, Math.hypot(P.v[0], P.v[2]), Math.abs(Ride.lean));
     Sound.update(sp, Math.max(P.charge, Beam.charge)); Mood.step(dt); Music.step();
   },
 
@@ -315,7 +316,7 @@ const Game = {
     $('reticle').style.transform = me ? `translate(${me.x / 2 * innerWidth}px, ${-me.y / 2 * innerHeight}px) scale(1.3)` : '';
     $('tunnel').style.opacity = View.tunnel;
     $('wipe').style.opacity = this.trip > 0 ? clamp(1.6 - Math.abs(this.trip - 0.5) * 3.2, 0, 1) : 0;
-    $('ride').hidden = !Ride.kind;
+    $('ride').hidden = !Ride.kind; $('mount').hidden = Ride.kind !== 'rhino' || this.dead; if (Ride.kind === 'rhino') { $('mount').querySelector('i').style.width = clamp(Ride.left / RIDES.rhino.time, 0, 1) * 100 + '%'; $('mount').classList.toggle('low', Ride.left < 4); }
     $('alt').textContent = Math.max(0, P.p[1] - P.hh).toFixed(0);
     $('spd').textContent = (V.len(P.grounded ? [P.v[0], 0, P.v[2]] : P.v) * 3.6).toFixed(0);
     $('best').textContent = this.best.toFixed(0);
@@ -412,6 +413,7 @@ function restart(level = 1, keep = false) {
 // 遊んでいる途中で次の場所へ移る。体力・エネルギー・乗り物はそのまま
 function travel() {
   const { energy, spare } = Cells;
+  if (Ride.kind === 'rhino') { Ride.kind = Ride.rhino = null; }      // サイは、次の場所へは連れていけない
   World.load(World.sceneFor(Level.n)); Mood.reset(); Ult.reset(true); Player.reset(); View.reset(); Props.spawn(); Wreck.reset(); Beam.reset(); Saber.reset(); Enemies.stage();
   Shots.list = []; Attacks.list = []; Attacks.waves = []; Items.list = []; Game.hits = []; Game.stars = []; Game.parts = [];
   Ride.reset(); Cells.reset(); Cells.energy = energy; Cells.spare = spare;

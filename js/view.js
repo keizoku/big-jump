@@ -82,7 +82,7 @@ const View = {
   body(p, t) {
     const P = Player, k = VIEW.body, q = Q.yaw(this.face), run = clamp(Math.hypot(P.v[0], P.v[2]) / 9, 0, 1), air = !P.grounded;
     const fly = this.spread(), lean = Game.dead ? 1.5 : fly > 0 ? lerp(run * 0.18, 1.3, fly) : P.dashT > 0 ? 1.1 : P.slamming ? 0 : run * (Ride.kind ? 0.32 : 0.18), qq = Q.mul(q, [-Math.sin(lean / 2), 0, 0, Math.cos(lean / 2)]), sw = Ride.kind ? 0.22 : air ? 0.25 : Math.sin(Game.bob * 1.3) * 0.38 * run;
-    const base = [p[0], p[1] - P.hh + 0.9 * k - P.charge * 0.35 + (Ride.kind ? Ride.stats().lift + (Ride.kind === 'bike' ? 0.15 : 0.1) : 0) - River.sink * 1.0, p[2]], bike = Ride.kind === 'bike';
+    const base = [p[0], p[1] - P.hh + 0.9 * k - P.charge * 0.35 + (Ride.kind ? (Ride.stats().seat || Ride.stats().lift) + (Ride.kind === 'bike' ? 0.15 : 0.1) : 0) - River.sink * 1.0, p[2]], bike = Ride.kind === 'bike' || Ride.kind === 'rhino';
     // 手足。肩や腰（px, py）からぶら下がる長さ len の棒を、前後の軸のまわりに ang だけ開く
     const limb = (px, py, ang, len, a, d, col) => { const q2 = Q.mul(qq, [0, 0, Math.sin(ang / 2), Math.cos(ang / 2)]), o = Q.rot(qq, [(px + len * Math.sin(ang)) * k, (py - len * Math.cos(ang)) * k, 0]); Render.push(base[0] + o[0], base[1] + o[1], base[2] + o[2], a * k, len * k, d * k, col, 0, q2); };
     const part = (x, y, z, a, b, d, col, m = 0) => { const o = Q.rot(qq, [x * k, y * k, z * k]); Render.push(base[0] + o[0], base[1] + o[1], base[2] + o[2], a * k, b * k, d * k, col, m, qq); };
