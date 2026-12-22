@@ -70,11 +70,6 @@ const Game = {
     Sound.whoosh(c);
     if (c) { Sound.thud(c * 0.8); this.dust(this.feet(), 10 + c * 30, 5 + c * 12); this.addShake(c * 0.5); this.sfx(c > 0.75 ? 'ドンッ!!' : 'ダンッ', 0.8 + c * 0.6); this.crack(this.feet(), c > 0.5 ? 2 + c * 4 : 0); if (c > 0.5) this.blast(...this.feet(), 3 + c * 4, 8 * c); }
   },
-  onBounce(vin, up) {                              // トランポリンで跳ね返った
-    Sound.tone(0.06 + Math.min(0.2, up * 0.004), 140 + up * 4, 260 + up * 9, 0.16, 'sine');
-    if (up > 30) { this.sfx(up > 55 ? 'ボヨヨーン!!' : 'ボヨーン!', 0.8 + up * 0.012); this.dust(this.feet(), 10, 5, C.white); }
-    Level.tell('bounce', Touch.on ? '<b>トランポリンの世界</b>ジャンプを押したまま着地すると、どんどん高く跳ねる。離すと低くなる' : '<b>トランポリンの世界</b>スペースを押したまま着地すると、どんどん高く跳ねる。離すと低くなる');
-  },
   onDouble() { Sound.whoosh(0.6); Sound.tone(0.2, 300, 700, 0.15, 'triangle'); this.dust(this.feet(), 10, 5); this.sfx('タンッ', 0.8); },
   onWallKick(n) { Sound.thud(0.4); Sound.whoosh(0.7); this.dust([Player.p[0] - n[0] * 0.4, Player.p[1] - 0.5, Player.p[2] - n[2] * 0.4], 14, 6); this.addShake(0.15); this.sfx('ダンッ!', 1); },
   onWallStart() { Sound.step(1); },
@@ -232,7 +227,7 @@ const Game = {
 
     Ride.draw(at, t); if (Course.on()) Course.draw(at, t, this.cam);
     if (View.bird) View.body(at, t);
-    Mood.draw(); Ult.draw(t); Saber.draw(this.cam); Extras.draw(t); Extras.drawGhost();
+    Mood.draw(); Ult.draw(t); Saber.draw(this.cam); Extras.drawGhost();
     // 一人称では、自分の影だけを描く
     const q = Q.yaw(P.yaw), sw = P.grounded ? Math.sin(this.bob * 1.3) * 0.35 * clamp(V.len(P.v) / 9, 0, 1) : 0.25, base = this.count0 = Render.count;
     if (!View.bird) for (const [x, y, z, a, b, d] of [[0, 0.68, 0, 0.16, 0.18, 0.16], [0, 0.2, 0, 0.24, 0.3, 0.14], [-0.13, -0.5, sw, 0.1, 0.4, 0.12], [0.13, -0.5, -sw, 0.1, 0.4, 0.12], [-0.34, 0.2, -sw, 0.08, 0.3, 0.1], [0.34, 0.2, sw, 0.08, 0.3, 0.1]]) {
@@ -509,7 +504,8 @@ function loop(now) {
 }
 
 function boot() {
-  World.choice = store.get('place', ''); restart(1);
+  World.choice = store.get('place', ''); if (![...$('places').children].some((b) => b.dataset.p === World.choice)) World.choice = '';      // なくなった場所を選んでいた人は「おまかせ」に戻す
+  restart(1);
   try { if (!Render.init($('view'))) throw new Error('WebGL2 を使えません'); }
   catch (e) { console.error(e); $('note').textContent = 'このブラウザでは3D表示を使えません。最新の Chrome か Safari で開いてください。'; $('go').disabled = true; return; }
   Game.sens = +store.get('sens', 1) || 1;

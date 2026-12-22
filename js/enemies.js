@@ -185,7 +185,7 @@ const Enemies = {
       else {
         if (Math.abs(e.push[0]) + Math.abs(e.push[1]) > 0.2) { this.walk(e, e.push[0] * dt, e.push[1] * dt); const k = Math.exp(-5 * dt); e.push[0] *= k; e.push[1] *= k; }
         this.think(e, dt); if (this.alive(e)) this.touch(e); }
-      if (World.scene === 'bounce') this.bounce(e, dt); else e.bob = 0;
+      e.bob = 0;
     }
     this.crowd(); Cyborg.step(dt); Wolf.step(dt);
   },
@@ -205,9 +205,8 @@ const Enemies = {
       for (let i = 0; i < 3; i++) { e.p[i] += hit.n[i] * hit.d; if (vn < 0) e.v[i] = (e.v[i] - hit.n[i] * vn * 1.6) * 0.75; }
       e.hits++;
       Sound.thud(0.2 * this.near(e));
-      if (World.scene === 'bounce' && hit.n[1] > 0.5 && e.kind !== 'bomb' && e.hits < 4) { e.v[1] = Math.max(Math.abs(e.v[1]) * 1.1, 24); e.w = e.w.map((w) => w * 1.3); if (this.near(e) > 0.2) { Sound.tone(0.12, 200, 520, 0.2, 'sine'); Game.sfx('ボヨーン', 0.9); } }      // トランポリンでは、倒した敵も跳ねて飛んでいく
     }
-    if (e.hits >= (World.scene === 'bounce' && e.kind !== 'bomb' ? 4 : e.kind === 'bomb' ? 1 : 2) || e.t > (World.scene === 'bounce' ? 3.5 : 2.2)) {
+    if (e.hits >= (e.kind === 'bomb' ? 1 : 2) || e.t > 2.2) {
       if (e.kind === 'bomb') Attacks.boom(e.p, 6, 0, { foes: true });                   // 倒した爆弾ロボは飛んだ先で爆発
       Game.onPoof(e.p, !e.hits && e.p[1] > 12, this.near(e), KINDS[e.kind].color);
       e.state = 'gone'; e.t = Level.c.boss ? -6 - Math.random() * 6 : -Math.random() * 2;   // ボス戦の手下は、ゆっくり補充
@@ -343,15 +342,6 @@ const Enemies = {
     } else if (!aim && e.cool <= 0 && this.skillCalm <= 0 && flat < 20 && d[1] < 0 && !Game.dead) { e.state = 'aim'; e.t = 0; this.skillCalm = L.gap * 0.9; }
   },
 
-  // トランポリンの世界では、敵も跳ねている。大きい敵は低く、重く
-  bounce(e, dt) {
-    if (!this.alive(e) || e.course || ['boss', 'rex', 'mantis', 'fly'].includes(e.kind) || e.air || e.state === 'leap' || e.state === 'charge' || e.state === 'paw') { e.bob = Math.max(0, (e.bob || 0) - 30 * dt); e.bv = 0; return; }
-    e.bv = (e.bv || 0) - GRAVITY * dt; e.bob = (e.bob || 0) + e.bv * dt;
-    if (e.bob <= 0) {
-      e.bob = 0; e.bv = (e.s > 2 ? 7 : 9.5) + Math.random() * 6; e.squash = Math.max(e.squash, 0.5);
-      const n = this.near(e); if (n > 0.3 && Math.random() < 0.5) Sound.tone(0.05 * n, 120 + 200 / e.s, 220 + 300 / e.s, 0.12, 'sine');
-    }
-  },
   muzzle(e) { return [e.p[0] - Math.sin(e.yaw) * 0.8 * e.s, e.p[1] + 1.0 * e.s + (e.bob || 0), e.p[2] - Math.cos(e.yaw) * 0.8 * e.s]; },
 
   // 主人公や飛んできた物との接触

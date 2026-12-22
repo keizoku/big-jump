@@ -150,12 +150,11 @@ const Player = {
     this.eye = damp(this.eye, 0, 12, dt);
 
     // ---- ボタン ----
-    const tramp = World.scene === 'bounce' && !Ride.kind && this.mat !== 'blue';      // トランポリンの世界では、いつも跳ねている。溜めジャンプの代わりに、押したまま着地すると高く跳ねる
     if (input.jumpPressed) {
-      if (!tramp && (this.grounded || (this.airTime < 0.12 && this.jumpGrace <= 0))) this.charging = true;
+      if (this.grounded || (this.airTime < 0.12 && this.jumpGrace <= 0)) this.charging = true;
       else if (!this.grounded) this.airJump(w);
     }
-    if (this.grounded && input.jump && !this.charging && !tramp) this.charging = true;   // 押したまま着地しても溜まる
+    if (this.grounded && input.jump && !this.charging) this.charging = true;   // 押したまま着地しても溜まる
     if (this.charging) {
       if (input.jump) {
         this.charge = Math.min(1, this.charge + dt / TUNE.chargeTime);
@@ -216,14 +215,12 @@ const Player = {
         if (land) break;
       }
     }
-    if (!this.grounded) { const top = Extras.onLift(this); if (top !== null) { this.p[1] = top + this.hh + 0.001; this.grounded = true; land = { spring: 'move' }; v[1] = 0; } }      // 動くマット
     if (!this.grounded && wasGround && v[1] <= 0.5 && Spiral.on()) {      // らせん階段では、段を下りても足が離れない（速く走っても、カーブの外へ飛び出さない）
       const f = World.floorBelow(this.p[0], this.p[1], this.p[2]), gap = this.p[1] - this.hh - f;
       if (gap > 0 && gap < 1.0) {      // 1 段とばしても、足は離れない
       this.p[1] = f + this.hh + 0.001; this.grounded = true; v[1] = 0; }
       else if (Spiral.guarded(this.was, this.hh)) { this.p = this.was.slice(); this.grounded = true; v[1] = 0; }      // 手すりのある段からは、跳ばない限り落ちない
     }
-    if (this.grounded) this.mat = land && land.spring || null;
     River.carry(this, dt);
     this.p[0] = clamp(this.p[0], -900, 900); this.p[2] = clamp(this.p[2], -900, 900);
 
@@ -237,12 +234,6 @@ const Player = {
     } else {
       this.airTime += dt;
       this.fallFrom = Math.max(this.fallFrom, this.p[1]);
-    }
-    if (this.grounded && World.scene === 'bounce' && !Ride.kind && this.mat !== 'blue') {                     // 跳ね返る。押したままなら前より高く、離せばだんだん低く
-      const vin = Math.max(0, -vyIn); let up = slam ? Math.max(52, vin * 0.6) : input.jump ? clamp(vin * 0.97 + 7, 17, 70) : Math.max(9.5, vin * 0.68);
-      if (this.mat === 'red') { up = Math.min(95, Math.max(up, 22) * 1.75); Game.sfx('ビヨヨヨーン!!', 1.6); }      // 赤いマットは 3 倍跳ねる
-      v[1] = up; this.grounded = false; this.airTime = 0; this.jumpGrace = 0.1; this.fallFrom = this.p[1];
-      Game.onBounce(vin, up);
     }
     // 転がっている物を体で押しのける
     for (const b of Props.list) {

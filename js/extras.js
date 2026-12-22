@@ -1,5 +1,5 @@
 'use strict';
-// 遊びの追加：メテオ踏みつけ、空中コンボ、トランポリンの特別なマット・動くマット・空中のお宝、
+// 遊びの追加：メテオ踏みつけ、空中コンボ、
 // 着せ替え（ボスを倒すと色が増える）、自己ベストの幽霊、記録を送る。
 
 // ---- 着せ替え ----
@@ -47,7 +47,7 @@ const Style = {
 
 // ---- メテオ踏みつけと空中コンボ ----
 const Extras = {
-  air: 0, airT: 0, meteorT: 0, lifts: [], gems: [], ghost: null, path: [], pathT: 0,
+  air: 0, airT: 0, meteorT: 0, ghost: null, path: [], pathT: 0,
 
   // 高い所から落ちるほど強い。50m 以上ならメテオ踏みつけ
   meteor(p, drop) {
@@ -57,10 +57,10 @@ const Extras = {
     Sound.explode(1); Game.addShake(1); Game.stop = 0.15; Game.sfx('メテオ踏みつけ!!', 2.3);
     Level.tell('meteor', '<b>メテオ踏みつけ！</b>50m より高い所から落ちると、まわりの敵ごと吹き飛ばす');
   },
-  // 敵を倒した。地面に足をつけずに倒し続けると、空中コンボが伸びる（トランポリンでは跳ねている間も空中）
+  // 敵を倒した。地面に足をつけずに倒し続けると、空中コンボが伸びる
   kill() {
     const P = Player;
-    if (P.grounded && World.scene !== 'bounce') return;
+    if (P.grounded) return;
     this.air++; this.airT = 4;
     if (this.air >= 2) Game.sfx(`空中コンボ ×${this.air}`, 1.2 + Math.min(this.air, 10) * 0.08);
     if (this.air % 5 === 0) { Game.heal(15); Cells.add(25); Sound.levelUp(); Game.sfx(`空中 ×${this.air}!! 回復`, 1.8); }
@@ -69,51 +69,8 @@ const Extras = {
   step(dt) {
     const P = Player;
     this.meteorT -= dt; this.airT -= dt;
-    if (this.airT <= 0 || (P.grounded && World.scene !== 'bounce')) this.air = 0;
-    if (World.scene === 'bounce') this.bounceStep(dt);
+    if (this.airT <= 0 || P.grounded) this.air = 0;
     this.record(dt);
-  },
-
-  // ---- トランポリンの世界：動くマットと空中のお宝 ----
-  build(rnd) {
-    const R = (a, b) => a + (b - a) * rnd();
-    this.lifts = []; this.gems = [];
-    for (let i = 0; i < 10; i++) this.lifts.push({ x: R(-180, 180), y: R(14, 60), z: R(-180, 180), s: R(4, 6.5), r: R(10, 26), w: R(0.25, 0.5) * (rnd() < 0.5 ? -1 : 1), ph: R(0, 6.28), up: rnd() < 0.35 });
-    for (let i = 0; i < 14; i++) this.gems.push({ p: [R(-220, 220), R(45, 115), R(-220, 220)], t: 99 });
-  },
-  lift(l, t) {
-    const a = l.ph + t * l.w;
-    return l.up ? [l.x, l.y + Math.sin(a * 2) * 12 + 12, l.z] : [l.x + Math.cos(a) * l.r, l.y, l.z + Math.sin(a) * l.r];
-  },
-  // 動くマットに着地したか（主人公の 120Hz の動きから）。乗ったら、上の高さ
-  onLift(P) {
-    if (World.scene !== 'bounce' || P.v[1] > 0) return null;
-    const was = P.was[1] - P.hh, feet = P.p[1] - P.hh;
-    for (const l of this.lifts) {
-      const c = this.lift(l, Game.time), top = c[1] + 0.8;
-      if (was >= top - 0.6 && feet <= top && Math.abs(P.p[0] - c[0]) < l.s && Math.abs(P.p[2] - c[2]) < l.s) return top;
-    }
-    return null;
-  },
-  bounceStep(dt) {
-    const P = Player;
-    for (const g of this.gems) {
-      g.t += dt;
-      if (g.t > 40 && Math.hypot(P.p[0] - g.p[0], P.p[1] - g.p[1], P.p[2] - g.p[2]) < 3) {      // 取ったら、40 秒後にまた出る
-        g.t = 0; Game.heal(35); Cells.add(CELL.max); Sound.twinkle(1); Sound.levelUp(); Game.dust(g.p, 24, 9, C.yellow); Game.sfx('お宝!! 回復', 1.8);
-      }
-    }
-  },
-  draw(t) {
-    if (World.scene !== 'bounce') return;
-    const I = [0, 0, 0, 1];
-    for (const l of this.lifts) { const c = this.lift(l, t); Render.push(c[0], c[1] + 0.4, c[2], l.s, 0.4, l.s, [0.55, 0.92, 0.95], 0, I); Render.push(c[0], c[1] + 0.82, c[2], l.s - 0.6, 0.03, l.s - 0.6, [0.20, 0.22, 0.36], 0, I); for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) Render.push(c[0] + a * l.s, c[1] - 0.4, c[2] + b * l.s, 0.25, 0.5, 0.25, C.white, 5, I); }
-    for (const g of this.gems) {
-      if (g.t < 40) continue;
-      const q = Q.yaw(t * 2.5), y = g.p[1] + Math.sin(t * 2 + g.p[0]) * 0.4;
-      Render.push(g.p[0], y, g.p[2], 0.9, 0.9, 0.25, C.yellow, 5, q); Render.push(g.p[0], y, g.p[2], 0.25, 0.9, 0.9, C.yellow, 5, q); Render.push(g.p[0], y, g.p[2], 0.45, 0.45, 0.45, C.white, 5, q);
-      Render.push(g.p[0], y - 8, g.p[2], 0.06, 7, 0.06, C.yellow, 5, I);      // 下へ垂れる光の糸。遠くからも見つけやすい
-    }
   },
 
   // ---- 自己ベストの幽霊（空のコース） ----
