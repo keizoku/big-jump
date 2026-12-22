@@ -205,6 +205,10 @@
   #views button, #places button { font: inherit; font-size: 15px; font-weight: 800; padding: 9px 6px; color: var(--ink); background: none; border: 2px solid var(--ink); cursor: pointer; touch-action: manipulation; }
   #places button { font-size: 14px; padding: 9px 0; white-space: nowrap; }
   #places .sky { grid-column: 1 / -1; } #places .sky span { display: inline; font-size: 12px; font-weight: 600; margin-left: 10px; }
+  .space #saber, .space #ult, .space #hit, .space #ride, .space #pips, .space #un, .space #en .u, .space #read span:first-child, .space #read .sub { display: none !important; }      /* 宇宙では使わない物 */
+  .space #guide { background: rgb(8 14 26 / .72); color: #dfeaf5; border: 1px solid rgb(150 200 235 / .45); box-shadow: none; font-weight: 700; } .space #guide b { color: #ffb347; }      /* 宇宙は、映像に合わせて表示もうすく */
+  .space .sfx { color: #ffd9a0; -webkit-text-stroke: .08em rgb(8 14 26 / .8); }
+  .space #delta { top: 36%; font-size: 34px; }
   .course #en, .course #bar, .course #beam, .course #saber, .course #ult { display: none; }      /* 空のコースは触られたら終わりなので HP はなく、戦う道具もない */
   @media (max-width: 400px) { #places button { font-size: 12px; } }
   #views button span { display: block; font-size: 12px; font-weight: 600; }
@@ -305,7 +309,8 @@
   <button id="again" hidden>最初からやりなおす</button>
   <div id="views" role="group" aria-label="視点"><button id="v1">一人称<span>自分の目で見る</span></button><button id="v2">鳥瞰<span>酔いにくい</span></button></div>
   <p class="cap">場所</p>
-  <div id="places" role="group" aria-label="場所を選ぶ"><button data-p="">おまかせ</button><button data-p="city">街</button><button data-p="forest">森</button><button data-p="canyon">渓谷</button><button data-p="night">夜の街</button><button data-p="bounce">トランポリン</button><button data-p="sky" class="sky">空のコース<span>敵から逃げてドアへ</span></button><button data-p="daily" class="sky">今日の空<span>今日はみんな同じコース。記録を比べよう</span></button><button data-p="spiral" class="sky">らせん階段<span>階段を駆け下りて、狼から逃げる</span></button></div>
+  <div id="places" role="group" aria-label="場所を選ぶ"><button data-p="">おまかせ</button><button data-p="city">街</button><button data-p="forest">森</button><button data-p="canyon">渓谷</button><button data-p="night">夜の街</button><button data-p="bounce">トランポリン</button><button data-p="sky" class="sky">空のコース<span>敵から逃げてドアへ</span></button><button data-p="daily" class="sky">今日の空<span>今日はみんな同じコース。記録を比べよう</span></button><button data-p="spiral" class="sky">らせん階段<span>階段を駆け下りて、狼から逃げる</span></button>
+    <button data-p="space" class="sky">宇宙<span>戦闘機で飛び回り、敵の編隊を撃ち落とす</span></button></div>
   <div id="pick" role="group" aria-label="レベルを選んで始める"><p>レベルを選んで始める<span>赤はボス戦</span><span class="up">青は空</span></p><div id="levels"></div></div>
   <p id="note" role="status"></p>
   <p class="cap">色</p>
@@ -327,6 +332,7 @@
     <dt>押し合い</dt><dd>大魔王の極太ビームを溜めビームで受け止めると押し合いになる。ビームを連打して押し返す</dd>
     <dt>トランポリン</dt><dd>床がどこでも跳ねる。ジャンプを押したまま着地すると、どんどん高く跳ねる。離すと低くなる。敵も跳ねている。赤いマットは大きく跳ね、青いマットは止まれる。高い所には回復のお宝</dd>
     <dt>らせん階段</dt><dd>場所で選べる。空に浮かぶらせん階段を駆け下りて、狼から逃げる。前へ進むだけで階段に沿って走る。分かれ道は画面に出るので、手前で ← →（A・D）を一度押せば、そちらへ曲がる（押した向きは分かれ道までおぼえている）。階段の上では横へは動かないので、離れたい時はジャンプ。黄色い手すりのある分かれ道と橋は、跳ばない限り落ちない。狼は上からも下からも来る。挟まれたら、下の段やとなりの階段へ跳び移れ。階段の外に張り出した踊り場のドアに入れば次へ</dd>
+    <dt>宇宙</dt><dd>場所で選べる。左のスティックで向き、「ビーム」で撃つ、「加速」で速く飛ぶ、「宙返り」で後ろの敵を振り切る</dd>
     <dt>空のコース</dt><dd>ボス戦の次に来る。場所でも選べる。空に浮かぶ丸太を跳び降りながら敵から逃げ、光の柱が立つドアのどれかに入れば次へ。敵に触られたら終わり。どこへ落ちても白い床が受け止める。空中のコインや大穴の輪で得点。太い光の柱の金のドアは2レベル進む。白っぽい丸太は乗ると崩れる。「今日の空」はその日みんな同じコース。戦う道具はなく、逃げるだけ。矢印がいちばん近いドアを指す</dd>
     <dt>右上の「鳥瞰」</dt><dd>上から見下ろす視点に切り替え。まわりの敵を自動で狙い、ダッシュは進む方向へ出る</dd>
     <dt>敵</dt><dd>急降下、踏みつけ、ダッシュの体当たりでも倒せる。赤い輪は攻撃が落ちてくる印。救急箱は撃つか近づくと回復</dd>
@@ -350,6 +356,7 @@
     <dt>敵</dt><dd>急降下、踏みつけ、ダッシュの体当たりでも倒せる。赤い輪は攻撃が落ちてくる印。救急箱は撃つか近づくと回復</dd>
     <dt>エネルギー</dt><dd>ビームを撃つと減る。青い光の柱の電池は、近づくと飛んでくる。満タンの時は予備として5個まで持て、なくなると自動で入れ替わる。ビーム以外で敵を倒しても少し増える</dd>
     <dt>らせん階段</dt><dd>場所で選べる。空に浮かぶらせん階段を駆け下りて、狼から逃げる。前へ進むだけで階段に沿って走る。分かれ道は画面に出るので、手前で ← →（A・D）を一度押せば、そちらへ曲がる（押した向きは分かれ道までおぼえている）。階段の上では横へは動かないので、離れたい時はジャンプ。黄色い手すりのある分かれ道と橋は、跳ばない限り落ちない。狼は上からも下からも来る。挟まれたら、下の段やとなりの階段へ跳び移れ。階段の外に張り出した踊り場のドアに入れば次へ</dd>
+    <dt>宇宙</dt><dd>場所で選べる。マウスか矢印キーで向き、クリックか E で撃つ、Shift で加速、スペースで宙返り、V で操縦席</dd>
     <dt>空のコース</dt><dd>ボス戦の次に来る。場所でも選べる。空に浮かぶ丸太を跳び降りながら敵から逃げ、光の柱が立つドアのどれかに入れば次へ。敵に触られたら終わり。どこへ落ちても白い床が受け止める。空中のコインや大穴の輪で得点。太い光の柱の金のドアは2レベル進む。白っぽい丸太は乗ると崩れる。「今日の空」はその日みんな同じコース。戦う道具はなく、逃げるだけ。矢印がいちばん近いドアを指す</dd>
     <dt>V</dt><dd>一人称と鳥瞰の切り替え。鳥瞰では、まわりの敵を自動で狙い、ダッシュは進む方向へ出る</dd>
     <dt>R / M / Esc</dt><dd>最初からやりなおす / 音の切り替え / 一時停止</dd>
@@ -361,7 +368,7 @@
 </div></div>
 <script src="js/math.js?v=f2252527"></script>
 <script src="js/world.js?v=44ea0254"></script>
-<script src="js/scenes.js?v=2e608069"></script>
+<script src="js/scenes.js?v=7cdf561c"></script>
 <script src="js/physics.js?v=22f94167"></script>
 <script src="js/ride.js?v=00a95cbf"></script>
 <script src="js/view.js?v=e4b9a495"></script>
@@ -379,17 +386,19 @@
 <script src="js/wolf.js?v=fe8f4ca8"></script>
 <script src="js/spiral.js?v=476f3579"></script>
 <script src="js/course.js?v=a1cbcaeb"></script>
-<script src="js/level.js?v=1265c5ce"></script>
+<script src="js/level.js?v=61f9471d"></script>
+<script src="js/cosmos.js?v=9bf41fcb"></script>
+<script src="js/space.js?v=4a7bae3e"></script>
 <script src="js/cells.js?v=f9d4b48c"></script>
 <script src="js/beam.js?v=98502355"></script>
 <script src="js/extras.js?v=5e1aa9ce"></script>
 <script src="js/saber.js?v=703cad13"></script>
 <script src="js/wreck.js?v=38343e1f"></script>
 <script src="js/audio.js?v=18cde417"></script>
-<script src="js/mood.js?v=47eae0fd"></script>
+<script src="js/mood.js?v=9f0a5f99"></script>
 <script src="js/ultimate.js?v=796ce7f8"></script>
 <script src="js/render.js?v=0943b3fc"></script>
 <script src="js/touch.js?v=19812ba7"></script>
-<script src="js/main.js?v=b64677a5"></script>
+<script src="js/main.js?v=7bf86d51"></script>
 </body>
 </html>

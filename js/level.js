@@ -59,7 +59,8 @@ const Level = {
 
   up() {
     this.set(this.n + 1);
-    if (this.n > +store.get('bestLevel', 0)) store.set('bestLevel', this.n);
+    const key = World.choice === 'space' ? 'spaceBest' : 'bestLevel';      // 宇宙の波は、地上のレベルとは別に数える
+    if (this.n > +store.get(key, 0)) store.set(key, this.n);
     if (World.sceneFor(this.n) !== World.scene || Course.on()) Game.trip = 1; else Enemies.fit();
     Game.heal(30); Cells.add(40); Sound.levelUp();
     const sky = World.sceneFor(this.n) === 'sky', go = Game.trip > 0 ? SCENES[World.sceneFor(this.n)].name + 'へ！ ' : '';
