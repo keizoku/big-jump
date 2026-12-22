@@ -9,7 +9,7 @@ layout(location=5) in vec2 iM; layout(location=6) in vec4 iQ;
 uniform mat4 uVP;
 out vec3 vL; out vec3 vW; out vec3 vNW; flat out vec3 vN; flat out vec3 vH; flat out vec3 vC; flat out vec2 vM;
 vec3 rot(vec4 q, vec3 v){ vec3 t = 2.0*cross(q.xyz,v); return v + q.w*t + cross(q.xyz,t); }
-void main(){ vL = aP*iH; vH = iH; vC = iC; vM = iM; vN = aN; vNW = rot(iQ,aN); vW = iP + rot(iQ,vL); gl_Position = uVP*vec4(vW,1.0); }`;
+void main(){ vL = aP*iH; vH = iH; vC = iC; vM = iM; vN = aN; vNW = rot(iQ,normalize(aN/max(iH,vec3(1e-4)))); vW = iP + rot(iQ,vL); gl_Position = uVP*vec4(vW,1.0); }`;
 
 const FS = `#version 300 es
 precision highp float; precision highp sampler2D;
@@ -132,8 +132,11 @@ void main(){
     ink = max(ink,(1.0-smoothstep(0.02,0.02+fw,j))*0.3*(1.0-smoothstep(0.15,0.6,fw)));
   }
 
+  // なめらかな丸い体：ふちを主線にする
+  if(mat==9) ink = 1.0-smoothstep(0.22,0.34,dot(N,-dir));
+
   // 主線
-  if(mat!=2 && mat!=5 && mat!=7){
+  if(mat!=2 && mat!=5 && mat!=7 && mat!=9){
     vec2 ed = hs-abs(uv); float e = min(ed.x,ed.y), w = min(max(0.045,1.1*fw), 0.4*min(hs.x,hs.y));
     ink = max(ink, 1.0-smoothstep(w,w+fw,e));
   }
@@ -144,11 +147,15 @@ void main(){
   vec3 shade = col*uShade;
   float dots = length(fract(mat2(0.707,-0.707,0.707,0.707)*uv/0.42)-0.5);
   float tone = (1.0-smoothstep(0.26,0.26+fw*3.0,dots))*(1.0-smoothstep(0.04,0.14,fw));
-  shade *= 1.0-0.16*tone;
+  if(mat!=9) shade *= 1.0-0.16*tone;
   col = mix(shade, col*(mat==5?vec3(1.0):uLit)*(N.y>0.5?1.04:0.97), lit);
+  if(mat==9){                                              // ツルツルの照り返し
+    vec3 rf = reflect(dir,N); float up = smoothstep(0.62,0.68,dot(rf,normalize(vec3(uSun.x*0.4,0.9,uSun.z*0.4)-dir*0.7)));
+    col = mix(col, vC*1.25+0.12, smoothstep(0.25,0.32,rf.y)*0.35); col = mix(col, vec3(1.0,0.97,0.94), up*smoothstep(0.9,0.93,dot(rf,normalize(vec3(uSun.x*0.4,0.9,uSun.z*0.4)-dir*0.7))));
+  }
   col = max(col, glow);
 
-  if(N.y>0.5 && mat!=5){
+  if(N.y>0.5 && mat!=5 && mat!=9){
     for(int i=0;i<8;i++){                                    // 着地のひび割れ
       vec2 d = vW.xz-uHit[i].xz; float l = length(d), R = uHit[i].w;
       if(R<=0.0 || l>R || abs(vW.y-uHit[i].y)>0.3) continue;
@@ -269,6 +276,12 @@ const Render = {
     gl.bindBuffer(gl.ARRAY_BUFFER, this.cube);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
 
+    const ball = [], at = (i, j) => { const a = i / 20 * Math.PI * 2, b = j / 14 * Math.PI, s = Math.sin(b); return [s * Math.cos(a), Math.cos(b), s * Math.sin(a)]; };      // 丸い形
+    for (let j = 0; j < 14; j++) for (let i = 0; i < 20; i++) for (const [u, v] of [[0, 0], [1, 1], [0, 1], [0, 0], [1, 0], [1, 1]]) { const p = at(i + u, j + v); ball.push(...p, ...p); }
+    this.sphere = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.sphere); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(ball), gl.STATIC_DRAW);
+    this.rounds = new Float32Array(200 * STRIDE); this.balls = 0;
+    this.round = this.batch(this.rounds, gl.DYNAMIC_DRAW, this.sphere, ball.length / 6);
+
     this.load();
     this.dyn = new Float32Array(3000 * STRIDE);
     this.dynamics = this.batch(this.dyn, gl.DYNAMIC_DRAW);
@@ -319,10 +332,10 @@ const Render = {
     return { p, u };
   },
 
-  batch(data, usage) {
+  batch(data, usage, mesh = this.cube, verts = 36) {
     const gl = this.gl, vao = gl.createVertexArray(), buf = gl.createBuffer();
     gl.bindVertexArray(vao);
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.cube);
+    gl.bindBuffer(gl.ARRAY_BUFFER, mesh);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0);
     gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12);
     gl.bindBuffer(gl.ARRAY_BUFFER, buf);
@@ -333,10 +346,12 @@ const Render = {
       off += n;
     });
     gl.bindVertexArray(null);
-    return { vao, buf, n: 0 };
+    return { vao, buf, n: 0, verts };
   },
 
-  begin() { this.count = 0; },
+  begin() { this.count = this.balls = 0; },
+  // 丸い形（材質 9 はツルツル、5 は光る）。使い方は push と同じ
+  ball(x, y, z, a, b, c, col, mat, q) { if (this.balls < 200) this.rounds.set([x, y, z, a, b, c, col[0], col[1], col[2], mat, 0.5, ...q], this.balls++ * STRIDE); },
   push(x, y, z, hx, hy, hz, c, mat, q) {
     if (this.count >= 3000) return;
     const d = this.dyn; let i = this.count++ * STRIDE;
@@ -358,6 +373,7 @@ const Render = {
 
     gl.bindBuffer(gl.ARRAY_BUFFER, this.dynamics.buf);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.dyn, 0, this.count * STRIDE);
+    if (this.balls) { gl.bindBuffer(gl.ARRAY_BUFFER, this.round.buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.rounds, 0, this.balls * STRIDE); }
 
     const lr = V.norm(V.cross([0, 1, 0], A)), lu = V.cross(A, lr), ext = 130, tex = 2 * ext / 2048;
     const at = cam.focus || cam.p, a = Math.round(V.dot(at, lr) / tex) * tex, b = Math.round(V.dot(at, lu) / tex) * tex, c = V.dot(at, A);
@@ -369,7 +385,7 @@ const Render = {
     gl.viewport(0, 0, 2048, 2048); gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.useProgram(this.depth.p); gl.uniformMatrix4fv(this.depth.u.uVP, false, lvp);
     gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2);
-    this.draw(this.statics, this.statics.n); this.draw(this.dynamics, this.count);
+    this.draw(this.statics, this.statics.n); this.draw(this.dynamics, this.count); if (this.balls) this.draw(this.round, this.balls);
     gl.disable(gl.POLYGON_OFFSET_FILL);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 
@@ -388,7 +404,7 @@ const Render = {
     this.draw(this.statics, this.statics.n);
     if (night) { gl.uniform3f(u.uLit, 1, 1, 1); gl.uniform3f(u.uShade, 0.66, 0.66, 0.88); }      // 夜でも敵や主人公は見やすく
     else if (Mood.dark > 0.02) { const m = (a, b) => a.map((x, i) => lerp(x, b[i], 0.35)); gl.uniform3fv(u.uLit, m(S0.lit, S.lit)); gl.uniform3fv(u.uShade, m(S0.shade, S.shade)); }      // 空が暗くても、動く物は見やすく
-    gl.uniform1f(u.uOnly, 1); this.draw(this.dynamics, this.count - shadowOnly);      // 動く物で透けるのは、巨大ティラノ（材質 8）だけ
+    gl.uniform1f(u.uOnly, 1); this.draw(this.dynamics, this.count - shadowOnly); if (this.balls) this.draw(this.round, this.balls);      // 動く物で透けるのは、巨大ティラノ（材質 8）だけ
 
     const tan = Math.tan(cam.fov / 2);
     gl.bindVertexArray(this.empty);
@@ -422,5 +438,5 @@ const Render = {
     gl.depthMask(true); gl.depthFunc(gl.LESS);
   },
 
-  draw(b, n) { this.gl.bindVertexArray(b.vao); this.gl.drawArraysInstanced(this.gl.TRIANGLES, 0, 36, n); },
+  draw(b, n) { this.gl.bindVertexArray(b.vao); this.gl.drawArraysInstanced(this.gl.TRIANGLES, 0, b.verts, n); },
 };

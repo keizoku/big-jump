@@ -208,7 +208,7 @@ const Boss = {
 
   // 主人公との接触。頭の上への急降下がいちばん効く
   touch(e) {
-    const wide = e.demon ? Math.max(1.6, 3.2 * (e.scale || 1)) : 4.6;
+    const wide = e.demon ? Math.max(1.2, 3.2 * (e.scale || 1)) : 4.6;
     const P = Player, d = [P.p[0] - e.p[0], P.p[2] - e.p[2]], flat = Math.hypot(...d), feet = P.p[1] - P.hh - e.p[1], n = flat > 0.1 ? [d[0] / flat, d[1] / flat] : [1, 0];
     const top = e.demon ? DEMON.top * (e.scale || 1) : BOSS.top;
     if (flat > wide || feet > top + 0.6 || feet < -1.5 || (Game.inv > 0.5 && P.dashT <= 0 && !P.slamming)) return;
