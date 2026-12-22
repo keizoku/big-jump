@@ -48,7 +48,7 @@ const Music = {
   bus: null, n: 0, next: 0, stage: 0,
 
   want() {                                             // 0 なら鳴らさない
-    if (Space.on()) return Game.dead || !Space.foes.length ? 0 : Level.n > 3 ? 2 : 1;
+    if (Flight.now) return Game.dead || !Flight.now.foes.length ? 0 : Level.n > 3 ? 2 : 1;
     const e = Boss.e;
     if (!e || Game.dead || e.state === 'dying' || e.state === 'descend' || e.state === 'transform') return 0;
     return e.demon ? e.form || 1 : e.rage ? 2 : 1;

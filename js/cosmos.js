@@ -214,14 +214,20 @@ function asteroid(seed) {
 
 const Cosmos = {
   ready: false, items: [], spr: new Float32Array(1400 * 13), n: 0,
-  init() {
-    const gl = Render.gl, P = (v, f) => Render.program(v, f); this.ready = true;
+  // 森（js/grove.js）とも分け合う準備
+  base() {
+    if (this.fmt) return; const gl = Render.gl, P = (v, f) => Render.program(v, f);
     const hdr = gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'); this.fmt = hdr ? [gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT] : [gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE];
-    this.model = P(MODEL_VS, MODEL_FS); this.depth = P(MODEL_VS, '#version 300 es\nprecision lowp float; void main(){}'); this.sky = P(FULL_VS, COSMOS_SKY_FS); this.glow = P(GLOW_VS, GLOW_FS); this.down = P(FULL_VS, DOWN_FS); this.up = P(FULL_VS, UP_FS); this.final = P(FULL_VS, FINAL_FS);
-    this.mesh = {}; const add = (k, S) => { const vao = gl.createVertexArray(), b = gl.createBuffer(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(S.d), gl.STATIC_DRAW); for (let i = 0; i < 4; i++) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 3, gl.FLOAT, false, 48, i * 12); } this.mesh[k] = { vao, n: S.d.length / 12 }; };
-    for (const k in SHAPES) add(k, SHAPES[k]()); for (let i = 0; i < 4; i++) add('rock' + i, asteroid(i + 1));
+    this.glow = P(GLOW_VS, GLOW_FS); this.down = P(FULL_VS, DOWN_FS); this.up = P(FULL_VS, UP_FS); this.final = P(FULL_VS, FINAL_FS);
     this.vao = gl.createVertexArray(); this.buf = gl.createBuffer(); gl.bindVertexArray(this.vao); gl.bindBuffer(gl.ARRAY_BUFFER, this.buf); gl.bufferData(gl.ARRAY_BUFFER, this.spr.byteLength, gl.DYNAMIC_DRAW); let off = 0; [3, 3, 2, 3, 2].forEach((n, i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 52, off); gl.vertexAttribDivisor(i, 1); off += n * 4; }); gl.bindVertexArray(null);
     const wrap = (t, min) => { for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, min], [gl.TEXTURE_MAG_FILTER, min === gl.NEAREST ? min : gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(t, k, v); }; this.wrap = wrap;
+  },
+  mesh: {},
+  add(k, S) { const gl = Render.gl, vao = gl.createVertexArray(), b = gl.createBuffer(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(S.d), gl.STATIC_DRAW); for (let i = 0; i < 4; i++) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 3, gl.FLOAT, false, 48, i * 12); } gl.bindVertexArray(null); this.mesh[k] = { vao, n: S.d.length / 12 }; },
+  init() {
+    const gl = Render.gl, P = (v, f) => Render.program(v, f), wrap = (t, m) => this.wrap(t, m); this.base(); this.ready = true;
+    this.model = P(MODEL_VS, MODEL_FS); this.depth = P(MODEL_VS, '#version 300 es\nprecision lowp float; void main(){}'); this.sky = P(FULL_VS, COSMOS_SKY_FS);
+    for (const k in SHAPES) this.add(k, SHAPES[k]()); for (let i = 0; i < 4; i++) this.add('rock' + i, asteroid(i + 1));
     this.shTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, this.shTex); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, 1024, 1024); wrap(gl.TEXTURE_2D, gl.NEAREST); this.shFbo = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, this.shFbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, this.shTex, 0);
     // 星雲を6面に描く
     const N = 640, prog = P(FULL_VS, NEBULA_FS), fb = gl.createFramebuffer(); this.neb = gl.createTexture(); gl.bindTexture(gl.TEXTURE_CUBE_MAP, this.neb); gl.texStorage2D(gl.TEXTURE_CUBE_MAP, 9, this.fmt[0], N, N); wrap(gl.TEXTURE_CUBE_MAP, gl.LINEAR_MIPMAP_LINEAR);
@@ -230,10 +236,10 @@ const Cosmos = {
     gl.generateMipmap(gl.TEXTURE_CUBE_MAP); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(fb);
   },
   // 描く先。画面が大きすぎる時は細かさをおさえ、最後に引きのばす
-  size(W, H) {
-    const k = Math.min(1, Math.sqrt((Touch.on ? 1.1e6 : 2.2e6) / (W * H))), w = Math.max(2, Math.round(W * k)), h = Math.max(2, Math.round(H * k)); if (this.w === w && this.h === h) return; this.w = w; this.h = h;
-    const gl = Render.gl; for (const o of this.levels || []) { gl.deleteTexture(o.t); gl.deleteFramebuffer(o.f); } if (this.ms) { gl.deleteFramebuffer(this.ms); gl.deleteRenderbuffer(this.rc); gl.deleteRenderbuffer(this.rd); }
-    this.levels = []; for (let i = 0; i < 7; i++) { const a = Math.max(2, w >> i), b = Math.max(2, h >> i), t = gl.createTexture(), f = gl.createFramebuffer(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, this.fmt[0], a, b, 0, this.fmt[1], this.fmt[2], null); this.wrap(gl.TEXTURE_2D, gl.LINEAR); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); this.levels.push({ t, f, w: a, h: b }); }
+  size(W, H, most = Touch.on ? 1.1e6 : 2.2e6) {
+    const k = Math.min(1, Math.sqrt(most / (W * H))), w = Math.max(2, Math.round(W * k)), h = Math.max(2, Math.round(H * k)); if (this.w === w && this.h === h) return; this.w = w; this.h = h;
+    const gl = Render.gl; for (const o of this.levels ? [...this.levels, this.extra] : []) { gl.deleteTexture(o.t); gl.deleteFramebuffer(o.f); } if (this.ms) { gl.deleteFramebuffer(this.ms); gl.deleteRenderbuffer(this.rc); gl.deleteRenderbuffer(this.rd); }
+    this.levels = []; for (let n = 0; n < 8; n++) { const i = n % 7, a = Math.max(2, w >> i), b = Math.max(2, h >> i), t = gl.createTexture(), f = gl.createFramebuffer(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, this.fmt[0], a, b, 0, this.fmt[1], this.fmt[2], null); this.wrap(gl.TEXTURE_2D, gl.LINEAR); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); const o = { t, f, w: a, h: b }; if (n < 7) this.levels.push(o); else this.extra = o; }
     const smp = Math.min(4, ...(gl.getInternalformatParameter(gl.RENDERBUFFER, this.fmt[0], gl.SAMPLES) || [0]).slice(0, 1)); this.ms = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, this.ms);
     this.rc = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, this.rc); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, smp, this.fmt[0], w, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, this.rc);
     this.rd = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, this.rd); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, smp, gl.DEPTH_COMPONENT24, w, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, this.rd);
@@ -256,13 +262,22 @@ const Cosmos = {
     const seen = (it) => { const d = it.p.map((x, i) => x - cam.p[i]), z = V.dot(d, cam.fwd), r = Math.max(...it.s) * (it.rock ? 1.3 : 8); return z > -r && Math.abs(V.dot(d, cam.right)) < Math.max(z, 0) * tan * asp + r * 1.6 && Math.abs(V.dot(d, cam.up)) < Math.max(z, 0) * tan + r * 1.6; };
     for (const it of this.items) { if (!it.self && !seen(it)) continue; gl.uniform1f(m.uRock, it.rock ? 1 : 0); gl.uniform3fv(m.uTint, it.tint || [1, 1, 1]); gl.uniform1f(m.uFlash, it.flash || 0); gl.uniform1f(m.uSeed, it.seed || 0); gl.uniform1f(m.uSelf, it.self ? 1 : 0); gl.uniform1f(m.uGlow, it.glow ?? 1); draw(m, it); }
     const s = this.sky.u; gl.useProgram(this.sky.p); gl.bindVertexArray(Render.empty); gl.depthMask(false); gl.uniform3fv(s.uR, cam.right); gl.uniform3fv(s.uU, cam.up); gl.uniform3fv(s.uF, cam.fwd); gl.uniform3fv(s.uSun, SUN); gl.uniform3fv(s.uGiant, GIANT); gl.uniform3fv(s.uRing, RINGS); gl.uniform2f(s.uTan, tan * asp, tan); gl.uniform1f(s.uPx, 2 * tan / h); gl.uniform1f(s.uTime, time); gl.uniform1i(s.uNeb, 1); gl.drawArrays(gl.TRIANGLES, 0, 3);
-    if (this.n) { const g = this.glow.u; gl.bindBuffer(gl.ARRAY_BUFFER, this.buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.spr, 0, this.n * 13); gl.useProgram(this.glow.p); gl.uniformMatrix4fv(g.uVP, false, vp); gl.uniform3fv(g.uR, cam.right); gl.uniform3fv(g.uU, cam.up); gl.uniform3fv(g.uEye, cam.p); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.bindVertexArray(this.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, this.n); gl.disable(gl.BLEND); }
+    this.sparks(vp, cam);
     const L = this.levels; gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.ms); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, L[0].f); gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    this.finish(L[0], W, H, time);
+  },
+  // 光の粒を描く。森では、奥までの距離（a）を消さないように残す
+  sparks(vp, cam) {
+    const gl = Render.gl;
+    if (this.n) { const g = this.glow.u; gl.bindBuffer(gl.ARRAY_BUFFER, this.buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.spr, 0, this.n * 13); gl.useProgram(this.glow.p); gl.uniformMatrix4fv(g.uVP, false, vp); gl.uniform3fv(g.uR, cam.right); gl.uniform3fv(g.uU, cam.up); gl.uniform3fv(g.uEye, cam.p); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); gl.bindVertexArray(this.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, this.n); gl.disable(gl.BLEND); }
+  },
+  finish(src, W, H, time) {
+    const gl = Render.gl, L = this.levels, bind = (unit, kind, t) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(kind, t); };
     // 明るい所をにじませる
     gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(Render.empty); gl.activeTexture(gl.TEXTURE0); const pass = (pr, from, to) => { gl.bindFramebuffer(gl.FRAMEBUFFER, to.f); gl.viewport(0, 0, to.w, to.h); gl.bindTexture(gl.TEXTURE_2D, from.t); gl.uniform1i(pr.u.uT, 0); gl.uniform2f(pr.u.uD, 1 / from.w, 1 / from.h); gl.drawArrays(gl.TRIANGLES, 0, 3); };
-    gl.useProgram(this.down.p); for (let i = 0; i + 1 < L.length; i++) { gl.uniform1f(this.down.u.uFirst, i ? 0 : 1); pass(this.down, L[i], L[i + 1]); }
+    gl.useProgram(this.down.p); for (let i = 0; i + 1 < L.length; i++) { gl.uniform1f(this.down.u.uFirst, i ? 0 : 1); pass(this.down, i ? L[i] : src, L[i + 1]); }
     gl.useProgram(this.up.p); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); for (let i = L.length - 1; i > 1; i--) pass(this.up, L[i], L[i - 1]); gl.disable(gl.BLEND);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.useProgram(this.final.p); bind(1, gl.TEXTURE_2D, L[1].t); bind(0, gl.TEXTURE_2D, L[0].t); gl.uniform1i(this.final.u.uT, 0); gl.uniform1i(this.final.u.uB, 1); gl.uniform1f(this.final.u.uTime, time); gl.uniform1f(this.final.u.uGrain, 0.022); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.useProgram(this.final.p); bind(1, gl.TEXTURE_2D, L[1].t); bind(0, gl.TEXTURE_2D, src.t); gl.uniform1i(this.final.u.uT, 0); gl.uniform1i(this.final.u.uB, 1); gl.uniform1f(this.final.u.uTime, time); gl.uniform1f(this.final.u.uGrain, 0.022); gl.drawArrays(gl.TRIANGLES, 0, 3);
     bind(1, gl.TEXTURE_2D, null); bind(1, gl.TEXTURE_CUBE_MAP, null); gl.activeTexture(gl.TEXTURE0); gl.depthMask(true); gl.depthFunc(gl.LESS); gl.enable(gl.DEPTH_TEST);
   },
 };

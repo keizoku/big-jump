@@ -293,13 +293,13 @@ const Space = {
       : this.tip < 9 && Enemies.kills < 3 ? (Touch.on ? '<b>宇宙</b>左のスティックで向きを変え、「ビーム」を押し続けて撃つ' : '<b>宇宙</b>マウスか矢印キーで向きを変え、クリックか E で撃つ。Shift で加速') : '';
     $('guide').hidden = !tip; if (tip && set('guide', tip)) G.replay($('guide')); if (!tip) G._guide = '';
     $('tunnel').style.opacity = View.calm ? clamp((Math.abs(this.spin) - 1) * 0.35, 0, 0.45) : 0;
-    this.dress(true);
+    this.dress('space');
   },
   // この場所だけの表示とボタンの名前に切り替える
   dress(on) {
-    if (this.dressed === on) return; this.dressed = on; document.body.classList.toggle('space', on);
-    document.querySelector('#touch .dash').textContent = on ? '加速' : 'ダッシュ'; document.querySelector('#touch .jump').textContent = on ? '宙返り' : 'ジャンプ';
-    $('eye').textContent = on ? (this.cockpit ? 'うしろ' : '操縦席') : View.bird ? '一人称' : '鳥瞰';
+    if (this.dressed === on) return; this.dressed = on; document.body.classList.toggle('space', !!on);
+    document.querySelector('#touch .dash').textContent = on ? '加速' : 'ダッシュ'; document.querySelector('#touch .jump').textContent = on === 'space' ? '宙返り' : on ? 'ブレーキ' : 'ジャンプ';
+    $('eye').textContent = on === 'space' ? (this.cockpit ? 'うしろ' : '操縦席') : on ? (Speeder.cockpit ? 'うしろ' : '乗り手') : View.bird ? '一人称' : '鳥瞰';
     if (on) for (const id of ['arrow', 'fork', 'cell', 'foe', 'wolf', 'skyrec', 'boss', 'mount', 'clash', 'ride', 'hit', 'ult']) $(id).hidden = true;
     if (on) { $('dread').style.opacity = $('rush').style.opacity = $('wipe').style.opacity = 0; $('hud').classList.remove('fight'); }
   },
