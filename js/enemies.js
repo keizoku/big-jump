@@ -143,7 +143,7 @@ const Enemies = {
       if (to) { const T = 0.35 + best / 45; e.v = [(to[0] - e.p[0]) / T, (to[1] - e.p[1]) / T + GRAVITY * 0.4 * T, (to[2] - e.p[2]) / T]; }
     }
     e.w = [0, 1, 2].map(() => (Math.random() < 0.5 ? -1 : 1) * (9 + Math.random() * 9));
-    this.kills++;
+    this.kills++; if (e.kind !== 'boss') Ult.add(this.giant(e) ? ULT.giant : e.kind === 'big' ? ULT.big : ULT.kill);
     this.combo = this.comboT > 0 ? this.combo + 1 : 1; this.comboT = 1.5;
     Game.onKo(e, this.combo);
     if (e.kind === 'rex') Dino.fell(e, v);

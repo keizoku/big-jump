@@ -119,6 +119,7 @@ const Game = {
   },
   sfx(text, size) {                                // 擬音の書き文字
     if (!this.effects) return;
+    if (/[ぁ-ん]/.test(text) && text.length > 6) size = Math.min(size, 13 / text.length);      // 長いせりふは、画面からはみ出さない大きさに
     const e = document.createElement('div'), side = this.sfxSide = -(this.sfxSide || 1);   // 左右交互に出して重ならせない
     e.className = 'sfx'; e.textContent = text;
     e.style.left = 50 + side * (15 + Math.random() * 7) + '%'; e.style.top = 24 + Math.random() * 34 + '%';
@@ -162,7 +163,7 @@ const Game = {
     this.acc += Math.min(dt, 0.1) * (this.dead ? 0.35 : this.stop > 0 && this.effects ? 0.1 : this.slowT > 0 ? 0.3 : 1);   // 当たった瞬間だけ時間をほぼ止める
     while (this.acc >= H) {
       this.acc -= H; this.time += H;
-      Player.step(H, input); Beam.input(H, input); Saber.input(H, input); Saber.step(H); Extras.step(H);
+      Player.step(H, input); Beam.input(H, input); Saber.input(H, input); Saber.step(H); Extras.step(H); Ult.step(H);
       input.jumpPressed = input.dashPressed = input.hitPressed = input.beamPressed = input.saberPressed = false;
       if (Course.on()) { if (this.tick++ & 1) { Props.step(H * 2); Course.step(H * 2); Enemies.step(H * 2); Attacks.step(H * 2); Items.step(H * 2); Level.tick(H * 2); } } else if (this.tick++ & 1) { Ride.step(H * 2); Props.step(H * 2); Wreck.step(H * 2); Enemies.step(H * 2); River.step(H * 2); Beam.step(H * 2); Shots.step(H * 2); Attacks.step(H * 2); Items.step(H * 2); Cells.step(H * 2); Level.tick(H * 2); }
     }
@@ -186,7 +187,7 @@ const Game = {
     if (P.grounded) this.bob += Math.hypot(P.v[0], P.v[2]) * dt;
     this.best = Math.max(this.best, P.p[1] - P.hh);
     Sound.engine(this.dead ? null : Ride.kind, Math.hypot(P.v[0], P.v[2]), Math.abs(Ride.lean));
-    Sound.update(sp, Math.max(P.charge, Beam.charge));
+    Sound.update(sp, Math.max(P.charge, Beam.charge)); Mood.step(dt); Music.step();
   },
 
   draw() {
@@ -227,7 +228,7 @@ const Game = {
 
     Ride.draw(at, t); if (Course.on()) Course.draw(at, t, this.cam);
     if (View.bird) View.body(at, t);
-    Saber.draw(this.cam); Extras.draw(t); Extras.drawGhost();
+    Mood.draw(); Ult.draw(t); Saber.draw(this.cam); Extras.draw(t); Extras.drawGhost();
     // 一人称では、自分の影だけを描く
     const q = Q.yaw(P.yaw), sw = P.grounded ? Math.sin(this.bob * 1.3) * 0.35 * clamp(V.len(P.v) / 9, 0, 1) : 0.25, base = this.count0 = Render.count;
     if (!View.bird) for (const [x, y, z, a, b, d] of [[0, 0.68, 0, 0.16, 0.18, 0.16], [0, 0.2, 0, 0.24, 0.3, 0.14], [-0.13, -0.5, sw, 0.1, 0.4, 0.12], [0.13, -0.5, -sw, 0.1, 0.4, 0.12], [-0.34, 0.2, -sw, 0.08, 0.3, 0.1], [0.34, 0.2, sw, 0.08, 0.3, 0.1]]) {
@@ -340,6 +341,7 @@ const Game = {
     if (b) { set('bname', b.kind === 'rex' ? 'ティラノサウルス' : b.kind === 'mantis' ? '巨大カマキリ' : b.demon ? ['大魔王', '大魔王・真の姿', '大魔王・最終形態'][(b.form || 1) - 1] : Boss.name()); $('bhp').style.transform = $('blag').style.transform = `scaleX(${b.hp / b.max})`; $('boss').classList.toggle('open', b.state === 'tired' || b.state === 'dizzy' || b.state === 'stuck'); }
     $('dread').style.opacity = this.effects || Cyborg.dread < 0.02 ? Cyborg.dread : 0.3 * Cyborg.dread;
     const en = Cells.energy; $('ebar').style.transform = `scaleX(${en / CELL.max})`; $('en').classList.toggle('low', en <= CELL.low && !Cells.spare); set('spare', '<u></u>'.repeat(Cells.spare)); $('beam').classList.toggle('empty', en < CELL.tap);
+    $('ubar').style.transform = `scaleX(${Ult.g / 100})`; const full = Ult.g >= 100; $('en').classList.toggle('full', full); $('ult').hidden = !full;
     const cell = en <= CELL.low && !Cells.spare && !this.dead && Cells.nearest(), mk = $('cell');   // 電池の場所。画面の外なら、ふちに出して向きを知らせる
     if (mk.hidden = !cell) ; else {
       const s = this.toScreen(cell.p), d = [cell.p[0] - this.cam.eye[0], 0, cell.p[2] - this.cam.eye[2]], side = Math.sign(V.dot(d, this.cam.right)) || 1, out = !s || Math.abs(s.x) > 0.86;
@@ -393,6 +395,8 @@ function pause() { if (!Game.running) return; Game.running = false; keys.clear()
 // level から始める。keep なら撃破数などを引き継ぐ（やられた後のやりなおし）
 function restart(level = 1, keep = false) {
   Game.trip = 0;
+  if (!keep) Demon.resume = 1; else if (Game.dead && Boss.e && Boss.e.demon) Demon.resume = Boss.e.form || 1;      // 大魔王には、負けた時の姿から挑み直す
+  Ult.reset(keep); Mood.reset();
   Level.set(level);
   if (World.broken || World.scene !== World.sceneFor(level) || World.scene === 'sky' || !World.boxes.length) World.load(World.sceneFor(level));
   Player.reset(); View.reset(); Props.spawn(); Wreck.reset(); Beam.reset(); Saber.reset();
@@ -408,7 +412,7 @@ function restart(level = 1, keep = false) {
 // 遊んでいる途中で次の場所へ移る。体力・エネルギー・乗り物はそのまま
 function travel() {
   const { energy, spare } = Cells;
-  World.load(World.sceneFor(Level.n)); Player.reset(); View.reset(); Props.spawn(); Wreck.reset(); Beam.reset(); Saber.reset(); Enemies.stage();
+  World.load(World.sceneFor(Level.n)); Mood.reset(); Ult.reset(true); Player.reset(); View.reset(); Props.spawn(); Wreck.reset(); Beam.reset(); Saber.reset(); Enemies.stage();
   Shots.list = []; Attacks.list = []; Attacks.waves = []; Items.list = []; Game.hits = []; Game.stars = []; Game.parts = [];
   Ride.reset(); Cells.reset(); Cells.energy = energy; Cells.spare = spare;
 }
@@ -418,7 +422,7 @@ function menuText() {
   $('logo').hidden = over; $('over').hidden = !over; $('over').textContent = over ? (Course.on() && Course.got ? 'つかまった…' : 'やられた…') : '';
   $('result').hidden = !over;
   $('result').textContent = `Level ${n} ・ 撃破 ${Enemies.kills}体 ・ これまでの最高 Level ${Math.max(n, +store.get('bestLevel', 0))}`;
-  $('go').textContent = over ? `Level ${n} からもう一度` : everPlayed ? 'つづける' : 'はじめる';
+  $('go').textContent = over ? (Boss.e && Boss.e.form > 1 ? `大魔王の${Boss.e.form > 2 ? '最終形態' : '真の姿'}からもう一度` : `Level ${n} からもう一度`) : everPlayed ? 'つづける' : 'はじめる';
   const top = clamp(Math.max(n, +store.get('bestLevel', 0)), 10, 50);   // 10 までは最初から選べる。その先は進んだ所まで
   $('levels').replaceChildren(...Array.from({ length: top }, (_, k) => {
     const i = k + 1;
@@ -463,6 +467,7 @@ document.addEventListener('keydown', (e) => {
   if (e.code === 'KeyF') input.hitPressed = true;
   if (e.code === 'KeyE') input.beamPressed = true;
   if (e.code === 'KeyC') input.saberPressed = true;
+  if (e.code === 'KeyX') Ult.use();
   if (e.code === 'KeyM') Sound.toggle();
   if (e.code === 'KeyQ') Ride.toggle();
   if (e.code === 'KeyV') View.set(!View.bird);

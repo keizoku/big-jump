@@ -62,7 +62,7 @@ const Boss = {
   hit(e, damage, beam) {
     if (e.inv > 0 || e.enter) return false;
     const weak = e.state === 'tired', n = (damage > 2 ? damage : damage > 1 ? (beam ? 4 : 3) : 1) * (weak ? 2 : 1);
-    e.hp = Math.max(0, e.hp - n); e.inv = 0.28; e.flash = 0.12;
+    e.hp = Math.max(0, e.hp - n); e.inv = 0.28; e.flash = 0.12; Ult.add(n * ULT.boss);
     Sound.clank(); if (n > 1) Sound.thud(0.5); Game.addShake(n > 4 ? 0.35 : 0.1); if (n > 4) Game.stop = 0.05;
     if (e.hp > 0 && Math.floor(e.hp / e.max * 4) < Math.floor((e.hp + n) / e.max * 4 - 1e-6)) { const a = e.yaw + (Math.random() - 0.5) * 2, x = e.p[0] - Math.sin(a) * 8, z = e.p[2] - Math.cos(a) * 8; Items.add([x, World.floorBelow(x, e.p[1] + 2, z), z]); }   // 4分の1減るごとに救急箱を落とす
     const c = Enemies.center(e), d = V.norm([Player.p[0] - c[0], 0, Player.p[2] - c[2]]);

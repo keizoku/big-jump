@@ -26,13 +26,16 @@ const ROBE = [0.17, 0.07, 0.16], ARMOR = [0.52, 0.10, 0.16], ARMOR_RAGE = [0.80,
 const RED_AURA = [0.92, 0.10, 0.18], HORN = [0.93, 0.89, 0.78], CAPE = [0.10, 0.04, 0.10], CAPE_IN = [0.62, 0.08, 0.14], AURA = [0.62, 0.24, 0.86], DARK = [0.20, 0.04, 0.26];
 
 const Demon = {
-  clash: null,
+  clash: null, resume: 1,
   is: (n) => n % (BOSS.every * 3) === 0,
 
   enter(e, p) {
     e.demon = true; e.hp = e.max = Math.round(e.max * DEMON.hp);
     e.p = [p[0], p[1] + 34, p[2]]; e.v = [0, 0, 0]; e.to = p; e.state = 'descend'; e.t = 0; e.enter = true; e.mark = null;
-    e.arms = [[-0.35, -1, 0.05], [0.35, -1, 0.05]]; e.fade = 1; e.lift = 1.5; e.scale = 1; e.form = 1; e.form2 = e.form3 = false; e.whisper = 6; this.clash = null;
+    e.arms = [[-0.35, -1, 0.05], [0.35, -1, 0.05]]; e.fade = 1; e.lift = 1.5; e.whisper = 6; this.clash = null;
+    const f = e.form = this.resume; this.resume = 1;      // やられた後のやり直しは、負けた時の姿から
+    e.form2 = f > 1; e.form3 = f > 2; e.scale = f > 2 ? DEMON.huge : f > 1 ? DEMON.big : 1;
+    if (e.form3) e.hp = e.max = Math.round(e.max * 1.2);
     Sound.roar(); Game.sfx('ゴゴゴゴ…', 1.6);
   },
   S: (e) => e.scale || 1,
@@ -81,7 +84,7 @@ const Demon = {
     if (st === 'descend') {                             // 黒い光の柱の中を、ゆっくり降りてくる
       e.p[1] = damp(e.p[1], e.to[1] + 1.5, 1.6, dt); arm([-1, 0.35, 0], [1, 0.35, 0]);
       if (Math.random() < dt * 30) Game.dust([e.p[0] + (Math.random() - 0.5) * 6, e.to[1], e.p[2] + (Math.random() - 0.5) * 6], 2, 8, AURA);
-      if (e.t > 2.2) { e.enter = false; this.blow(e, 14, 0, false); Game.sfx('ひれ伏せ!!', 2); Boss.to(e, 'roar'); }
+      if (e.t > 2.2) { e.enter = false; if (e.form2) e.lift = 8; this.blow(e, 14, 0, false); Game.sfx(e.form2 ? '何度来ても同じだ!!' : 'ひれ伏せ!!', 2); Boss.to(e, 'roar'); }
     } else if (st === 'roar') {
       Boss.turn(e, 4, dt); this.hover(e, dt); arm([-1, 0.4, 0], [1, 0.4, 0]); Game.addShake(0.6 * dt);
       if (e.t > 1.3) { e.cool = 0.6; Boss.to(e, 'chase'); }

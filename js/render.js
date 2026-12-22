@@ -176,7 +176,7 @@ const QUAD_VS = `#version 300 es
 out vec2 v; void main(){ v = vec2(gl_VertexID==1?3.0:-1.0, gl_VertexID==2?3.0:-1.0); gl_Position = vec4(v,0.9999,1.0); }`;
 
 const SKY_FS = `#version 300 es
-precision highp float; in vec2 v; out vec4 o; uniform vec3 uR,uU,uF,uSun,uH,uM,uZ; uniform vec2 uTan; uniform float uTime; uniform int uScene;
+precision highp float; in vec2 v; out vec4 o; uniform vec3 uR,uU,uF,uSun,uH,uM,uZ; uniform vec2 uTan; uniform float uTime, uDark, uFlash; uniform int uScene;
 float h1(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
 float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
   return mix(mix(h1(i),h1(i+vec2(1,0)),f.x), mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x), f.y); }
@@ -185,13 +185,14 @@ void main(){
   vec3 d = normalize(uF+uR*v.x*uTan.x+uU*v.y*uTan.y);
   vec3 c = mix(uH, uM, smoothstep(-0.02,0.30,d.y));
   c = mix(c, uZ, smoothstep(0.2,0.95,d.y));
-  float s = dot(d,uSun); c = mix(c, vec3(1.0,0.97,0.82), smoothstep(0.9955,0.9962,s)*0.95+0.35*smoothstep(0.96,1.0,s));
+  float s = dot(d,uSun); c = mix(c, vec3(1.0,0.97,0.82), (smoothstep(0.9955,0.9962,s)*0.95+0.35*smoothstep(0.96,1.0,s))*(1.0-uDark));
   if(d.y>0.02){
     vec2 p = d.xz/(d.y+0.18)*1.5+uTime*0.006; float n = fbm(p), m = fbm(p+uSun.xz*0.16);
     float a = smoothstep(0.53,0.545,n)*smoothstep(0.03,0.16,d.y);
     if(uScene==3){ vec2 g = d.xz/(d.y+0.3)*60.0; float st = h1(floor(g)); c = mix(c, vec3(1.0,0.97,0.85), step(0.985,st)*step(length(fract(g)-0.5),0.18+0.14*sin(uTime*2.0+st*900.0))); }
     vec3 hi = vec3(1.0,0.99,0.95), lo = vec3(0.74,0.84,0.92);
     if(uScene==2){ hi = vec3(1.0,0.90,0.74); lo = vec3(0.86,0.56,0.56); } if(uScene==3){ hi = vec3(0.34,0.32,0.60); lo = vec3(0.22,0.21,0.46); }
+    hi = mix(hi, uM*0.75+0.04, uDark); lo = mix(lo, uZ*1.1, uDark);      // 大魔王がいる間は、黒い雲
     c = mix(c, mix(hi, lo, smoothstep(0.56,0.575,m)), a);
   }
   if(uScene==4 && d.y<0.02){      // 空のコースは、下にも雲の海がどこまでも続く
@@ -199,7 +200,7 @@ void main(){
     c = mix(c, mix(vec3(0.70,0.84,0.95), vec3(0.42,0.64,0.88), smoothstep(-0.05,-0.7,d.y)), smoothstep(0.0,-0.25,d.y));
     c = mix(c, mix(vec3(1.0,0.99,0.95), vec3(0.78,0.86,0.94), smoothstep(0.55,0.57,m)), smoothstep(0.5,0.515,n)*smoothstep(0.02,-0.08,d.y));
   }
-  o = vec4(c,1.0);
+  o = vec4(c+uFlash*vec3(0.55,0.36,0.42),1.0);
 }`;
 
 // 集中線
@@ -378,7 +379,7 @@ const Render = {
     gl.useProgram(this.box.p);
     gl.uniformMatrix4fv(u.uVP, false, vp); gl.uniformMatrix4fv(u.uLVP, false, lvp);
     gl.uniform3fv(u.uEye, cam.p); gl.uniform3fv(u.uSun, A); gl.uniform1f(u.uTime, time); gl.uniform1f(u.uIsland, ISLAND); gl.uniform1i(u.uSh, 0);
-    const S = SCENES[World.scene], night = S.id === 3;
+    const S0 = SCENES[World.scene], S = Mood.sky ? { ...S0, sky: Mood.sky, lit: Mood.lit.map((x) => x + Mood.flash * 0.35), shade: Mood.shade } : S0, night = S.id === 3;
     gl.uniform1i(u.uScene, S.id); gl.uniform4fv(u.uRiver, S.river || [0, 0, 0, 0]); gl.uniform3fv(u.uLake, S.lake || [0, 0, 0]); gl.uniform1f(u.uFog, S.fog);
     gl.uniform3fv(u.uH, S.sky[0]); gl.uniform3fv(u.uM, S.sky[1]); gl.uniform3fv(u.uLit, S.lit); gl.uniform3fv(u.uShade, S.shade);
     gl.uniform4fv(u.uMark, fx.mark); gl.uniform4fv(u.uAim, fx.aim); gl.uniform4fv(u.uHit, fx.hits); gl.uniform1fv(u.uHitAge, fx.ages);
@@ -386,6 +387,7 @@ const Render = {
     gl.uniform4fv(u.uCut, fx.cut); gl.uniform1f(u.uOnly, 0); gl.uniform1f(u.uDot, 7 * H / Math.max(1, this.canvas.clientHeight));
     this.draw(this.statics, this.statics.n);
     if (night) { gl.uniform3f(u.uLit, 1, 1, 1); gl.uniform3f(u.uShade, 0.66, 0.66, 0.88); }      // 夜でも敵や主人公は見やすく
+    else if (Mood.dark > 0.02) { const m = (a, b) => a.map((x, i) => lerp(x, b[i], 0.35)); gl.uniform3fv(u.uLit, m(S0.lit, S.lit)); gl.uniform3fv(u.uShade, m(S0.shade, S.shade)); }      // 空が暗くても、動く物は見やすく
     gl.uniform1f(u.uOnly, 1); this.draw(this.dynamics, this.count - shadowOnly);      // 動く物で透けるのは、巨大ティラノ（材質 8）だけ
 
     const tan = Math.tan(cam.fov / 2);
@@ -395,7 +397,7 @@ const Render = {
     const s = this.sky.u;
     gl.uniform3fv(s.uR, cam.right); gl.uniform3fv(s.uU, cam.up); gl.uniform3fv(s.uF, cam.fwd); gl.uniform3fv(s.uSun, A);
     gl.uniform1i(s.uScene, S.id); gl.uniform3fv(s.uH, S.sky[0]); gl.uniform3fv(s.uM, S.sky[1]); gl.uniform3fv(s.uZ, S.sky[2]);
-    gl.uniform2f(s.uTan, tan * aspect, tan); gl.uniform1f(s.uTime, time);
+    gl.uniform2f(s.uTan, tan * aspect, tan); gl.uniform1f(s.uTime, time); gl.uniform1f(s.uDark, Mood.dark); gl.uniform1f(s.uFlash, Mood.flash);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     if (fx.beam) {

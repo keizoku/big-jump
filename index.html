@@ -58,6 +58,8 @@
   #boss.open #bhp { background: var(--yellow); }
   #boss { top: 112px; }
   #ebar { background: #33b8fa; transition: transform .15s; }
+  #en .u { flex: .62; } #ubar { background: #e8912a; transition: transform .15s; }
+  #en.full #ubar { background: linear-gradient(90deg, var(--yellow), #fff, var(--yellow)); } #en.full #un { color: var(--yellow); }
   #spare { display: flex; gap: 4px; margin-left: -2px; }
   #spare:empty { display: none; }
   #spare u { width: 9px; height: 15px; background: #33b8fa; border: 2px solid var(--ink); outline: 1px solid var(--paper); }
@@ -127,6 +129,7 @@
   #touch .hit { right: calc(30px + env(safe-area-inset-right)); bottom: calc(140px + env(safe-area-inset-bottom)); }
   #touch .beam { right: calc(112px + env(safe-area-inset-right)); bottom: calc(108px + env(safe-area-inset-bottom)); }
   #touch .saber { right: calc(196px + env(safe-area-inset-right)); bottom: calc(112px + env(safe-area-inset-bottom)); font-size: 12px; background: rgb(214 255 222 / .85); }
+  #touch .ult { width: 72px; height: 72px; font-size: 17px; right: calc(112px + env(safe-area-inset-right)); bottom: calc(190px + env(safe-area-inset-bottom)); background: var(--yellow); box-shadow: 0 0 0 4px #fff, 0 0 18px 6px var(--yellow); }
   #touch #eye { width: 62px; height: 40px; border-radius: 0; font-size: 13px; right: calc(14px + env(safe-area-inset-right)); top: calc(66px + env(safe-area-inset-top)); touch-action: manipulation; }
   #touch #pause { width: 46px; height: 46px; border-radius: 0; font-size: 15px; letter-spacing: 2px; text-indent: 2px; right: calc(14px + env(safe-area-inset-right)); top: calc(12px + env(safe-area-inset-top)); touch-action: manipulation; }
   #stick { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
@@ -149,6 +152,7 @@
   .touch #delta { font-size: 36px; }
   .touch #guide { top: calc(106px + env(safe-area-inset-top)); font-size: 14px; padding: 8px 14px; }
   .touch #pips { right: calc(74px + env(safe-area-inset-right)); top: calc(26px + env(safe-area-inset-top)); bottom: auto; font-size: 0; }
+  @media (min-width: 561px) { #touch .ult { right: calc(280px + env(safe-area-inset-right)); bottom: calc(96px + env(safe-area-inset-bottom)); } }      /* 横持ちでは、説明の文と重ならない所へ */
   @media (max-width: 560px) {            /* 縦持ち：2段に分けて重ならせない */
     #touch #eye { top: auto; bottom: calc(228px + env(safe-area-inset-bottom)); }
     .touch #pips { right: auto; left: calc(18px + env(safe-area-inset-left)); top: calc(50px + env(safe-area-inset-top)); }
@@ -196,7 +200,7 @@
   #views button, #places button { font: inherit; font-size: 15px; font-weight: 800; padding: 9px 6px; color: var(--ink); background: none; border: 2px solid var(--ink); cursor: pointer; touch-action: manipulation; }
   #places button { font-size: 14px; padding: 9px 0; white-space: nowrap; }
   #places .sky { grid-column: 1 / -1; } #places .sky span { display: inline; font-size: 12px; font-weight: 600; margin-left: 10px; }
-  .course #en, .course #bar, .course #beam, .course #saber { display: none; }      /* 空のコースは触られたら終わりなので HP はなく、戦う道具もない */
+  .course #en, .course #bar, .course #beam, .course #saber, .course #ult { display: none; }      /* 空のコースは触られたら終わりなので HP はなく、戦う道具もない */
   @media (max-width: 400px) { #places button { font-size: 12px; } }
   #views button span { display: block; font-size: 12px; font-weight: 600; }
   #views button:hover, #places button:hover { box-shadow: inset 0 0 0 2px var(--ink); }
@@ -256,7 +260,7 @@
   <div id="fork" hidden></div>
   <div id="behind"><i></i><i></i><i></i><i></i><b hidden>うしろ!!</b></div>
   <div id="clash" hidden><b>連打で押し返せ!!</b><div><i></i></div></div>
-  <div id="en" class="gauge"><span>ビーム</span><div><i id="ebar"></i></div><b id="spare" aria-label="予備の電池"></b></div>
+  <div id="en" class="gauge"><span>ビーム</span><div><i id="ebar"></i></div><b id="spare" aria-label="予備の電池"></b><span id="un">必殺</span><div class="u"><i id="ubar"></i></div></div>
   <div id="cell" class="mark" hidden><b></b></div>
   <div id="foe" class="mark" hidden><b></b></div>
   <div id="wolf" class="mark" hidden><b></b></div>
@@ -271,6 +275,7 @@
   <button class="beam" id="beam" data-b="beam">ビーム</button>
   <button class="hit" id="hit" data-b="hit" hidden>急降下</button>
   <button class="saber" id="saber" data-b="saber">セーバー</button>
+  <button class="ult" id="ult" data-b="ult" hidden>必殺</button>
   <button class="ride" id="ride" data-b="ride" hidden>降りる</button>
   <button class="dash" data-b="dash">ダッシュ</button>
   <button class="jump" data-b="jump">ジャンプ</button>
@@ -312,6 +317,7 @@
     <dt>セーバー</dt><dd>ライトセーバーを振る。近くの敵を斬り、飛んでくる弾ははね返し、爆弾は斬り落とす。エネルギーは減らない。空中で振ると回転斬り、ダッシュ中は突進斬り、続けて3回振ると衝撃波が飛ぶ</dd>
     <dt>急降下</dt><dd>空中でボタンが出る。着地で衝撃波</dd>
     <dt>メテオ踏みつけ</dt><dd>50m より高い所から落ちて着地すると、まわりの敵ごと吹き飛ばす。着地せずに倒し続けると空中コンボ</dd>
+    <dt>必殺</dt><dd>敵を倒すか、ボスに攻撃を当てるとゲージがたまる。満タンで出るボタンを押すと、あたり一帯の敵を吹き飛ばす</dd>
     <dt>押し合い</dt><dd>大魔王の極太ビームを溜めビームで受け止めると押し合いになる。ビームを連打して押し返す</dd>
     <dt>トランポリン</dt><dd>床がどこでも跳ねる。ジャンプを押したまま着地すると、どんどん高く跳ねる。離すと低くなる。敵も跳ねている。赤いマットは大きく跳ね、青いマットは止まれる。高い所には回復のお宝</dd>
     <dt>らせん階段</dt><dd>場所で選べる。空に浮かぶらせん階段を駆け下りて、狼から逃げる。前へ進むだけで階段に沿って走る。分かれ道は画面に出るので、手前で ← →（A・D）を一度押せば、そちらへ曲がる（押した向きは分かれ道までおぼえている）。階段の上では横へは動かないので、離れたい時はジャンプ。黄色い手すりのある分かれ道と橋は、跳ばない限り落ちない。狼は上からも下からも来る。挟まれたら、下の段やとなりの階段へ跳び移れ。階段の外に張り出した踊り場のドアに入れば次へ</dd>
@@ -331,6 +337,7 @@
     <dt>車・ビル・岩</dt><dd>車は撃つと爆発。ビルや岩の高い所を撃つと、瓦礫が下の敵に当たる。黄色い枠が狙い目</dd>
     <dt>C / ホイールクリック</dt><dd>ライトセーバーを振る。近くの敵を斬り、飛んでくる弾ははね返し、爆弾は斬り落とす。エネルギーは減らない。空中で振ると回転斬り、ダッシュ中は突進斬り、続けて3回振ると衝撃波が飛ぶ</dd>
     <dt>メテオ踏みつけ</dt><dd>50m より高い所から落ちて着地すると、まわりの敵ごと吹き飛ばす。着地せずに倒し続けると空中コンボ</dd>
+    <dt>X</dt><dd>必殺技。敵を倒すか、ボスに攻撃を当てるとゲージがたまる。満タンの時に、あたり一帯の敵を吹き飛ばす</dd>
     <dt>押し合い</dt><dd>大魔王の極太ビームを溜めビームで受け止めると押し合いになる。クリックか E を連打して押し返す</dd>
     <dt>トランポリン</dt><dd>床がどこでも跳ねる。スペースを押したまま着地すると、どんどん高く跳ねる。離すと低くなる。敵も跳ねている。赤いマットは大きく跳ね、青いマットは止まれる。高い所には回復のお宝</dd>
     <dt>右クリック / F</dt><dd>空中で急降下。着地で衝撃波</dd>
@@ -353,10 +360,10 @@
 <script src="js/ride.js?v=cb47e663"></script>
 <script src="js/view.js?v=494719da"></script>
 <script src="js/player.js?v=75c9c042"></script>
-<script src="js/enemies.js?v=da220eb7"></script>
+<script src="js/enemies.js?v=d4d6e633"></script>
 <script src="js/attacks.js?v=e5d5d759"></script>
-<script src="js/boss.js?v=241d5ece"></script>
-<script src="js/demon.js?v=e56185f6"></script>
+<script src="js/boss.js?v=e3b81992"></script>
+<script src="js/demon.js?v=76151f88"></script>
 <script src="js/cyborg.js?v=2274dc75"></script>
 <script src="js/looks.js?v=a7f43ddb"></script>
 <script src="js/river.js?v=184b0012"></script>
@@ -372,8 +379,10 @@
 <script src="js/saber.js?v=05a476e1"></script>
 <script src="js/wreck.js?v=e0504945"></script>
 <script src="js/audio.js?v=d61322fc"></script>
-<script src="js/render.js?v=4883e098"></script>
-<script src="js/touch.js?v=de107e94"></script>
-<script src="js/main.js?v=8e9a30ae"></script>
+<script src="js/mood.js?v=47eae0fd"></script>
+<script src="js/ultimate.js?v=796ce7f8"></script>
+<script src="js/render.js?v=af2a7b75"></script>
+<script src="js/touch.js?v=19812ba7"></script>
+<script src="js/main.js?v=ed2744ee"></script>
 </body>
 </html>
