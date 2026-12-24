@@ -9,7 +9,9 @@ layout(location=5) in vec2 iM; layout(location=6) in vec4 iQ;
 uniform mat4 uVP;
 out vec3 vL; out vec3 vW; out vec3 vNW; flat out vec3 vN; flat out vec3 vH; flat out vec3 vC; flat out vec2 vM;
 vec3 rot(vec4 q, vec3 v){ vec3 t = 2.0*cross(q.xyz,v); return v + q.w*t + cross(q.xyz,t); }
-void main(){ vL = aP*iH; vH = iH; vC = iC; vM = iM; vN = aN; vNW = rot(iQ,normalize(aN/max(iH,vec3(1e-4)))); vW = iP + rot(iQ,vL); gl_Position = uVP*vec4(vW,1.0); }`;
+void main(){ vL = aP*iH; vH = iH; vC = iC; vM = iM; vN = aN; vec3 nl = normalize(aN/max(iH,vec3(1e-4)));
+  if(iM.x>10.5){ float y = sign(aP.y)*max(iH.y-iH.x,0.0)+aP.y*iH.x, w = mix(1.0,iM.y,clamp(y/iH.y*0.5+0.5,0.0,1.0)); vL = vec3(aP.x*iH.x*w, y, aP.z*iH.z*w); nl = normalize(vec3(aN.x/iH.x, aN.y/iH.x, aN.z/iH.z)); }      // 11：先へ細くなる、継ぎ目のない棒（手足）
+  vNW = rot(iQ,nl); vW = iP + rot(iQ,vL); gl_Position = uVP*vec4(vW,1.0); }`;
 
 const FS = `#version 300 es
 precision highp float; precision highp sampler2D;
@@ -128,9 +130,11 @@ void main(){
 
   // なめらかな丸い体：ふちを主線にする
   if(mat==9) ink = 1.0-smoothstep(0.22,0.34,dot(N,-dir));
+  if(mat==11) mat = 10;                                    // 布、肌、髪。主線の代わりに、ふちを同じ色で少し暗くする
+  if(mat==10) col *= 1.0-0.42*(1.0-smoothstep(0.12,0.42,dot(N,-dir)));
 
   // 主線
-  if(mat!=2 && mat!=5 && mat!=7 && mat!=9){
+  if(mat!=2 && mat!=5 && mat!=7 && mat!=9 && mat!=10){
     vec2 ed = hs-abs(uv); float e = min(ed.x,ed.y), w = min(max(0.045,1.1*fw), 0.4*min(hs.x,hs.y));
     ink = max(ink, 1.0-smoothstep(w,w+fw,e));
   }
@@ -141,7 +145,8 @@ void main(){
   vec3 shade = col*uShade;
   float dots = length(fract(mat2(0.707,-0.707,0.707,0.707)*uv/0.42)-0.5);
   float tone = (1.0-smoothstep(0.26,0.26+fw*3.0,dots))*(1.0-smoothstep(0.04,0.14,fw));
-  if(mat!=9) shade *= 1.0-0.16*tone;
+  if(mat!=9 && mat!=10) shade *= 1.0-0.16*tone;
+  if(mat==10){ lit = smoothstep(-0.10,0.40,ndl)*shadow(N); shade = mix(shade, col*uLit, 0.62); }      // やわらかい陰
   col = mix(shade, col*(mat==5?vec3(1.0):uLit)*(N.y>0.5?1.04:0.97), lit);
   if(mat==9){                                              // ツルツルの照り返し
     vec3 rf = reflect(dir,N); float up = smoothstep(0.62,0.68,dot(rf,normalize(vec3(uSun.x*0.4,0.9,uSun.z*0.4)-dir*0.7)));
@@ -149,7 +154,7 @@ void main(){
   }
   col = max(col, glow);
 
-  if(N.y>0.5 && mat!=5 && mat!=9){
+  if(N.y>0.5 && mat!=5 && mat!=9 && mat!=10){
     for(int i=0;i<8;i++){                                    // 着地のひび割れ
       vec2 d = vW.xz-uHit[i].xz; float l = length(d), R = uHit[i].w;
       if(R<=0.0 || l>R || abs(vW.y-uHit[i].y)>0.3) continue;
@@ -345,7 +350,7 @@ const Render = {
 
   begin() { this.count = this.balls = 0; },
   // 丸い形（材質 9 はツルツル、5 は光る）。使い方は push と同じ
-  ball(x, y, z, a, b, c, col, mat, q) { if (this.balls < 200) this.rounds.set([x, y, z, a, b, c, col[0], col[1], col[2], mat, 0.5, ...q], this.balls++ * STRIDE); },
+  ball(x, y, z, a, b, c, col, mat, q, taper = 0.5) { if (this.balls < 200) this.rounds.set([x, y, z, a, b, c, col[0], col[1], col[2], mat, taper, ...q], this.balls++ * STRIDE); },
   push(x, y, z, hx, hy, hz, c, mat, q) {
     if (this.count >= 3000) return;
     const d = this.dyn; let i = this.count++ * STRIDE;
