@@ -110,6 +110,11 @@ const Sound = {
   shot(p) { this.tone(0.2 * p, 900, 250, 0.18, 'square'); },
   clank() { this.tone(0.2, 1500, 700, 0.12, 'triangle'); this.burst(0.4, 3000, 900, 0.08); },
   beat() { this.tone(0.5, 70, 45, 0.12); setTimeout(() => this.tone(0.35, 62, 40, 0.14), 170); },
+  // ボスが倒れる時。低いうなりが、崩れる地響きに変わる。over（自分がやられた時のメロディー）とは別の音にする
+  fell() {
+    this.tone(0.5, 125, 30, 1.7, 'sawtooth'); this.tone(0.35, 88, 24, 1.9, 'sawtooth'); this.burst(0.7, 1100, 70, 1.7, 'lowpass');
+    [0.35, 0.75, 1.15].forEach((at, i) => setTimeout(() => this.burst(0.45 + i * 0.12, 700, 60, 0.5, 'lowpass'), at * 1000));
+  },
   over() { this.notes([[392, 0], [370, 0.22], [349, 0.44], [262, 0.7]], 0.14, 0.4, 'triangle'); },
   lock() { this.tone(0.05, 1200, 1500, 0.07, 'square'); },
   beam(c, len) {

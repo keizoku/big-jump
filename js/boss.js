@@ -71,7 +71,7 @@ const Boss = {
     if (e.hp <= 0 && e.demon && (e.form || 1) < 3) { Demon.next(e); return true; }      // 大魔王は変身する
     if (e.hp <= 0) {
       Sound.screech(e.slim ? 1 : 0); e.state = 'dying'; e.t = 0; e.boomT = 0; e.mark = null; this.laser = null; Attacks.list = []; Attacks.waves = [];
-      Sound.over(); Game.stop = 0.15; Game.slowT = 1.2;      // 最期はスローモーション
+      Sound.fell(); Game.stop = 0.15; Game.slowT = 1.2;      // 最期はスローモーション
     } else if (!e.rage && this.angry(e) && e.state !== 'leap') { e.rage = true; this.to(e, 'roar'); this.laser = null; e.mark = null; Sound.roar(); Game.sfx('グオオオッ!!', 1.8); }
     return true;
   },

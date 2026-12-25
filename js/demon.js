@@ -66,7 +66,7 @@ const Demon = {
     e.hp = 1; e.enter = true; e.rage = false; e.mark = null; e.big = null; Boss.laser = null; this.clash = null;
     Attacks.list = []; Attacks.waves = []; Shots.list = Shots.list.filter((s) => s.mine);
     Boss.to(e, 'transform'); Sound.roar(); Game.stop = 0.2; Game.slowT = 0.8; Game.addShake(0.8);
-    if (e.form3) { Game.sfx('許さん…許さんぞ!!', 2.4); Sound.over(); }
+    if (e.form3) { Game.sfx('許さん…許さんぞ!!', 2.4); }
     else { Game.sfx('…フフフ。よくぞここまで', 1.8); Level.tell('form2', '<b>大魔王が変身する！</b>体力が元に戻った。ビルのような巨体だ。動きは重いが、技の届く範囲が広い'); }
   },
   hands(e) { const S = this.S(e), r = Q.rot(Q.yaw(e.yaw), [0, 7.2 * S, -4.6 * S]); return [e.p[0] + r[0], e.p[1] + r[1], e.p[2] + r[2]]; },
