@@ -2,6 +2,8 @@
 
 ## [▶ ここをクリックして遊ぶ](https://keizoku.github.io/big-jump/)
 
+**English:** [▶ Play in English](https://keizoku.github.io/big-jump/?lang=en) — a free comic-style 3D action game for your browser, on computer or phone. Make huge jumps across a city, a forest and a canyon, blast robots and dinosaurs with charged beams, and take on the Demon King. No install, no sign-up. Switch languages with the button at the top of the menu.
+
 [![ゲーム画面。クリックすると遊べます](docs/screenshot.jpg)](https://keizoku.github.io/big-jump/)
 
 漫画みたいな大ジャンプで街を飛び回り、ビームでロボや恐竜を吹っ飛ばす一人称アクションゲームです。
