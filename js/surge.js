@@ -1,5 +1,5 @@
 'use strict';
-// 倍力拳。短い間だけ、自分の力を何倍にもする。レベルが上がるほど倍率が大きくなる
+// 集中。短い間だけ、自分の力を何倍にもする。レベルが上がるほど倍率が大きくなる
 //   1回めのボタンで赤い炎をまとう。もう一度押すたびに、敵の目の前へ一瞬で動いて一撃を入れる。3発めは大爆発
 //   体力がどんどん減り、使い終わると息切れする。体力が少なくなると、自分から止まる（これでやられることはない）
 const SURGE = {
@@ -35,7 +35,7 @@ const Surge = {
     if (Ride.kind) { Sound.empty(); Game.sfx('乗り物の上では使えない', 1); return; }
     if (Demon.clash || Ult.t >= 0) return;
     this.t = 0; this.hits = 0; this.wait = 0; this.pay(SURGE.start); Game.hpMove(-SURGE.start); Game.inv = Math.max(Game.inv, SURGE.charge + 0.3);
-    Sound.tone(0.35, 70, 520, SURGE.charge, 'sawtooth'); Sound.whoosh(1); Game.sfx('倍力拳…!!', 1.6);
+    Sound.tone(0.35, 70, 520, SURGE.charge, 'sawtooth'); Sound.whoosh(1); Game.sfx('集中…!!', 1.6);
   },
   pay(n) { Game.hp = Math.max(SURGE.floor, Game.hp - n); },
   stop(why) {
@@ -83,7 +83,7 @@ const Surge = {
     this.pay(SURGE.drain * dt); if (Math.random() < dt * 14) Game.dust(Game.feet(), 1, 4, FLAME2); if ((this.hum = (this.hum || 0) - dt) < 0) { this.hum = 0.22; Sound.burst(0.10, 500, 160, 0.26, 'lowpass'); }
     if (Game.hp <= SURGE.floor + 0.01) this.stop('体がもたない…!'); else if (this.t > SURGE.charge + SURGE.time) this.stop();
   },
-  news() { const x = this.level()[1]; Level.tell('surge', Touch.on ? `<b>倍力拳を覚えた！</b>「倍力」で力が${x}倍。もう一度押すと、敵の前へ一瞬で動いて一撃` : `<b>倍力拳を覚えた！</b>Z で力が${x}倍。もう一度 Z で、敵の前へ一瞬で動いて一撃`); },
+  news() { const x = this.level()[1]; Level.tell('surge', Touch.on ? `<b>集中を覚えた！</b>「集中」で力が${x}倍。もう一度押すと、敵の前へ一瞬で動いて一撃` : `<b>集中を覚えた！</b>Z で力が${x}倍。もう一度 Z で、敵の前へ一瞬で動いて一撃`); },
 
   // ---- 絵 ----
   draw(t) {
@@ -98,6 +98,6 @@ const Surge = {
   },
   hud() {
     const L = this.level(), b = $('surge'), s = !L || Course.on() ? '' : this.on ? 'on' : this.rest > 0 || Game.hp < SURGE.need ? 'rest' : 'ok', left = Math.ceil(Math.max(0, this.rest)), key = s + (L ? L[1] : '') + (s === 'rest' ? left : ''); $('heat').style.opacity = this.on ? (0.55 + 0.25 * Math.sin(Game.time * 11)) * (this.lit ? 1 : this.t / SURGE.charge) : 0;
-    if (key === this.key) return; this.key = key; b.hidden = !s; b.className = 'surge ' + s; b.textContent = s === 'on' ? '突撃' : '倍力'; $('sk').hidden = !s; $('sk').className = s; $('sk').innerHTML = `倍力拳 ×${L ? L[1] : ''} <kbd>${s === 'rest' && left ? left : 'Z'}</kbd>`;
+    if (key === this.key) return; this.key = key; b.hidden = !s; b.className = 'surge ' + s; b.textContent = s === 'on' ? '突撃' : '集中'; $('sk').hidden = !s; $('sk').className = s; $('sk').innerHTML = `集中 ×${L ? L[1] : ''} <kbd>${s === 'rest' && left ? left : 'Z'}</kbd>`;
   },
 };
