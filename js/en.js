@@ -360,4 +360,22 @@ WebGL2 を使えません => WebGL2 is not available
 はあああっ…!! => HAAAAAA...!!
 バースト!! => BURST!!
 ガラガラッ!! => RUMBLE CRASH!!
+倍力 => Surge
+突撃 => Strike
+レベル3から使える。短い間だけ力が何倍にもなり、もう一度押すたびに、敵の前へ一瞬で動いて一撃を入れる。3発めは大爆発。レベル3で4倍、6で5倍、10で10倍、15で20倍。体力がどんどん減り、使い終わると息切れする => Unlocked at level 3. For a few seconds your power multiplies, and every extra press flashes you right in front of an enemy for a huge blow. Every third blow is a massive explosion. ×4 at level 3, ×5 at 6, ×10 at 10, ×20 at 15. It burns your health fast and leaves you out of breath
+倍力拳。レベル3から使える。短い間だけ力が何倍にもなり、もう一度押すたびに、敵の前へ一瞬で動いて一撃を入れる。3発めは大爆発。レベル3で4倍、6で5倍、10で10倍、15で20倍。体力がどんどん減り、使い終わると息切れする => Power Surge. Unlocked at level 3. For a few seconds your power multiplies, and every extra press flashes you right in front of an enemy for a huge blow. Every third blow is a massive explosion. ×4 at level 3, ×5 at 6, ×10 at 10, ×20 at 15. It burns your health fast and leaves you out of breath
+倍力拳 ×{} <kbd>{}</kbd> => Power Surge ×$1 <kbd>$2</kbd>
+倍力拳…!! => SURGE…!!
+{}倍だあああっ!! => TIMES $1!!
+ハァ…ハァ… => Huff… huff…
+体がもたない…! => I can't hold it…!
+まだ力が戻らない => Still recovering
+体力が足りない! => Not enough health!
+乗り物の上では使えない => Not while riding
+敵が遠い! => Too far!
+シュンッ => ZIP
+ドゴォッ!! => KRAK!!
+ズガァン!! => SLAM!!
+<b>倍力拳を覚えた！</b>「倍力」で力が{}倍。もう一度押すと、敵の前へ一瞬で動いて一撃 => <b>You learned Power Surge!</b>“Surge” = ×$1 power. Tap again to flash in and strike
+<b>倍力拳を覚えた！</b>Z で力が{}倍。もう一度 Z で、敵の前へ一瞬で動いて一撃 => <b>You learned Power Surge!</b>Z = ×$1 power. Press Z again to flash in and strike
 `);

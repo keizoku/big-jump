@@ -13,7 +13,7 @@ const Hero = {
 
   draw(p, t) {
     const P = Player, k = VIEW.body, H = HERO, q = Q.yaw(View.face), run = clamp(Math.hypot(P.v[0], P.v[2]) / 9, 0, 1), air = !P.grounded, kind = Ride.kind, bike = kind === 'bike' || kind === 'rhino', board = kind === 'board';
-    if (Game.inv > 0 && !Game.dead && Math.sin(t * 40) > 0.3) return;             // 攻撃を受けた直後は点滅
+    if (Game.inv > 0 && !Game.dead && !Surge.on && Math.sin(t * 40) > 0.3) return;             // 攻撃を受けた直後は点滅
     const fly = View.spread(), dash = P.dashT > 0 && !kind, lean = Game.dead ? 1.5 : fly > 0 ? lerp(run * 0.22, 1.3, fly) : dash ? 1.1 : P.slamming ? 0 : run * (kind ? 0.32 : 0.24), lq = [-Math.sin(lean / 2), 0, 0, Math.cos(lean / 2)], qq = Q.mul(q, lq);
     const ph = Game.bob * 1.3, stride = air || kind ? 0 : run, low = 0.12 + (board ? 0.13 : 0) + P.charge * 0.16 + (stride ? Math.abs(Math.sin(ph)) * 0.03 * run : 0);
     const base = [p[0], p[1] - P.hh + 0.9 * k - P.charge * 0.08 + (kind ? (Ride.stats().seat || Ride.stats().lift) + (kind === 'bike' ? 0.15 : 0.1) : 0) - River.sink - (kind === 'bike' ? 0.34 : kind === 'rhino' ? 0.2 : 0), p[2]];

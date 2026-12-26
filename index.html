@@ -135,6 +135,12 @@
   #touch .beam { right: calc(112px + env(safe-area-inset-right)); bottom: calc(108px + env(safe-area-inset-bottom)); }
   #touch .saber { right: calc(196px + env(safe-area-inset-right)); bottom: calc(112px + env(safe-area-inset-bottom)); font-size: 12px; background: rgb(214 255 222 / .85); }
   #touch .ult { width: 72px; height: 72px; font-size: 17px; right: calc(112px + env(safe-area-inset-right)); bottom: calc(190px + env(safe-area-inset-bottom)); background: var(--yellow); box-shadow: 0 0 0 4px #fff, 0 0 18px 6px var(--yellow); }
+  #touch .surge { width: 72px; height: 72px; font-size: 16px; color: #fff; background: #d8301c; right: calc(196px + env(safe-area-inset-right)); bottom: calc(194px + env(safe-area-inset-bottom)); }
+  #touch .surge.on { background: var(--yellow); color: var(--ink); box-shadow: 0 0 0 4px #fff, 0 0 20px 8px #ff4a1c; }
+  #touch .surge.rest { opacity: .38; }
+  #heat { position: absolute; inset: 0; opacity: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 52%, rgb(255 96 20 / .42) 80%, rgb(230 24 0 / .8)); }
+  #sk { margin-left: 12px; } #sk kbd { font: inherit; padding: 0 6px; margin-left: 3px; background: #d8301c; color: #fff; border: 2px solid var(--ink); }
+  #sk.on kbd { background: var(--yellow); color: var(--ink); } #sk.rest { opacity: .5; } .touch #sk { display: none; }
   #touch #eye { width: 62px; height: 40px; border-radius: 0; font-size: 13px; right: calc(14px + env(safe-area-inset-right)); top: calc(66px + env(safe-area-inset-top)); touch-action: manipulation; }
   #touch #pause { width: 46px; height: 46px; border-radius: 0; font-size: 15px; letter-spacing: 2px; text-indent: 2px; right: calc(14px + env(safe-area-inset-right)); top: calc(12px + env(safe-area-inset-top)); touch-action: manipulation; }
   #stick { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
@@ -157,9 +163,9 @@
   .touch #delta { font-size: 36px; }
   .touch #guide { top: calc(106px + env(safe-area-inset-top)); font-size: 14px; padding: 8px 14px; }
   .touch #pips { right: calc(74px + env(safe-area-inset-right)); top: calc(26px + env(safe-area-inset-top)); bottom: auto; font-size: 0; }
-  @media (min-width: 561px) { #touch .ult { right: calc(280px + env(safe-area-inset-right)); bottom: calc(96px + env(safe-area-inset-bottom)); } }      /* 横持ちでは、説明の文と重ならない所へ */
+  @media (min-width: 561px) { #touch .surge { right: calc(290px + env(safe-area-inset-right)); bottom: calc(12px + env(safe-area-inset-bottom)); } #touch .ult { right: calc(280px + env(safe-area-inset-right)); bottom: calc(96px + env(safe-area-inset-bottom)); } }      /* 横持ちでは、説明の文と重ならない所へ */
   @media (max-width: 560px) {            /* 縦持ち：2段に分けて重ならせない */
-    #touch #eye { top: auto; bottom: calc(228px + env(safe-area-inset-bottom)); }
+    #touch #eye { top: auto; bottom: calc(272px + env(safe-area-inset-bottom)); }
     .touch #pips { right: auto; left: calc(18px + env(safe-area-inset-left)); top: calc(50px + env(safe-area-inset-top)); }
     .touch #read .sub { display: none; }
     .touch #life { top: calc(70px + env(safe-area-inset-top)); flex-wrap: wrap; }
@@ -208,7 +214,7 @@
   #views button, #places button { font: inherit; font-size: 15px; font-weight: 800; padding: 9px 6px; color: var(--ink); background: none; border: 2px solid var(--ink); cursor: pointer; touch-action: manipulation; }
   #places button { font-size: 14px; padding: 9px 0; white-space: nowrap; }
   #places .sky { grid-column: 1 / -1; } #places .sky span { display: inline; font-size: 12px; font-weight: 600; margin-left: 10px; }
-  .course #en, .course #bar, .course #beam, .course #saber, .course #ult { display: none; }      /* 空のコースは触られたら終わりなので HP はなく、戦う道具もない */
+  .course #en, .course #bar, .course #beam, .course #saber, .course #ult, .course #surge, .course #sk { display: none; }      /* 空のコースは触られたら終わりなので HP はなく、戦う道具もない */
   @media (max-width: 400px) { #places button { font-size: 12px; } }
   #views button span { display: block; font-size: 12px; font-weight: 600; }
   #views button:hover, #places button:hover { box-shadow: inset 0 0 0 2px var(--ink); }
@@ -257,6 +263,7 @@
   <div id="lock" hidden><i></i></div>
   <div id="tunnel"></div>
   <div id="rush"></div>
+  <div id="heat"></div>
   <div id="wipe"></div>
   <div id="dread"></div>
   <div id="danger" hidden></div>
@@ -277,7 +284,7 @@
   <div id="boss" class="gauge" hidden><span id="bname">巨大ロボ</span><div><i id="blag"></i><i id="bhp"></i></div></div>
   <div id="delta" hidden></div>
   <div id="read"><span>高さ<b id="alt">0</b>m</span><span>速さ<b id="spd">0</b>km/h</span><span class="sub">最高<b id="best">0</b>m</span><span>撃破<b id="kills">0</b></span></div>
-  <div id="pips">空中ジャンプ <i id="dj"></i>ダッシュ <i id="d1"></i><i id="d2"></i></div>
+  <div id="pips">空中ジャンプ <i id="dj"></i>ダッシュ <i id="d1"></i><i id="d2"></i><span id="sk" hidden></span></div>
 </div>
 <div id="touch">
   <div id="stick" hidden><i></i></div>
@@ -285,6 +292,7 @@
   <button class="hit" id="hit" data-b="hit" hidden>急降下</button>
   <button class="saber" id="saber" data-b="saber">セーバー</button>
   <button class="ult" id="ult" data-b="ult" hidden>必殺</button>
+  <button class="surge" id="surge" data-b="surge" hidden>倍力</button>
   <button class="ride" id="ride" data-b="ride" hidden>降りる</button>
   <button class="dash" data-b="dash">ダッシュ</button>
   <button class="jump" data-b="jump">ジャンプ</button>
@@ -328,6 +336,7 @@
     <dt>急降下</dt><dd>空中でボタンが出る。着地で衝撃波</dd>
     <dt>メテオ踏みつけ</dt><dd>50m より高い所から落ちて着地すると、まわりの敵ごと吹き飛ばす。着地せずに倒し続けると空中コンボ</dd>
     <dt>必殺</dt><dd>敵を倒すか、ボスに攻撃を当てるとゲージがたまる。満タンで出るボタンを押すと、あたり一帯の敵を吹き飛ばす</dd>
+    <dt>倍力</dt><dd>レベル3から使える。短い間だけ力が何倍にもなり、もう一度押すたびに、敵の前へ一瞬で動いて一撃を入れる。3発めは大爆発。レベル3で4倍、6で5倍、10で10倍、15で20倍。体力がどんどん減り、使い終わると息切れする</dd>
     <dt>押し合い</dt><dd>大魔王の極太ビームを溜めビームで受け止めると押し合いになる。ビームを連打して押し返す</dd>
     <dt>らせん階段</dt><dd>場所で選べる。空に浮かぶらせん階段を駆け下りて、狼から逃げる。前へ進むだけで階段に沿って走る。分かれ道は画面に出るので、手前で ← →（A・D）を一度押せば、そちらへ曲がる（押した向きは分かれ道までおぼえている）。階段の上では横へは動かないので、離れたい時はジャンプ。黄色い手すりのある分かれ道と橋は、跳ばない限り落ちない。狼は上からも下からも来る。挟まれたら、下の段やとなりの階段へ跳び移れ。階段の外に張り出した踊り場のドアに入れば次へ</dd>
     <dt>空のコース</dt><dd>ボス戦の次に来る。場所でも選べる。空に浮かぶ丸太を跳び降りながら敵から逃げ、光の柱が立つドアのどれかに入れば次へ。敵に触られたら終わり。どこへ落ちても白い床が受け止める。空中のコインや大穴の輪で得点。太い光の柱の金のドアは2レベル進む。白っぽい丸太は乗ると崩れる。「今日の空」はその日みんな同じコース。戦う道具はなく、逃げるだけ。矢印がいちばん近いドアを指す</dd>
@@ -347,6 +356,7 @@
     <dt>C / ホイールクリック</dt><dd>ライトセーバーを振る。近くの敵を斬り、飛んでくる弾ははね返し、爆弾は斬り落とす。エネルギーは減らない。空中で振ると回転斬り、ダッシュ中は突進斬り、続けて3回振ると衝撃波が飛ぶ</dd>
     <dt>メテオ踏みつけ</dt><dd>50m より高い所から落ちて着地すると、まわりの敵ごと吹き飛ばす。着地せずに倒し続けると空中コンボ</dd>
     <dt>X</dt><dd>必殺技。敵を倒すか、ボスに攻撃を当てるとゲージがたまる。満タンの時に、あたり一帯の敵を吹き飛ばす</dd>
+    <dt>Z</dt><dd>倍力拳。レベル3から使える。短い間だけ力が何倍にもなり、もう一度押すたびに、敵の前へ一瞬で動いて一撃を入れる。3発めは大爆発。レベル3で4倍、6で5倍、10で10倍、15で20倍。体力がどんどん減り、使い終わると息切れする</dd>
     <dt>押し合い</dt><dd>大魔王の極太ビームを溜めビームで受け止めると押し合いになる。クリックか E を連打して押し返す</dd>
     <dt>右クリック / F</dt><dd>空中で急降下。着地で衝撃波</dd>
     <dt>敵</dt><dd>急降下、踏みつけ、ダッシュの体当たりでも倒せる。赤い輪は攻撃が落ちてくる印。救急箱は撃つか近づくと回復</dd>
@@ -362,7 +372,7 @@
   <label class="opt"><input id="fx" type="checkbox">擬音と迫力の演出を出す</label>
 </div></div>
 <script src="js/lang.js?v=854f0162"></script>
-<script src="js/en.js?v=b5cc61fa"></script>
+<script src="js/en.js?v=bf754697"></script>
 <script>LANG.page();</script>
 <script src="js/math.js?v=f2252527"></script>
 <script src="js/world.js?v=44ea0254"></script>
@@ -370,8 +380,8 @@
 <script src="js/physics.js?v=22f94167"></script>
 <script src="js/ride.js?v=00a95cbf"></script>
 <script src="js/view.js?v=19e777dc"></script>
-<script src="js/hero.js?v=fd7d338b"></script>
-<script src="js/player.js?v=7ec1cfd4"></script>
+<script src="js/hero.js?v=f228531c"></script>
+<script src="js/player.js?v=dcbd5577"></script>
 <script src="js/enemies.js?v=d36fbd9e"></script>
 <script src="js/attacks.js?v=e5d5d759"></script>
 <script src="js/boss.js?v=12538b40"></script>
@@ -394,8 +404,9 @@
 <script src="js/audio.js?v=a2da18c1"></script>
 <script src="js/mood.js?v=47eae0fd"></script>
 <script src="js/ultimate.js?v=796ce7f8"></script>
+<script src="js/surge.js?v=29f427e5"></script>
 <script src="js/render.js?v=812e48e2"></script>
-<script src="js/touch.js?v=19812ba7"></script>
-<script src="js/main.js?v=e19b52d8"></script>
+<script src="js/touch.js?v=184e16e1"></script>
+<script src="js/main.js?v=83f6366c"></script>
 </body>
 </html>

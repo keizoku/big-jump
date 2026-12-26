@@ -184,7 +184,7 @@ const Player = {
       for (let i = 0; i < 3; i++) v[i] = this.dashDir[i] * TUNE.slam;
     } else if (this.grounded && Ride.kind) Ride.drive(dt, w, moving, input);
     else if (this.grounded) {
-      const top = (input.sprint ? TUNE.sprint : TUNE.walk) * (this.charging ? 0.75 : 1);
+      const top = (input.sprint ? TUNE.sprint : TUNE.walk) * (this.charging ? 0.75 : 1) * Surge.pace();
       const dx = w[0] * top - v[0], dz = w[2] * top - v[2], d = Math.hypot(dx, dz);
       const fast = Math.hypot(v[0], v[2]) > top + 1, rate = (moving ? (fast ? 45 : 95) : 60) * dt;
       const k = d > rate ? rate / d : 1;

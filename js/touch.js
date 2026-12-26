@@ -38,6 +38,7 @@ const Touch = {
     if (kind === 'hit') input.hitPressed = true;
     if (kind === 'saber') input.saberPressed = true;
     if (kind === 'ult') Ult.use();
+    if (kind === 'surge') Surge.press();
     if (kind === 'beam') { this.beam = true; input.beamPressed = true; }
     if (kind === 'stick') { const s = $('stick'); s.hidden = false; this.stick(e.clientX, e.clientY, 0, 0); }
   },
