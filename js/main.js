@@ -420,7 +420,7 @@ function menuText() {
   $('result').hidden = !over;
   $('result').textContent = `Level ${n} ・ 撃破 ${Enemies.kills}体 ・ これまでの最高 Level ${Math.max(n, +store.get('bestLevel', 0))}`;
   $('go').textContent = over ? (Boss.e && Boss.e.form > 1 ? `大魔王の${Boss.e.form > 2 ? '最終形態' : '真の姿'}からもう一度` : `Level ${n} からもう一度`) : everPlayed ? 'つづける' : 'はじめる';
-  const top = clamp(Math.max(n, +store.get('bestLevel', 0)), 10, 50);   // 10 までは最初から選べる。その先は進んだ所まで
+  const top = clamp(Math.max(n, +store.get('bestLevel', 0)), 10, 999);   // 10 までは最初から選べる。その先は進んだ所まで
   $('levels').replaceChildren(...Array.from({ length: top }, (_, k) => {
     const i = k + 1;
     const b = document.createElement('button');
