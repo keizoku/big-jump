@@ -378,4 +378,22 @@ WebGL2 を使えません => WebGL2 is not available
 ズガァン!! => SLAM!!
 <b>集中を覚えた！</b>「集中」で力が{}倍。もう一度押すと、敵の前へ一瞬で動いて一撃 => <b>You learned Focus!</b>“Focus” = ×$1 power. Tap again to flash in and strike
 <b>集中を覚えた！</b>Z で力が{}倍。もう一度 Z で、敵の前へ一瞬で動いて一撃 => <b>You learned Focus!</b>Z = ×$1 power. Press Z again to flash in and strike
+街と夜の街のまわりは崖。青い旗の飛び込み台から海へ飛び込める。見ている方へ泳ぎ、「ジャンプ」を押し続けると浮き上がる。「もぐる」で一気に深く、「ダッシュ」で体当たり。水面で「ジャンプ」を長押しすると、陸まで跳び上がれる => The City and the Night City stand on cliffs. Dive into the sea from the platforms with blue flags. You swim where you look; hold “Jump” to rise. “Dive” plunges you deeper and “Dash” rams. At the surface, hold “Jump” to charge a leap back up to land
+街と夜の街のまわりは崖。青い旗の飛び込み台から海へ飛び込める。見ている方へ泳ぎ、スペースを押し続けると浮き上がる。右クリックか F で一気に深く、Shift で体当たり。水面でスペースを長押しすると、陸まで跳び上がれる => The City and the Night City stand on cliffs. Dive into the sea from the platforms with blue flags. You swim where you look; hold Space to rise. Right-click or F plunges you deeper, Shift rams. At the surface, hold Space to charge a leap back up to land
+海 => Sea
+もぐる => Dive
+ドッボォォン!! => KER-SPLOOSH!!
+ザッバァン!! => SPLOOSH!!
+ゴォォォ…!! => GRROOOO…!!
+プシャアァァッ!! => PSSSHHHH!!
+<b>沖の潮</b>これより先へは行けない => <b>Strong tide</b>You can’t swim any farther out
+<b>ボスが待っている！</b>潮に押し戻された。海で戦えるのは、ボスのいないレベル => <b>The boss is waiting!</b>The tide threw you back. You can fight in the sea on levels without a boss
+<b>海の中</b>「もぐる」で深く、「ジャンプ」を押し続けると浮き上がる。水面でためて大ジャンプすれば陸へ戻れる => <b>Underwater</b>“Dive” goes deeper; hold “Jump” to rise. Charge a big jump at the surface to get back to land
+<b>海の中</b>見ている方へ泳ぐ。「ジャンプ」を押し続けると浮き上がる。水面でためて大ジャンプすれば陸へ戻れる => <b>Underwater</b>You swim where you look; hold “Jump” to rise. Charge a big jump at the surface to get back to land
+<b>海の中</b>F で深く、スペースを押し続けると浮き上がる。水面でためて大ジャンプすれば陸へ戻れる => <b>Underwater</b>F goes deeper; hold Space to rise. Charge a big jump at the surface to get back to land
+<b>海の中</b>見ている方へ泳ぐ。スペースを押し続けると浮き上がる。水面でためて大ジャンプすれば陸へ戻れる => <b>Underwater</b>You swim where you look; hold Space to rise. Charge a big jump at the surface to get back to land
+<b>町のはしは崖</b>青い旗の飛び込み台から海へ飛び込むと、サメやシャチ、クジラと戦える => <b>The city ends in a cliff</b>Dive off a platform with blue flags to fight sharks, orcas and whales
+<b>クジラ</b>口を開けたら吸いこまれる。ダッシュで逃げろ。吸った後は隙だらけで、2倍効く => <b>Whale</b>When it opens its mouth, it sucks you in. Dash away! Afterwards it is wide open and takes double damage
+<b>シャチ</b>水面の赤い輪から跳び上がってくる。横へよけろ => <b>Orca</b>It leaps out of the red ring on the water. Dodge sideways
+<b>潮吹き！</b>空へ吹き上げられた。このまま陸へ飛び移ってもいい => <b>Thar she blows!</b>You were shot into the sky. You can even glide back to land
 `);

@@ -59,7 +59,8 @@ const Player = {
       this.p[i] = d > 0 ? b[lo] - half - 0.001 : b[hi] + half + 0.001;
       hit = b;
     }
-    if (i === 1 && this.p[1] < this.hh) { this.p[1] = this.hh; hit = hit || { ground: true }; }
+    const low = i === 1 ? World.ground(this.p[0], this.p[2]) + this.hh : 0;
+    if (i === 1 && this.p[1] < low) { this.p[1] = low; hit = hit || { ground: true }; }
     return hit;
   },
 
@@ -136,6 +137,7 @@ const Player = {
       v[0] *= d; v[2] *= d; v[1] = v[1] * d - GRAVITY * dt;
       for (let i = 0; i < 3; i++) p[i] += v[i] * dt;
       path.push(p.slice());
+      if (Sea.over(p[0], p[2]) && p[1] - this.hh < SEA.level && v[1] < 0) return { path, end: [p[0], SEA.level, p[2]] };
       const hit = World.pointHit([p[0], p[1] - this.hh, p[2]]);
       if (hit) return { path, end: hit.n[1] > 0 ? [p[0], p[1] - this.hh + hit.d, p[2]] : null };
     }

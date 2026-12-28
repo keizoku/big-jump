@@ -17,14 +17,17 @@ const FS = `#version 300 es
 precision highp float; precision highp sampler2D;
 in vec3 vL; in vec3 vW; in vec3 vNW; flat in vec3 vN; flat in vec3 vH; flat in vec3 vC; flat in vec2 vM;
 uniform vec3 uEye, uSun; uniform mat4 uLVP; uniform sampler2D uSh; uniform float uTime, uIsland, uDot;
-uniform vec4 uMark, uAim, uCut, uRiver; uniform vec3 uLake, uH, uM, uLit, uShade; uniform float uFog, uOnly; uniform int uScene; uniform vec4 uHit[8]; uniform float uHitAge[8];
+uniform vec4 uMark, uAim, uCut, uRiver; uniform vec3 uLake, uH, uM, uLit, uShade; uniform float uFog, uOnly; uniform int uScene; uniform vec4 uSea; uniform vec4 uHit[8]; uniform float uHitAge[8];
 out vec4 o;
 const vec3 INK = vec3(0.09,0.11,0.21);
 float h1(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
 float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
   return mix(mix(h1(i),h1(i+vec2(1,0)),f.x), mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x), f.y); }
 vec3 horizon(vec3 d){ return mix(uH, uM, smoothstep(-0.02,0.30,d.y)); }
+// 水の中の色。上は明るく、下は暗い
+vec3 water(vec3 d){ vec3 c = mix(vec3(0.02,0.15,0.30), vec3(0.10,0.50,0.62), smoothstep(-0.75,0.55,d.y)); return uScene==3 ? c*vec3(0.55,0.58,0.80) : c; }
 float shadow(vec3 n){
+  if(vW.y<uSea.x-0.2 && vW.y>uSea.w-3.0) return 1.0;          // 水の中には、街の影を落とさない
   vec4 q = uLVP*vec4(vW+n*0.16,1.0); vec3 s = q.xyz*0.5+0.5;
   if(s.x<0.01||s.x>0.99||s.y<0.01||s.y>0.99||s.z>1.0) return 1.0;
   // 影の比較は自前で行う（GPU の比較機能は Safari の一部環境で効かない）。3x3 をなめらかに平均
@@ -40,7 +43,7 @@ void main(){
   vec2 hs = an.x>0.5 ? vH.zy : an.y>0.5 ? vH.xz : vH.xy;
   vec2 fw2 = fwidth(uv); float fw = max(max(fw2.x,fw2.y),1e-5);
   float dist = length(vW-uEye); vec3 dir = (vW-uEye)/dist;
-  if(uCut.w>0.0 && mat!=2 && (uOnly<0.5||mat==8) && vW.y>uCut.y+0.7){                // 鳥瞰：主人公の手前をさえぎる建物を、網点で透かす
+  if(uCut.w>0.0 && (mat!=2||(uSea.z>0.5&&vW.y>uSea.x+0.5)) && (uOnly<0.5||mat==8) && vW.y>uCut.y+0.7){                // 鳥瞰：主人公の手前をさえぎる建物を、網点で透かす
     vec3 a = uCut.xyz+vec3(0,1,0)-uEye; float L = length(a), t = dot(vW-uEye,a)/L, r = length(vW-uEye-a/L*t)/max(t,0.1);
     float k = smoothstep(uCut.w*1.12,uCut.w*0.88,r); if(mat==8) k = max(k*0.5,smoothstep(0.17,0.11,r));       // 巨大ティラノは、主人公のまわりだけ抜いて、ほかは半分透かす
     k *= smoothstep(L-0.5,L-2.0,t);
@@ -48,6 +51,10 @@ void main(){
     if(k>0.0 && length(fract(g)-0.5) > mix(0.75,-0.1,k)) discard;
   }
   vec3 col = vC, glow = vec3(0.0); float ink = 0.0;
+  bool deep = uSea.x>-900.0, face = deep && mat==2 && abs(vW.y-uSea.x)<0.3 && an.y>0.5;      // face：海の水面
+  if(face && uSea.z>0.5){                                    // 鳥瞰でもぐっている間は、水面を波の線だけにして中を見せる
+    float n = vn(vW.xz*0.11+vec2(uTime*0.25,uTime*0.1))+0.5*vn(vW.xz*0.27-vec2(uTime*0.3,0.0)); if(abs(n-0.78)>0.007+fw*0.02) discard;
+  }
 
   if(mat==1 && an.y<0.5){
     float fromTop = hs.y-uv.y;
@@ -68,6 +75,19 @@ void main(){
     vec3 acc = sty<0.25 ? vec3(0.93,0.29,0.18) : sty<0.5 ? vec3(0.10,0.56,0.58) : sty<0.75 ? vec3(0.98,0.77,0.20) : vec3(0.20,0.25,0.42);
     col = mix(col, acc, 1.0-smoothstep(1.3-fw,1.3+fw,fromTop));
     ink = max(ink, (1.0-smoothstep(0.03,0.03+fw,abs(fromTop-1.3)))*0.8);
+  } else if(deep && mat==2 && an.y<0.5){                      // 街をのせた崖
+    float y = vW.y+1.7*vn(vW.xz*0.10)+0.6*vn(vec2(uv.x*0.5,vW.y*0.4)), b = floor(y/3.1), f = abs(fract(y/3.1)-0.5), far = 1.0-smoothstep(0.3,1.2,fw);
+    col = mix(vec3(0.80,0.64,0.49), vec3(0.70,0.53,0.42), h1(vec2(b,5.0))); col = mix(col, vec3(0.34,0.46,0.44), smoothstep(uSea.x+2.5,uSea.x-1.0,vW.y+vn(vW.xz*0.5)*2.0));
+    ink = (1.0-smoothstep(0.012,0.012+fw/3.1,0.5-f))*0.6*far; float cr = abs(fract(uv.x*0.09+vn(vec2(uv.x*0.05,vW.y*0.25))*1.6)-0.5); ink = max(ink,(1.0-smoothstep(0.004,0.006+fw*0.1,cr))*0.5*far*step(0.45,h1(vec2(b,floor(uv.x*0.09)))));
+    if(vW.y>-1.3){ col = vec3(0.74,0.73,0.70); ink = max(ink, 1.0-smoothstep(0.05,0.05+fw,abs(vW.y+1.2))); }      // 道路のふち
+    float fo = vW.y-uSea.x-0.5-0.35*sin(uTime*1.3+uv.x*0.35); col = mix(col, vec3(0.97), (1.0-smoothstep(0.0,0.1+fw,abs(fo)-0.45))*step(uSea.x,vW.y));      // 波しぶき
+  } else if(face && vNW.y<0.0){                                // 水面を下から見たところ
+    vec2 q = vW.xz; float n = vn(q*0.16+vec2(uTime*0.4,uTime*0.2))+0.5*vn(q*0.42-vec2(uTime*0.5,0.0));
+    col = mix(vec3(0.12,0.52,0.66), vec3(0.46,0.88,0.92), smoothstep(0.62,0.80,dir.y)); col = mix(col, vec3(0.93,1.0,0.98), (1.0-smoothstep(0.03,0.06+fw*0.2,abs(n-0.78)))*(1.0-smoothstep(0.3,1.6,fw)));
+    if(uScene==3) col *= vec3(0.45,0.50,0.75); glow = col;
+  } else if(deep && mat==2 && vW.y<uSea.w+0.5){                // 海底の砂
+    vec2 q = vW.xz; float n = vn(q*0.05)+0.5*vn(q*0.2), w = abs(fract(q.y*0.30+vn(q*0.08)*3.5)-0.5), far = 1.0-smoothstep(0.15,0.8,fw);
+    col = mix(vec3(0.78,0.74,0.58), vec3(0.88,0.84,0.66), step(0.75,n)); col = mix(col, vec3(0.62,0.60,0.50), (1.0-smoothstep(0.02,0.03+fw*0.3,w))*far*0.7);
   } else if(mat==2){
     vec2 q = vW.xz; float edge = max(abs(q.x),abs(q.y));
     float bank = 99.0;                                     // 川岸・湖岸までの距離。マイナスなら水の中
@@ -173,6 +193,12 @@ void main(){
     if(uMark.w>1.5){ float r = 0.7+uMark.w*0.018; col = mix(col, vec3(0.95,0.25,0.15), max(ring(uMark,r,0.05+uMark.w*0.0025), ring(uMark,0.0,0.12+uMark.w*0.003))); }
     if(uAim.w>0.0) col = mix(col, vec3(1.0,0.82,0.15), max(ring(uAim,1.6+0.2*sin(uTime*12.0),0.22), ring(uAim,0.0,0.35)));
   }
+  if(uSea.y>0.5 && vW.y<uSea.x+0.4){                          // 水の中：深いほど青く、光のゆらぎが落ちる。遠くは水の色にとける
+    vec2 q = vW.xz*0.22; float a = vn(q+vec2(uTime*0.5,0.0)), b = vn(q*1.3-vec2(0.0,uTime*0.6)), k = clamp((uSea.x-vW.y)/46.0,0.0,1.0);
+    if(!face && N.y>0.25 && mat!=5) col += vec3(0.22,0.30,0.24)*(1.0-smoothstep(0.02,0.07,abs(a-b)))*(1.0-0.55*k)*(uScene==3?0.45:1.0);
+    if(!face && mat!=5) col *= mix(vec3(0.90,1.0,1.0), vec3(0.50,0.78,0.92), k); col = mix(col, INK, ink*(1.0-smoothstep(25.0,70.0,dist-uSea.z*34.0))*(face?0.0:0.9));
+    float f = 1.0-exp(-pow(max(0.0,dist-uSea.z*34.0)/${SEA.fog.toFixed(1)},1.8)); o = vec4(mix(col, water(dir), f), 1.0); return;
+  }
   float fog = 1.0-exp(-pow(dist/uFog,1.7));
   col = mix(col, INK, ink*(1.0-smoothstep(120.0,650.0,dist)*0.85));
   o = vec4(mix(col, horizon(dir), fog), 1.0);
@@ -182,7 +208,7 @@ const QUAD_VS = `#version 300 es
 out vec2 v; void main(){ v = vec2(gl_VertexID==1?3.0:-1.0, gl_VertexID==2?3.0:-1.0); gl_Position = vec4(v,0.9999,1.0); }`;
 
 const SKY_FS = `#version 300 es
-precision highp float; in vec2 v; out vec4 o; uniform vec3 uR,uU,uF,uSun,uH,uM,uZ; uniform vec2 uTan; uniform float uTime, uDark, uFlash; uniform int uScene;
+precision highp float; in vec2 v; out vec4 o; uniform vec3 uR,uU,uF,uSun,uH,uM,uZ; uniform vec2 uTan; uniform float uTime, uDark, uFlash, uWet; uniform int uScene;
 float h1(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
 float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
   return mix(mix(h1(i),h1(i+vec2(1,0)),f.x), mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x), f.y); }
@@ -206,6 +232,7 @@ void main(){
     c = mix(c, mix(vec3(0.70,0.84,0.95), vec3(0.42,0.64,0.88), smoothstep(-0.05,-0.7,d.y)), smoothstep(0.0,-0.25,d.y));
     c = mix(c, mix(vec3(1.0,0.99,0.95), vec3(0.78,0.86,0.94), smoothstep(0.55,0.57,m)), smoothstep(0.5,0.515,n)*smoothstep(0.02,-0.08,d.y));
   }
+  if(uWet>0.5){ c = mix(vec3(0.02,0.15,0.30), vec3(0.10,0.50,0.62), smoothstep(-0.75,0.55,d.y)); if(uScene==3) c *= vec3(0.55,0.58,0.80); }      // 水の中
   o = vec4(c+uFlash*vec3(0.55,0.36,0.42),1.0);
 }`;
 
@@ -397,6 +424,8 @@ const Render = {
     const S0 = SCENES[World.scene], S = Mood.sky ? { ...S0, sky: Mood.sky, lit: Mood.lit.map((x) => x + Mood.flash * 0.35), shade: Mood.shade } : S0, night = S.id === 3;
     gl.uniform1i(u.uScene, S.id); gl.uniform4fv(u.uRiver, S.river || [0, 0, 0, 0]); gl.uniform3fv(u.uLake, S.lake || [0, 0, 0]); gl.uniform1f(u.uFog, S.fog);
     gl.uniform3fv(u.uH, S.sky[0]); gl.uniform3fv(u.uM, S.sky[1]); gl.uniform3fv(u.uLit, S.lit); gl.uniform3fv(u.uShade, S.shade);
+    const wet = World.deep && (Sea.in && View.bird || cam.p[1] < SEA.level) ? 1 : 0, see = wet && View.bird ? 1 : 0;
+    gl.uniform4f(u.uSea, World.deep ? SEA.level : -999, wet, see, SEA.bed);
     gl.uniform4fv(u.uMark, fx.mark); gl.uniform4fv(u.uAim, fx.aim); gl.uniform4fv(u.uHit, fx.hits); gl.uniform1fv(u.uHitAge, fx.ages);
     gl.bindTexture(gl.TEXTURE_2D, this.shTex);
     gl.uniform4fv(u.uCut, fx.cut); gl.uniform1f(u.uOnly, 0); gl.uniform1f(u.uDot, 7 * H / Math.max(1, this.canvas.clientHeight));
@@ -412,7 +441,7 @@ const Render = {
     const s = this.sky.u;
     gl.uniform3fv(s.uR, cam.right); gl.uniform3fv(s.uU, cam.up); gl.uniform3fv(s.uF, cam.fwd); gl.uniform3fv(s.uSun, A);
     gl.uniform1i(s.uScene, S.id); gl.uniform3fv(s.uH, S.sky[0]); gl.uniform3fv(s.uM, S.sky[1]); gl.uniform3fv(s.uZ, S.sky[2]);
-    gl.uniform2f(s.uTan, tan * aspect, tan); gl.uniform1f(s.uTime, time); gl.uniform1f(s.uDark, Mood.dark); gl.uniform1f(s.uFlash, Mood.flash);
+    gl.uniform2f(s.uTan, tan * aspect, tan); gl.uniform1f(s.uTime, time); gl.uniform1f(s.uWet, wet); gl.uniform1f(s.uDark, Mood.dark); gl.uniform1f(s.uFlash, Mood.flash);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     if (fx.beam) {

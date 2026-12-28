@@ -102,8 +102,8 @@ const Enemies = {
     return ok;
   },
 
-  center(e) { return [e.p[0], e.p[1] + (e.kind === 'boss' ? Boss.mid(e) : 0.85 * e.s + (e.lift || 0) + (e.bob || 0)), e.p[2]]; },
-  giant(e) { return e.kind === 'rex' || e.kind === 'mantis'; },      // ティラノと巨大カマキリ
+  center(e) { return e.sea ? e.p.slice() : [e.p[0], e.p[1] + (e.kind === 'boss' ? Boss.mid(e) : 0.85 * e.s + (e.lift || 0) + (e.bob || 0)), e.p[2]]; },
+  giant(e) { return e.kind === 'rex' || e.kind === 'mantis' || e.kind === 'whale'; },      // ティラノ、巨大カマキリ、クジラ
   alive(e) { return e.state !== 'fly' && e.state !== 'ridden' && e.state !== 'gone' && e.state !== 'dying'; },
 
   // ---- やっつける ----
@@ -117,11 +117,11 @@ const Enemies = {
       Game.onGuard(e, damage > 1);
       return true;
     }
-    if (((e.kind === 'rex' || e.kind === 'rhino') && e.state === 'dizzy') || (e.kind === 'mantis' && e.state === 'stuck')) { damage *= 2; Game.sfx('効いてる!!', 1.3); }
+    if (((e.kind === 'rex' || e.kind === 'rhino') && e.state === 'dizzy') || (e.kind === 'mantis' && e.state === 'stuck') || (e.kind === 'whale' && e.state === 'tired')) { damage *= 2; Game.sfx('効いてる!!', 1.3); }
     e.hp -= damage;
     if (e.hp <= 0) { this.ko(e, v); return true; }
     const l = Math.hypot(v[0], v[2]) || 1;
-    e.inv = 0.25; e.flash = 0.18; e.push = this.giant(e) ? [0, 0] : [v[0] / l * 9, v[2] / l * 9]; e.cool = Math.max(e.cool, 0.5);
+    e.inv = 0.25; e.flash = 0.18; if (e.sea && !this.giant(e)) e.kb = [v[0] / l * 11, 0, v[2] / l * 11]; e.push = this.giant(e) ? [0, 0] : [v[0] / l * 9, v[2] / l * 9]; e.cool = Math.max(e.cool, 0.5);
     if (!this.giant(e) && ['wind', 'lunge', 'walk', 'slash', 'burst'].includes(e.state)) { e.state = 'chase'; e.t = 0; }
     Game.onFoeHit(e);
     return true;
@@ -176,6 +176,7 @@ const Enemies = {
       if (e.state === 'gone') { if (e.t > Level.c.respawn && (!Level.c.boss || (Boss.alive() && this.list.filter((o) => this.alive(o)).length <= Level.c.count))) this.place(e, true); }
       else if (e.state === 'ridden') { if (Ride.rhino !== e) { e.state = 'gone'; e.t = 0; } }      // 主人公が乗っているサイは、js/ride.js が動かす
       else if (e.state === 'dying') Boss.dying(e, dt);
+      else if (e.sea) { if (e.state === 'fly') Sea.drift(e, dt); else Sea.think(e, dt); }      // 海の生き物は js/sea.js
       else if (e.state === 'fly') this.fly(e, dt);
       else if (e.course) Course.think(e, dt);
       else if (e.kind === 'boss') { Boss.think(e, dt); if (this.alive(e)) Boss.touch(e); }
@@ -199,6 +200,7 @@ const Enemies = {
       const c = this.center(o);
       if (Math.hypot(c[0] - e.p[0], c[1] - e.p[1], c[2] - e.p[2]) < 0.85 * (e.s + o.s) + (e.kind === 'bomb' ? 1 : 0) && (e.kind !== 'bomb' || !(e.hits = 2))) { o.rammed = e.rammed; this.hit(o, [e.v[0] * 0.8, 14, e.v[2] * 0.8]); if (this.alive(o)) o.rammed = false; if (o.kind === 'boss') e.hits = 2; }
     }
+    if (World.deep && !e.wetIn && e.p[1] < SEA.level && Sea.over(e.p[0], e.p[2])) { e.wetIn = true; e.t = Math.max(e.t, 1.6); e.v = e.v.map((x) => x * 0.25); Sea.crash(e.p, 0.8, this.near(e)); }      // 崖から海へ落ちた
     const hit = World.pointHit([e.p[0], e.p[1] - 0.4, e.p[2]]);
     if (hit) {
       const vn = V.dot(e.v, hit.n);
@@ -375,7 +377,7 @@ const Enemies = {
 
   // 敵どうしが重ならないように
   crowd() {
-    const l = this.list.filter((e) => this.alive(e) && !e.air && e.state !== 'leap');
+    const l = this.list.filter((e) => this.alive(e) && !e.air && !e.sea && e.state !== 'leap');
     for (let i = 0; i < l.length; i++) for (let k = i + 1; k < l.length; k++) {
       const a = l[i], b = l[k]; if (a.kind === 'boss' || b.kind === 'boss') continue;
       const x = b.p[0] - a.p[0], z = b.p[2] - a.p[2], d = Math.hypot(x, z), r = this.giant(a) && this.giant(b) ? 7 : this.giant(a) || this.giant(b) ? 4 : 0.65 * (a.s + b.s);
@@ -399,6 +401,7 @@ const Enemies = {
       if (e.state === 'gone') continue;
       if (e.state === 'ridden') { const at = Player.at(clamp(Game.acc * 120, 0, 1)); const k = View.bird ? 0 : 1.5; e.yaw = View.bird ? Ride.yaw : Player.yaw; e.p = [at[0] + Math.sin(e.yaw) * k, at[1] - Player.hh, at[2] + Math.cos(e.yaw) * k]; }      // 一人称では肩の上に座り、頭と角が見えるように
       if (e.kind === 'boss') { Boss.draw(e); continue; }
+      if (e.sea) { Sea.beast(e); continue; }
       if (e.mark) Attacks.ring(e.mark.p, e.mark.r, e.t / e.mark.T);
       const fuse = e.state === 'fuse' ? clamp(e.t / 0.75, 0, 1) : 0, s = e.s * (1 + fuse * 0.35), fly = e.state === 'fly', time = Game.time, dizzy = e.state === 'dizzy', thin = e.kind === 'cyborg';
       const wind = e.state === 'wind' ? clamp(e.t / (Level.c.windup * KINDS[e.kind].windup), 0, 1) : 0, aim = e.state === 'aim' ? clamp(e.t / 0.9, 0, 1) : 0, angry = e.state !== 'walk';

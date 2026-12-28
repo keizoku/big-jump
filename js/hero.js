@@ -14,7 +14,7 @@ const Hero = {
   draw(p, t) {
     const P = Player, k = VIEW.body, H = HERO, q = Q.yaw(View.face), run = clamp(Math.hypot(P.v[0], P.v[2]) / 9, 0, 1), air = !P.grounded, kind = Ride.kind, bike = kind === 'bike' || kind === 'rhino', board = kind === 'board';
     if (Game.inv > 0 && !Game.dead && !Surge.on && Math.sin(t * 40) > 0.3) return;             // 攻撃を受けた直後は点滅
-    const fly = View.spread(), dash = P.dashT > 0 && !kind, lean = Game.dead ? 1.5 : fly > 0 ? lerp(run * 0.22, 1.3, fly) : dash ? 1.1 : P.slamming ? 0 : run * (kind ? 0.32 : 0.24), lq = [-Math.sin(lean / 2), 0, 0, Math.cos(lean / 2)], qq = Q.mul(q, lq);
+    const fly = View.spread(), dash = P.dashT > 0 && !kind, swim = Sea.in && !Sea.float, lean = Game.dead ? 1.5 : swim ? 1.35 - clamp(P.v[1] * 0.03, -0.5, 0.6) : fly > 0 ? lerp(run * 0.22, 1.3, fly) : dash ? 1.1 : P.slamming ? 0 : run * (kind ? 0.32 : 0.24), lq = [-Math.sin(lean / 2), 0, 0, Math.cos(lean / 2)], qq = Q.mul(q, lq);
     const ph = Game.bob * 1.3, stride = air || kind ? 0 : run, low = 0.12 + (board ? 0.13 : 0) + P.charge * 0.16 + (stride ? Math.abs(Math.sin(ph)) * 0.03 * run : 0);
     const base = [p[0], p[1] - P.hh + 0.9 * k - P.charge * 0.08 + (kind ? (Ride.stats().seat || Ride.stats().lift) + (kind === 'bike' ? 0.15 : 0.1) : 0) - River.sink - (kind === 'bike' ? 0.34 : kind === 'rhino' ? 0.2 : 0), p[2]];
     const at = (v) => { const o = Q.rot(qq, v); return [base[0] + o[0] * k, base[1] + o[1] * k, base[2] + o[2] * k]; };
@@ -54,6 +54,7 @@ const Hero = {
       if (stride) { foot = mix(foot, [s * 0.09, -0.79 + Math.max(0, Math.cos(a)) * 0.34, -Math.sin(a) * 0.50 + 0.06], stride); toe = -Math.max(0, Math.cos(a)) * 0.7 * stride; }
       if (air && !kind) foot = s > 0 ? [0.11, -0.42, -0.20] : [-0.11, -0.72, 0.34], toe = s > 0 ? 0 : -0.7;      // 片ひざを上げて跳ぶ
       if (P.slamming) foot = s > 0 ? [0.09, -0.82, 0] : [-0.12, -0.40, -0.16];
+      if (Sea.in) foot = [s * 0.10, -0.80, Math.sin(t * 10) * s * 0.17], toe = -1.0;      // ばた足
       if (dash) foot = [s * 0.10, -0.80 + (s < 0 ? 0.12 : 0), 0.12], toe = -0.9;
       if (fly > 0.05) { const w = Math.sin(t * 6 + s) * 0.05; foot = mix(foot, [s * (0.56 + w), -0.60, 0.06], fly); bend = [s, 0, -0.6]; toe = lerp(toe, -0.5, fly); }      // 大の字
       if (board) foot = [s * 0.16, -0.80, s * 0.27], bend = [s, 0, -0.5]; if (bike) foot = [s * 0.30, -0.34, 0.26], bend = [s * 0.45, 0.1, -1], toe = -0.4;
@@ -71,6 +72,7 @@ const Hero = {
       if (stride) hand = mix(hand, [s * 0.27, 0.20 - low + Math.max(0, Math.sin(a)) * 0.16, -Math.sin(a) * 0.34 - 0.06], stride);
       if (air && !kind) hand = s > 0 ? [0.52, 0.22, 0.24] : [-0.42, 0.50, -0.30];
       if (P.slamming) hand = s > 0 ? [0.30, 0.02, -0.14] : [-0.50, 0.86, 0.10];
+      if (Sea.in) { const c = t * 5 + (s > 0 ? Math.PI : 0); hand = [s * (0.22 + Math.max(0, Math.sin(c)) * 0.22), 0.42 + Math.cos(c) * 0.42, -0.10 - Math.max(0, Math.sin(c)) * 0.22]; }      // 水をかく
       if (dash) hand = [s * 0.36, 0.04, 0.22];
       if (fly > 0.05) { hand = mix(hand, [s * 0.74, 0.74 + Math.sin(t * 7 + s * 2) * 0.05, 0.05], fly); bend = [s, -0.6, 0.2]; }
       if (board) hand = [s * 0.62, 0.34 + s * 0.08, s * 0.14], bend = [0, -1, 0.3]; if (bike) hand = [s * 0.24, 0.22, -0.48], bend = [s, -0.4, 0.2];

@@ -30,7 +30,7 @@ const Boss = {
 
   // 巨大ロボが立てる、平らで広い場所か。立てるなら足もとの座標
   stand(x, y, z) {
-    if (Math.max(Math.abs(x), Math.abs(z)) > 880) return null;                                        // 海の上まで逃げても追ってくる
+    if (Math.max(Math.abs(x), Math.abs(z)) > (World.deep ? ISLAND - 4 : 880)) return null;                                        // 海の上まで逃げても追ってくる
     y = World.floorBelow(x, y, z);
     for (const [i, k] of [[3, 3], [-3, 3], [3, -3], [-3, -3]]) if (Math.abs(World.floorBelow(x + i, y + 1, z + k) - y) > 0.6) return null;
     const big = World.query(x - 3.6, y + 1.2, z - 3.6, x + 3.6, y + BOSS.top, z + 3.6).some((b) => b.hx > 1.4 || b.hz > 1.4);   // 木や細い柱は気にしない

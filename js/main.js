@@ -161,7 +161,7 @@ const Game = {
       this.acc -= H; this.time += H;
       Player.step(H, input); Beam.input(H, input); Saber.input(H, input); Saber.step(H); Extras.step(H); Ult.step(H); Surge.step(H);
       input.jumpPressed = input.dashPressed = input.hitPressed = input.beamPressed = input.saberPressed = false;
-      if (Course.on()) { if (this.tick++ & 1) { Props.step(H * 2); Course.step(H * 2); Enemies.step(H * 2); Attacks.step(H * 2); Items.step(H * 2); Level.tick(H * 2); } } else if (this.tick++ & 1) { Ride.step(H * 2); Props.step(H * 2); Wreck.step(H * 2); Enemies.step(H * 2); River.step(H * 2); Beam.step(H * 2); Shots.step(H * 2); Attacks.step(H * 2); Items.step(H * 2); Cells.step(H * 2); Level.tick(H * 2); }
+      if (Course.on()) { if (this.tick++ & 1) { Props.step(H * 2); Course.step(H * 2); Enemies.step(H * 2); Attacks.step(H * 2); Items.step(H * 2); Level.tick(H * 2); } } else if (this.tick++ & 1) { Ride.step(H * 2); Sea.step(H * 2); Props.step(H * 2); Wreck.step(H * 2); Enemies.step(H * 2); River.step(H * 2); Beam.step(H * 2); Shots.step(H * 2); Attacks.step(H * 2); Items.step(H * 2); Cells.step(H * 2); Level.tick(H * 2); }
     }
     for (const p of this.parts) {
       p.t += dt; const d = Math.exp(-3 * dt);
@@ -183,7 +183,7 @@ const Game = {
     if (P.grounded) this.bob += Math.hypot(P.v[0], P.v[2]) * dt;
     this.best = Math.max(this.best, P.p[1] - P.hh);
     Sound.engine(this.dead || Ride.kind === 'rhino' ? null : Ride.kind, Math.hypot(P.v[0], P.v[2]), Math.abs(Ride.lean));
-    Sound.update(sp, Math.max(P.charge, Beam.charge)); Mood.step(dt); Music.step();
+    Sound.muffle(Sea.in && P.p[1] < SEA.level - 1); Sound.update(sp, Math.max(P.charge, Beam.charge)); Mood.step(dt); Music.step();
   },
 
   draw() {
@@ -224,7 +224,7 @@ const Game = {
 
     Ride.draw(at, t); if (Course.on()) Course.draw(at, t, this.cam);
     if (View.bird) View.body(at, t);
-    Mood.draw(); Ult.draw(t); Surge.draw(t); Saber.draw(this.cam); Extras.drawGhost();
+    Mood.draw(); Sea.draw(t); Ult.draw(t); Surge.draw(t); Saber.draw(this.cam); Extras.drawGhost();
     // 一人称では、自分の影だけを描く
     const q = Q.yaw(P.yaw), sw = P.grounded ? Math.sin(this.bob * 1.3) * 0.35 * clamp(V.len(P.v) / 9, 0, 1) : 0.25, base = this.count0 = Render.count;
     if (!View.bird) for (const [x, y, z, a, b, d] of [[0, 0.68, 0, 0.16, 0.18, 0.16], [0, 0.2, 0, 0.24, 0.3, 0.14], [-0.13, -0.5, sw, 0.1, 0.4, 0.12], [0.13, -0.5, -sw, 0.1, 0.4, 0.12], [-0.34, 0.2, -sw, 0.08, 0.3, 0.1], [0.34, 0.2, sw, 0.08, 0.3, 0.1]]) {
@@ -232,10 +232,10 @@ const Game = {
       Render.push(P.p[0] + o[0], P.p[1] + o[1], P.p[2] + o[2], a, b, d, C.navy, 0, q);
     }
 
-    const fl = World.floorBelow(P.p[0], P.p[1] - P.hh, P.p[2]), hits = new Float32Array(32), ages = new Float32Array(8);
+    const fl = Sea.floor(P.p[0], P.p[1] - P.hh, P.p[2]), hits = new Float32Array(32), ages = new Float32Array(8);
     this.hits.forEach((h, i) => { if (t - h.t < 12) hits.set([...h.p, h.r], i * 4); ages[i] = t - h.t; });
     Render.frame({ p: eye, right, up, fwd, fov, focus: View.bird && at },
-      { cut: View.bird ? [at[0], P.p[1] - P.hh, at[2], 0.5] : [0, 0, 0, 0], mark: [P.p[0], fl, P.p[2], P.grounded ? 0 : P.p[1] - P.hh - fl], aim, hits, ages, lines: this.lines, focus: V.norm(P.v), beam: this.beamView(eye, right, up, fwd, fov) }, t, Render.count - base);
+      { cut: View.bird ? [at[0], P.p[1] - P.hh, at[2], 0.5] : [0, 0, 0, 0], mark: [P.p[0], fl, P.p[2], P.grounded || Sea.in ? 0 : P.p[1] - P.hh - fl], aim, hits, ages, lines: this.lines, focus: V.norm(P.v), beam: this.beamView(eye, right, up, fwd, fov) }, t, Render.count - base);
     this.hud();
   },
 
@@ -312,7 +312,7 @@ const Game = {
     $('tunnel').style.opacity = View.tunnel;
     $('wipe').style.opacity = this.trip > 0 ? clamp(1.6 - Math.abs(this.trip - 0.5) * 3.2, 0, 1) : 0;
     $('ride').hidden = !Ride.kind; $('mount').hidden = Ride.kind !== 'rhino' || this.dead; if (Ride.kind === 'rhino') { $('mount').querySelector('i').style.width = clamp(Ride.left / RIDES.rhino.time, 0, 1) * 100 + '%'; $('mount').classList.toggle('low', Ride.left < 4); }
-    $('alt').textContent = Math.max(0, P.p[1] - P.hh).toFixed(0);
+    $('alt').textContent = Math.max(World.deep ? -99 : 0, P.p[1] - P.hh).toFixed(0).replace('-0', '0');
     $('spd').textContent = (V.len(P.grounded ? [P.v[0], 0, P.v[2]] : P.v) * 3.6).toFixed(0);
     $('best').textContent = this.best.toFixed(0);
     $('kills').textContent = Enemies.kills;
@@ -358,6 +358,7 @@ const Game = {
     $('ring').style.strokeDashoffset = 100 - charge * 100;
     $('reticle').classList.toggle('full', charge >= 1);
     if (this.sky !== Course.on()) { this.sky = Course.on(); document.body.classList.toggle('course', this.sky); }
+    const down = Sea.in ? 'もぐる' : '急降下'; if (this.down !== down) { this.down = down; $('hit').textContent = down; }
     if (Touch.on) $('hit').hidden = P.grounded || P.airTime < 0.15;     // 急降下は空中でだけ出す
     $('d1').classList.toggle('off', P.dashes < 1); $('d2').classList.toggle('off', P.dashes < 2); $('dj').classList.toggle('off', !P.canDouble);
   },

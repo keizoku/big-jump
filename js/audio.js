@@ -9,7 +9,8 @@ const Sound = {
     const c = this.ctx = new AC();
     this.out = c.createGain(); this.out.gain.value = this.muted ? 0 : 0.5;
     const comp = c.createDynamicsCompressor();
-    this.out.connect(comp); comp.connect(c.destination);
+    this.wet = c.createBiquadFilter(); this.wet.type = 'lowpass'; this.wet.frequency.value = 20000; this.wet.Q.value = 0.4;      // 水の中でこもらせる（js/sea.js）
+    this.out.connect(this.wet); this.wet.connect(comp); comp.connect(c.destination);
     this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
     const d = this.noise.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;

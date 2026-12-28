@@ -59,7 +59,7 @@ const Wreck = {
       const n = this.face(b, p), r = 1.7 + c * 1.5, k = Math.round(8 + c * 6), made = [];
       for (let i = 0; i < k; i++) {
         const s = 0.5 + Math.random() * 0.6 + c * 0.4, a = (Math.random() - 0.5) * 2 * r, up = (Math.random() - 0.3) * 1.8 * r;
-        const at = [p[0] + n[0] * (s + 0.5) + n[2] * a, Math.max(0.2 + s, p[1] + up), p[2] + n[2] * (s + 0.5) + n[0] * a];
+        const at = [p[0] + n[0] * (s + 0.5) + n[2] * a, Math.max(World.ground(p[0], p[2]) + 0.2 + s, p[1] + up), p[2] + n[2] * (s + 0.5) + n[0] * a];
         made.push(this.chunk(at, [s, s * (0.6 + Math.random() * 0.5), s * (0.7 + Math.random() * 0.5)], i % 3 || b.mat === MAT.ROCK ? b.color : C.metal, [n[0] * (3 + Math.random() * 6) + n[2] * a * 2, 3 + Math.random() * 4, n[2] * (3 + Math.random() * 6) + n[0] * a * 2], volley));
       }
       this.home(made);

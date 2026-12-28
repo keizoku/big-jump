@@ -36,7 +36,7 @@ const View = {
     if (to) { const a = Math.atan2(-to[0], -to[2]); this.face += Math.atan2(Math.sin(a - this.face), Math.cos(a - this.face)) * (1 - Math.exp(-16 * dt)); }
 
     // カメラは主人公をなめらかに追い、高く跳ぶと引く
-    const high = P.p[1] - P.hh - World.floorBelow(P.p[0], P.p[1], P.p[2]);
+    const high = Sea.in ? 0 : P.p[1] - P.hh - Sea.floor(P.p[0], P.p[1], P.p[2]);
     const at = P.p.slice(), boss = Boss.alive() && Boss.e.p;                       // ボス戦では、ボスも画面に入るように寄せて引く
     const sp = Math.hypot(P.v[0], P.v[2]);
     let far = 1 + clamp((sp - 12) / 60, 0, 1) * 0.3;                                // 速いほど引いて、進む先を広く見せる
@@ -78,10 +78,10 @@ const View = {
 
   // 鳥瞰で見える主人公
   // 速く落ちている間は、大の字になる（0〜1）
-  spread() { const P = Player; return P.grounded || Ride.kind || Game.dead || P.slamming ? 0 : clamp((-P.v[1] - 7) / 9, 0, 1); },
+  spread() { const P = Player; return P.grounded || Sea.in || Ride.kind || Game.dead || P.slamming ? 0 : clamp((-P.v[1] - 7) / 9, 0, 1); },
   body(p, t) {
     const P = Player, air = !P.grounded; Hero.draw(p, t);      // 姿は js/hero.js
-    const h = p[1] - P.hh - World.floorBelow(p[0], p[1] - P.hh, p[2]);
-    if (air && h > 2) Render.push(p[0], p[1] - P.hh - h / 2, p[2], 0.05, h / 2, 0.05, C.vermilion, 5, [0, 0, 0, 1]);      // 真下に着地点までの線
+    const h = p[1] - P.hh - Sea.floor(p[0], p[1] - P.hh, p[2]);
+    if (air && !Sea.in && h > 2) Render.push(p[0], p[1] - P.hh - h / 2, p[2], 0.05, h / 2, 0.05, C.vermilion, 5, [0, 0, 0, 1]);      // 真下に着地点までの線
   },
 };

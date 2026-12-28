@@ -14,7 +14,8 @@ const C = {
 const WALLS = [[0.95, 0.92, 0.85], [0.87, 0.88, 0.88], [0.93, 0.84, 0.72], [0.78, 0.84, 0.86], [0.90, 0.78, 0.72], [0.98, 0.95, 0.90]];
 
 const World = {
-  boxes: [], spawns: [], grid: new Map(), CELL: 16,
+  boxes: [], spawns: [], grid: new Map(), CELL: 16, deep: false,      // deep：まわりが崖と深い海（js/sea.js）
+  ground(x, z) { return this.deep && Math.max(Math.abs(x), Math.abs(z)) > ISLAND ? SEA.bed : 0; },      // いちばん下の地面の高さ
 
   // (cx, cz) を中心に、底面 y0 から高さ h の箱を置く
   add(cx, y0, cz, hx, h, hz, color, mat = MAT.PLAIN, solid = true) {
@@ -62,7 +63,8 @@ const World = {
   // 点が埋まっている向きと深さ（なければ null）
   pointHit(p) {
     let best = null;
-    if (p[1] < 0) best = { n: [0, 1, 0], d: -p[1] };
+    const g = this.deep ? SEA.bed : 0;                      // 崖の中は、箱として下で調べる
+    if (p[1] < g) best = { n: [0, 1, 0], d: g - p[1] };
     const cell = this.grid.get(Math.floor(p[0] / this.CELL) * 4096 + Math.floor(p[2] / this.CELL));
     if (cell) for (const b of cell) {
       if (p[0] <= b.x0 || p[0] >= b.x1 || p[1] <= b.y0 || p[1] >= b.y1 || p[2] <= b.z0 || p[2] >= b.z1) continue;
@@ -77,8 +79,8 @@ const World = {
 
   // 真下の足場の高さ
   floorBelow(x, y, z, r = 0.3) {
-    let best = 0;
-    for (const b of this.query(x - r, -1, z - r, x + r, y + 0.1, z + r)) if (b.y1 <= y + 0.1 && b.y1 > best) best = b.y1;
+    let best = this.ground(x, z);
+    for (const b of this.query(x - r, best - 1, z - r, x + r, y + 0.1, z + r)) if (b.y1 <= y + 0.1 && b.y1 > best) best = b.y1;
     return best;
   },
 

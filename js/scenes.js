@@ -18,9 +18,10 @@ Object.assign(World, {
   sceneFor(n) { return this.choice === 'daily' || this.choice === 'spiral' ? 'sky' : SCENES[this.choice] ? this.choice : this.skyAt(n) ? 'sky' : ROUTE[Math.floor(n / 2) % ROUTE.length]; },
 
   load(name) {
-    this.scene = name; this.broken = false; this.boxes = []; this.spawns = []; this.grid = new Map();
-    this.boxes.push({ x: 0, y: -1, z: 0, hx: 3000, hy: 1, hz: 3000, color: [0.5, 0.5, 0.55], mat: MAT.GROUND });
+    this.scene = name; this.broken = false; this.deep = name === 'city' || name === 'night'; this.boxes = []; this.spawns = []; this.grid = new Map();
+    if (!this.deep) this.boxes.push({ x: 0, y: -1, z: 0, hx: 3000, hy: 1, hz: 3000, color: [0.5, 0.5, 0.55], mat: MAT.GROUND });
     if (name === 'forest') this.forest(); else if (name === 'canyon') this.canyon(); else if (name === 'sky') Course.build(); else this.city(name === 'night');
+    if (this.deep) Sea.build();
     if (Render.gl) Render.load();
   },
 
