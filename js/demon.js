@@ -1,7 +1,7 @@
 'use strict';
 // 大魔王。Level 15、30… のボス。いちばん強い。地面から少し浮いて、すべるように迫ってくる。
 //   nova : 宙に浮いて力をため、あたり一帯を吹き飛ばす。赤い輪の外へ逃げろ。建物も車も吹き飛ぶ
-//   orbs : 手から光の玉を撃つ。ライトセーバーではね返すと、大魔王に当たる
+//   orbs : 手から光の玉を撃つ。光の剣ではね返すと、大魔王に当たる
 //   rain : 両手を上げて、爆弾の雨を降らせる
 //   laser: 目からビーム（巨大ロボと同じ）
 //   warp : 消えて、横や後ろに現れる
@@ -103,7 +103,7 @@ const Demon = {
       if (e.t > T) {
         e.enter = false; e.said = 0; e.beat = -1; e.lift = DEMON.lift[e.form]; this.size(e, DEMON.size[e.form]); e.hp = e.max; this.blow(e, last ? 34 : 30, 0, true);
         Game.sfx(last ? '恐怖を教えてやろう!!' : 'これが真の姿だ!!', 2.4); Boss.to(e, 'roar');
-        if (last) Level.tell('form3', '<b>大魔王の最終形態！</b>一瞬で目の前に現れる。現れたらすぐ離れるか、セーバーで斬り返せ');
+        if (last) Level.tell('form3', '<b>大魔王の最終形態！</b>一瞬で目の前に現れる。現れたらすぐ離れるか、光の剣で斬り返せ');
       }
       e.arms = e.arms.map((a, i) => V.norm(a.map((x, k) => damp(x, e.want[i][k], 10, dt))));
       return;
@@ -153,7 +153,7 @@ const Demon = {
       if (e.t > (e.form3 ? 0.35 : 0.6) + e.shots * gap && e.shots < n) {
         const h = Q.rot(Q.yaw(e.yaw), [1.4 * this.S(e), 7.4 * this.S(e), -4.2 * this.S(e)]);
         Shots.add([e.p[0] + h[0], e.p[1] + h[1], e.p[2] + h[2]]); Sound.shot(0.9); Sound.tone(0.12, 300, 90, 0.2, 'sawtooth'); e.shots++;
-        if (e.shots === 1) Level.tell('orbs', Touch.on ? '<b>光の玉</b>「セーバー」ではね返せば、大魔王に当たる' : '<b>光の玉</b>C でセーバーを振れば、はね返して大魔王に当てられる');
+        if (e.shots === 1) Level.tell('orbs', Touch.on ? '<b>光の玉</b>「光の剣」ではね返せば、大魔王に当たる' : '<b>光の玉</b>C で光の剣を振れば、はね返して大魔王に当てられる');
       }
       if (e.shots >= n && e.t > 1 + n * gap) Boss.rest(e);
     } else if (st === 'rain') {                          // 爆弾の雨

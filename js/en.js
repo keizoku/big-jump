@@ -1,7 +1,7 @@
 'use strict';
 // 英語版の言葉（js/lang.js が使う）。1行に「日本語 => 英語」。{} は変わる部分で、英語では $1、$2 と書く
 LANG.put(String.raw`
-漫画風の街・森・渓谷を一人称視点で動き回る3Dアクションゲーム Big Jump。溜めて数十メートルの大ジャンプ、壁走り、壁キック、空中ダッシュ、急降下の衝撃波、遠くまで届く溜め撃ちのビームで、ロボを吹っ飛ばして倒す。倒すほどレベルが上がり、敵が強くなる。キーボードとマウス、またはスマホのタッチ操作で遊ぶ。 => Big Jump is a comic-style 3D action game. Leap tens of meters, run up walls, dash through the air, dive with a shock wave and blast robots away with charged beams across a city, a forest and a canyon. Play with keyboard and mouse, or by touch on a phone.
+漫画風の街・森・渓谷を一人称視点で動き回る3Dアクションゲーム「ジャンプ！ラン！ジャンプ！」。溜めて数十メートルの大ジャンプ、壁走り、壁キック、空中ダッシュ、急降下の衝撃波、遠くまで届く溜め撃ちのビームで、ロボを吹っ飛ばして倒す。倒すほどレベルが上がり、敵が強くなる。キーボードとマウス、またはスマホのタッチ操作で遊ぶ。 => Jump! Run! Jump! is a comic-style 3D action game. Leap tens of meters, run up walls, dash through the air, dive with a shock wave and blast robots away with charged beams across a city, a forest and a canyon. Play with keyboard and mouse, or by touch on a phone.
 うしろ!! => Behind you!!
 サイ => Rhino
 連打で押し返せ!! => Tap fast to push back!!
@@ -15,7 +15,7 @@ LANG.put(String.raw`
 撃破 => Kills
 空中ジャンプ => Air jump
 急降下 => Dive
-セーバー => Saber
+光の剣 => Light Sword
 降りる => Get off
 ダッシュ => Dash
 ジャンプ => Jump
@@ -58,7 +58,7 @@ LANG.put(String.raw`
 長押しで溜めて、離すと発射。赤い枠の敵を自動で狙う => Hold to charge, let go to fire. Aims by itself at the enemy in the red frame
 車・ビル・岩 => Cars, buildings, rocks
 車は撃つと爆発。ビルや岩の高い所を撃つと、瓦礫が下の敵に当たる。黄色い枠が狙い目 => Cars explode when shot. Shoot high on a building or rock and the rubble falls on enemies below. Look for yellow frames
-ライトセーバーを振る。近くの敵を斬り、飛んでくる弾ははね返し、爆弾は斬り落とす。エネルギーは減らない。空中で振ると回転斬り、ダッシュ中は突進斬り、続けて3回振ると衝撃波が飛ぶ => Swing your energy saber. It cuts nearby enemies, sends shots back and slices bombs. It uses no energy. In the air it becomes a spin slash, during a dash a rush slash, and three swings in a row throw a shock wave
+光の剣を振る。近くの敵を斬り、飛んでくる弾ははね返し、爆弾は斬り落とす。エネルギーは減らない。空中で振ると回転斬り、ダッシュ中は突進斬り、続けて3回振ると衝撃波が飛ぶ => Swing your light sword. It cuts nearby enemies, sends shots back and slices bombs. It uses no energy. In the air it becomes a spin slash, during a dash a rush slash, and three swings in a row throw a shock wave
 空中でボタンが出る。着地で衝撃波 => The button appears in the air. You land with a shock wave
 メテオ踏みつけ => Meteor stomp
 50m より高い所から落ちて着地すると、まわりの敵ごと吹き飛ばす。着地せずに倒し続けると空中コンボ => Land from higher than 50 m to blast away everyone around you. Keep beating enemies without landing for an air combo
@@ -156,7 +156,7 @@ C / ホイールクリック => C / wheel click
 …待たせたな => ...Sorry to keep you waiting
 恐怖を教えてやろう!! => Let me teach you fear!!
 これが真の姿だ!! => Behold my true form!!
-<b>大魔王の最終形態！</b>一瞬で目の前に現れる。現れたらすぐ離れるか、セーバーで斬り返せ => <b>The Demon King's final form!</b>He appears right in front of you in a blink. Get away at once, or strike back with your saber
+<b>大魔王の最終形態！</b>一瞬で目の前に現れる。現れたらすぐ離れるか、光の剣で斬り返せ => <b>The Demon King's final form!</b>He appears right in front of you in a blink. Get away at once, or strike back with your light sword
 逃げられんぞ… => There is no escape...
 もう終わりだ… => It is over...
 フフフ… => Heh heh heh...
@@ -169,8 +169,8 @@ C / ホイールクリック => C / wheel click
 <b>極太ビームが来る！</b>ビームを溜めて受け止め、連打で押し返せ。よけてもいい => <b>Giant beam incoming!</b>Charge your beam to catch it, then tap fast to push back. Or just dodge
 <b>極太ビームが来る！</b>クリックか E で溜めて受け止め、連打で押し返せ。よけてもいい => <b>Giant beam incoming!</b>Hold click or E to charge and catch it, then press fast to push back. Or just dodge
 ゆくぞ!! => Here I come!!
-<b>光の玉</b>「セーバー」ではね返せば、大魔王に当たる => <b>Energy orbs</b>Send them back at the Demon King with “Saber”
-<b>光の玉</b>C でセーバーを振れば、はね返して大魔王に当てられる => <b>Energy orbs</b>Swing your saber with C to send them back at the Demon King
+<b>光の玉</b>「光の剣」ではね返せば、大魔王に当たる => <b>Energy orbs</b>Send them back at the Demon King with “Light Sword”
+<b>光の玉</b>C で光の剣を振れば、はね返して大魔王に当てられる => <b>Energy orbs</b>Swing your light sword with C to send them back at the Demon King
 ズオッ!! => VWOOM!!
 遅い!! => Too slow!!
 シュンッ!! => ZIP!!
@@ -216,7 +216,8 @@ C / ホイールクリック => C / wheel click
 <b>メテオ踏みつけ！</b>50m より高い所から落ちると、まわりの敵ごと吹き飛ばす => <b>Meteor stomp!</b>Drop from higher than 50 m to blast away everyone around you
 空中コンボ ×{} => AIR COMBO ×$1
 空中 ×{}!! 回復 => AIR ×$1!! HEALED
-Big Jump で LEVEL {} まで来た！ => I reached LEVEL $1 in Big Jump!
+ジャンプ！ラン！ジャンプ！ => Jump! Run! Jump!
+「ジャンプ！ラン！ジャンプ！」で LEVEL {} まで来た！ => I reached LEVEL $1 in Jump! Run! Jump!
 コピーした！ => Copied!
 恐竜ラプトルの群れ！ 低く構えたら飛びかかってくる => A pack of raptors! When they crouch, they are about to pounce
 サイボーグと恐竜の群れだ！ => Cyborgs and a pack of dinosaurs!

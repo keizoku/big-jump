@@ -45,7 +45,7 @@ const LANG = {
   // 物語のせりふは1文字ずつ出すので、先に全部を英語にしておく
   deep(o) { if (!this.en) return; for (const k in o) { const v = o[k]; if (typeof v === 'string') { if (this.jp.test(v)) o[k] = this.say(v); } else if (v && typeof v === 'object') this.deep(v); } },
   page() {
-    if (this.en) { document.documentElement.lang = 'en'; this.node(document.querySelector('meta[name=description], meta[name="claude:search"]') || document.createElement('i')); this.node(document.body); }
+    if (this.en) { document.documentElement.lang = 'en'; document.title = this.say(document.title); this.node(document.querySelector('meta[name=description], meta[name="claude:search"]') || document.createElement('i')); this.node(document.body); }
     const b = document.getElementById('lang'); if (!b) return; b.replaceChildren(document.createTextNode(this.en ? '日本語' : 'English'));
     b.lang = this.en ? 'ja' : 'en'; b.addEventListener('click', () => { const v = this.en ? 'ja' : 'en'; try { localStorage.setItem(this.key, v); } catch {} const u = new URL(location.href); u.searchParams.set('lang', v); location.replace(u); });
   },

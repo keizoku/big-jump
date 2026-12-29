@@ -8,7 +8,7 @@ const STYLES = {
   muffler: [['あか', [0.93, 0.29, 0.18]], ['きいろ', [0.98, 0.77, 0.20]], ['みずいろ', [0.35, 0.80, 0.95]], ['ピンク', [0.98, 0.52, 0.72]], ['くろ', [0.16, 0.16, 0.24]], ['みどり', [0.36, 0.80, 0.45]]],
   beam: [['みずいろ', [0.35, 0.82, 0.98]], ['ピンク', [1.0, 0.45, 0.75]], ['きん', [1.0, 0.80, 0.30]], ['みどり', [0.45, 0.95, 0.55]], ['むらさき', [0.70, 0.50, 1.0]], ['あか', [1.0, 0.35, 0.30]]],
 };
-const STYLE_NAME = { saber: 'セーバー', muffler: 'パーカー', beam: 'ビーム' };      // muffler は、パーカーの色。保存した選択を生かすため名前はそのまま
+const STYLE_NAME = { saber: '光の剣', muffler: 'パーカー', beam: 'ビーム' };      // muffler は、パーカーの色。保存した選択を生かすため名前はそのまま
 const ACCENT = [0.93, 0.29, 0.18], VISOR = [0.45, 0.95, 1.0], SKIN = [1.0, 0.87, 0.76], CHEEK = [1.0, 0.58, 0.62], HAIR = [0.36, 0.23, 0.17];
 
 const Style = {
@@ -97,8 +97,8 @@ const Extras = {
   // ---- 記録を送る ----
   rec: '',
   share() {
-    const url = location.origin + location.pathname, text = this.rec ? `Big Jump ${this.rec}` : `Big Jump で LEVEL ${Level.n} まで来た！`;
-    if (navigator.share) navigator.share({ title: 'Big Jump', text, url }).catch(() => {});
+    const url = location.origin + location.pathname, text = this.rec ? `${LANG.say('ジャンプ！ラン！ジャンプ！')} ${this.rec}` : `「ジャンプ！ラン！ジャンプ！」で LEVEL ${Level.n} まで来た！`;
+    if (navigator.share) navigator.share({ title: document.title, text, url }).catch(() => {});
     else navigator.clipboard?.writeText(text + ' ' + url).then(() => { $('share').textContent = 'コピーした！'; setTimeout(() => { $('share').textContent = '記録を送る'; }, 1500); });
   },
 };

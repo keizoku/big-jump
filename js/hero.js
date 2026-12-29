@@ -78,7 +78,7 @@ const Hero = {
       if (board) hand = [s * 0.62, 0.34 + s * 0.08, s * 0.14], bend = [0, -1, 0.3]; if (bike) hand = [s * 0.24, 0.22, -0.48], bend = [s, -0.4, 0.2];
       if (Game.dead) hand = [s * 0.55, 0.2, 0];
       if (beam) hand = [s * 0.075, 0.30 - low, -0.52], bend = [s, -0.5, 0.2];
-      else if (s > 0 && Saber.on()) {                                         // 右手はセーバーの柄（js/saber.js の刃の位置）に合わせる
+      else if (s > 0 && Saber.on()) {                                         // 右手は光の剣の柄（js/saber.js の刃の位置）に合わせる
         const c = Saber.k(), e = c < 0 ? 0 : 1 - (1 - c) * (1 - c); hand = unlean(c < 0 ? [0.42, 0.2, -0.25] : Saber.mode === 'thrust' ? [0.3, 0.3, -0.6 - e * 0.6] : [Saber.side * lerp(0.42, -0.3, e), 0.25, -0.35]); bend = [1, -0.6, 0.4];
       }
       const el = this.joint(sh, hand, H.arm, bend);

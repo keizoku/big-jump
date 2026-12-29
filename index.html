@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>Big Jump</title>
-<meta name="claude:search" content="漫画風の街・森・渓谷を一人称視点で動き回る3Dアクションゲーム Big Jump。溜めて数十メートルの大ジャンプ、壁走り、壁キック、空中ダッシュ、急降下の衝撃波、遠くまで届く溜め撃ちのビームで、ロボを吹っ飛ばして倒す。倒すほどレベルが上がり、敵が強くなる。キーボードとマウス、またはスマホのタッチ操作で遊ぶ。">
+<title>ジャンプ！ラン！ジャンプ！</title>
+<meta name="claude:search" content="漫画風の街・森・渓谷を一人称視点で動き回る3Dアクションゲーム「ジャンプ！ラン！ジャンプ！」。溜めて数十メートルの大ジャンプ、壁走り、壁キック、空中ダッシュ、急降下の衝撃波、遠くまで届く溜め撃ちのビームで、ロボを吹っ飛ばして倒す。倒すほどレベルが上がり、敵が強くなる。キーボードとマウス、またはスマホのタッチ操作で遊ぶ。">
 <style>
   :root { --ink: #171c36; --paper: #fbf3df; --red: #ed4a2e; --yellow: #fac533; }
   * { box-sizing: border-box; margin: 0; }
@@ -185,13 +185,16 @@
 
   #menu { position: fixed; inset: 0; display: flex; align-items: center; overflow: auto; padding: 24px clamp(20px, 6vw, 90px); }
   #card { background: var(--paper); border: 4px solid var(--ink); box-shadow: 10px 10px 0 var(--ink); padding: 28px 32px; width: min(470px, 100%); margin: auto 0; }
-  #logo svg { display: block; width: 100%; max-width: 400px; height: auto; margin: -8px 0 0 -8px; overflow: visible; }
+  #logo svg { display: block; width: 100%; max-width: 370px; height: auto; margin: -8px 0 0 -8px; overflow: visible; }
   @media (max-height: 500px) { #logo svg { max-width: 240px; margin-top: -4px; } }
   #logo path { stroke-linejoin: round; }
   #logo .d { fill: var(--ink); stroke: var(--ink); stroke-width: 9; }
   #logo .f { stroke: var(--ink); stroke-width: 7; paint-order: stroke fill; }
   #logo .big .f { fill: var(--yellow); }
   #logo .jump .f { fill: var(--red); }
+  #logo .run .f { fill: #58b8e8; }
+  #logo .kana { display: block; margin: 8px 0 8px; font-size: 15px; letter-spacing: .08em; }
+  html[lang=en] #logo .kana { display: none; }
   #logo .h { fill: url(#dots); }
   #logo .lines { fill: none; stroke: var(--ink); stroke-width: 4; stroke-linecap: round; }
   #logo .jump { animation: hop .5s calc(var(--i) * 60ms) cubic-bezier(.2, 1.7, .4, 1) backwards; }
@@ -290,7 +293,7 @@
   <div id="stick" hidden><i></i></div>
   <button class="beam" id="beam" data-b="beam">ビーム</button>
   <button class="hit" id="hit" data-b="hit" hidden>急降下</button>
-  <button class="saber" id="saber" data-b="saber">セーバー</button>
+  <button class="saber" id="saber" data-b="saber">光の剣</button>
   <button class="ult" id="ult" data-b="ult" hidden>必殺</button>
   <button class="surge" id="surge" data-b="surge" hidden>集中</button>
   <button class="ride" id="ride" data-b="ride" hidden>降りる</button>
@@ -301,17 +304,24 @@
 </div>
 <div id="menu"><div id="card">
   <button id="lang" lang="en">English</button>
-  <h1 id="title"><span id="logo"><svg viewBox="0 0 466 156" role="img" aria-label="Big Jump">
+  <h1 id="title"><span id="logo"><svg viewBox="0 0 440 240" role="img" aria-label="ジャンプ！ラン！ジャンプ！">
     <defs><pattern id="dots" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><circle cx="3.5" cy="3.5" r="1.9" fill="#171c36" opacity=".22"/></pattern></defs>
-    <path class="lines" d="M300 133l-3 15M326 128l-3 22M352 122l-3 18M392 102l-3 20M414 96l-3 30M436 90l-3 18"/>
-    <g transform="translate(12 76) rotate(-3) scale(0.92)"><g class="big" style="--i:0"><path class="d" d="M0 0H36L46 10V24L40 30L46 36V50L36 60H0ZM17 13V24H28V13ZM17 36V47H28V36Z" transform="translate(5 6)"/><path class="d" d="M0 0H36L46 10V24L40 30L46 36V50L36 60H0ZM17 13V24H28V13ZM17 36V47H28V36Z" transform="translate(2.5 3)"/><path class="f" d="M0 0H36L46 10V24L40 30L46 36V50L36 60H0ZM17 13V24H28V13ZM17 36V47H28V36Z"/><path class="h" d="M0 0H36L46 10V24L40 30L46 36V50L36 60H0ZM17 13V24H28V13ZM17 36V47H28V36Z"/></g></g>
-    <g transform="translate(63 76) rotate(-3) scale(0.92)"><g class="big" style="--i:1"><path class="d" d="M0 0H18V60H0Z" transform="translate(5 6)"/><path class="d" d="M0 0H18V60H0Z" transform="translate(2.5 3)"/><path class="f" d="M0 0H18V60H0Z"/><path class="h" d="M0 0H18V60H0Z"/></g></g>
-    <g transform="translate(89 76) rotate(-3) scale(0.92)"><g class="big" style="--i:2"><path class="d" d="M10 0H46V15H18V45H29V39H23V26H46V60H10L0 50V10Z" transform="translate(5 6)"/><path class="d" d="M10 0H46V15H18V45H29V39H23V26H46V60H10L0 50V10Z" transform="translate(2.5 3)"/><path class="f" d="M10 0H46V15H18V45H29V39H23V26H46V60H10L0 50V10Z"/><path class="h" d="M10 0H46V15H18V45H29V39H23V26H46V60H10L0 50V10Z"/></g></g>
-    <g transform="translate(153 58) rotate(-4) scale(1.36)"><g class="jump" style="--i:3"><path class="d" d="M22 0H40V50L30 60H10L0 50V36H16V45H22Z" transform="translate(5 6)"/><path class="d" d="M22 0H40V50L30 60H10L0 50V36H16V45H22Z" transform="translate(2.5 3)"/><path class="f" d="M22 0H40V50L30 60H10L0 50V36H16V45H22Z"/><path class="h" d="M22 0H40V50L30 60H10L0 50V36H16V45H22Z"/></g></g>
-    <g transform="translate(218 46) rotate(-6) scale(1.36)"><g class="jump" style="--i:4"><path class="d" d="M0 0H17V45H29V0H46V50L36 60H10L0 50Z" transform="translate(5 6)"/><path class="d" d="M0 0H17V45H29V0H46V50L36 60H10L0 50Z" transform="translate(2.5 3)"/><path class="f" d="M0 0H17V45H29V0H46V50L36 60H10L0 50Z"/><path class="h" d="M0 0H17V45H29V0H46V50L36 60H10L0 50Z"/></g></g>
-    <g transform="translate(290 30) rotate(-8) scale(1.36)"><g class="jump" style="--i:5"><path class="d" d="M0 0H18L29 19L40 0H58V60H41V31L29 50L17 31V60H0Z" transform="translate(5 6)"/><path class="d" d="M0 0H18L29 19L40 0H58V60H41V31L29 50L17 31V60H0Z" transform="translate(2.5 3)"/><path class="f" d="M0 0H18L29 19L40 0H58V60H41V31L29 50L17 31V60H0Z"/><path class="h" d="M0 0H18L29 19L40 0H58V60H41V31L29 50L17 31V60H0Z"/></g></g>
-    <g transform="translate(379 8) rotate(-11) scale(1.36)"><g class="jump" style="--i:6"><path class="d" d="M0 0H36L46 10V33L36 43H17V60H0ZM17 14V29H29V14Z" transform="translate(5 6)"/><path class="d" d="M0 0H36L46 10V33L36 43H17V60H0ZM17 14V29H29V14Z" transform="translate(2.5 3)"/><path class="f" d="M0 0H36L46 10V33L36 43H17V60H0ZM17 14V29H29V14Z"/><path class="h" d="M0 0H36L46 10V33L36 43H17V60H0ZM17 14V29H29V14Z"/></g></g>
-  </svg></span><span id="over" hidden></span></h1>
+    <path class="lines" d="M176 218l-3 14M206 214l-3 19M250 210l-3 15M286 205l-3 20M330 200l-3 15M362 194l-3 18"/>
+    <g transform="translate(14 42) rotate(-3) scale(0.86)"><g class="big" style="--i:0"><path class="d" d="M22 0H40V50L30 60H10L0 50V36H16V45H22Z" transform="translate(5 6)"/><path class="d" d="M22 0H40V50L30 60H10L0 50V36H16V45H22Z" transform="translate(2.5 3)"/><path class="f" d="M22 0H40V50L30 60H10L0 50V36H16V45H22Z"/><path class="h" d="M22 0H40V50L30 60H10L0 50V36H16V45H22Z"/></g></g>
+    <g transform="translate(56 39) rotate(-3) scale(0.86)"><g class="big" style="--i:1"><path class="d" d="M0 0H17V45H29V0H46V50L36 60H10L0 50Z" transform="translate(5 6)"/><path class="d" d="M0 0H17V45H29V0H46V50L36 60H10L0 50Z" transform="translate(2.5 3)"/><path class="f" d="M0 0H17V45H29V0H46V50L36 60H10L0 50Z"/><path class="h" d="M0 0H17V45H29V0H46V50L36 60H10L0 50Z"/></g></g>
+    <g transform="translate(103 37) rotate(-3) scale(0.86)"><g class="big" style="--i:2"><path class="d" d="M0 0H18L29 19L40 0H58V60H41V31L29 50L17 31V60H0Z" transform="translate(5 6)"/><path class="d" d="M0 0H18L29 19L40 0H58V60H41V31L29 50L17 31V60H0Z" transform="translate(2.5 3)"/><path class="f" d="M0 0H18L29 19L40 0H58V60H41V31L29 50L17 31V60H0Z"/><path class="h" d="M0 0H18L29 19L40 0H58V60H41V31L29 50L17 31V60H0Z"/></g></g>
+    <g transform="translate(161 33) rotate(-3) scale(0.86)"><g class="big" style="--i:3"><path class="d" d="M0 0H36L46 10V33L36 43H17V60H0ZM17 14V29H29V14Z" transform="translate(5 6)"/><path class="d" d="M0 0H36L46 10V33L36 43H17V60H0ZM17 14V29H29V14Z" transform="translate(2.5 3)"/><path class="f" d="M0 0H36L46 10V33L36 43H17V60H0ZM17 14V29H29V14Z"/><path class="h" d="M0 0H36L46 10V33L36 43H17V60H0ZM17 14V29H29V14Z"/></g></g>
+    <g transform="translate(208 30) rotate(-3) scale(0.86)"><g class="big" style="--i:4"><path class="d" d="M0 0H19L16 39H3ZM1 45H18V60H1Z" transform="translate(5 6)"/><path class="d" d="M0 0H19L16 39H3ZM1 45H18V60H1Z" transform="translate(2.5 3)"/><path class="f" d="M0 0H19L16 39H3ZM1 45H18V60H1Z"/><path class="h" d="M0 0H19L16 39H3ZM1 45H18V60H1Z"/></g></g>
+    <g transform="translate(250 28) rotate(-3) scale(0.86)"><g class="run" style="--i:5"><path class="d" d="M0 0H36L46 10V29L37 37L48 60H29L20 42H17V60H0ZM17 14V29H29V14Z" transform="translate(5 6)"/><path class="d" d="M0 0H36L46 10V29L37 37L48 60H29L20 42H17V60H0ZM17 14V29H29V14Z" transform="translate(2.5 3)"/><path class="f" d="M0 0H36L46 10V29L37 37L48 60H29L20 42H17V60H0ZM17 14V29H29V14Z"/><path class="h" d="M0 0H36L46 10V29L37 37L48 60H29L20 42H17V60H0ZM17 14V29H29V14Z"/></g></g>
+    <g transform="translate(299 25) rotate(-3) scale(0.86)"><g class="run" style="--i:6"><path class="d" d="M0 0H17V45H29V0H46V50L36 60H10L0 50Z" transform="translate(5 6)"/><path class="d" d="M0 0H17V45H29V0H46V50L36 60H10L0 50Z" transform="translate(2.5 3)"/><path class="f" d="M0 0H17V45H29V0H46V50L36 60H10L0 50Z"/><path class="h" d="M0 0H17V45H29V0H46V50L36 60H10L0 50Z"/></g></g>
+    <g transform="translate(347 22) rotate(-3) scale(0.86)"><g class="run" style="--i:7"><path class="d" d="M0 0H16L31 27V0H48V60H32L17 33V60H0Z" transform="translate(5 6)"/><path class="d" d="M0 0H16L31 27V0H48V60H32L17 33V60H0Z" transform="translate(2.5 3)"/><path class="f" d="M0 0H16L31 27V0H48V60H32L17 33V60H0Z"/><path class="h" d="M0 0H16L31 27V0H48V60H32L17 33V60H0Z"/></g></g>
+    <g transform="translate(396 19) rotate(-3) scale(0.86)"><g class="run" style="--i:8"><path class="d" d="M0 0H19L16 39H3ZM1 45H18V60H1Z" transform="translate(5 6)"/><path class="d" d="M0 0H19L16 39H3ZM1 45H18V60H1Z" transform="translate(2.5 3)"/><path class="f" d="M0 0H19L16 39H3ZM1 45H18V60H1Z"/><path class="h" d="M0 0H19L16 39H3ZM1 45H18V60H1Z"/></g></g>
+    <g transform="translate(28 124) rotate(-3) scale(1.5)"><g class="jump" style="--i:9"><path class="d" d="M22 0H40V50L30 60H10L0 50V36H16V45H22Z" transform="translate(5 6)"/><path class="d" d="M22 0H40V50L30 60H10L0 50V36H16V45H22Z" transform="translate(2.5 3)"/><path class="f" d="M22 0H40V50L30 60H10L0 50V36H16V45H22Z"/><path class="h" d="M22 0H40V50L30 60H10L0 50V36H16V45H22Z"/></g></g>
+    <g transform="translate(102 117) rotate(-4.5) scale(1.5)"><g class="jump" style="--i:10"><path class="d" d="M0 0H17V45H29V0H46V50L36 60H10L0 50Z" transform="translate(5 6)"/><path class="d" d="M0 0H17V45H29V0H46V50L36 60H10L0 50Z" transform="translate(2.5 3)"/><path class="f" d="M0 0H17V45H29V0H46V50L36 60H10L0 50Z"/><path class="h" d="M0 0H17V45H29V0H46V50L36 60H10L0 50Z"/></g></g>
+    <g transform="translate(184 108) rotate(-6.0) scale(1.5)"><g class="jump" style="--i:11"><path class="d" d="M0 0H18L29 19L40 0H58V60H41V31L29 50L17 31V60H0Z" transform="translate(5 6)"/><path class="d" d="M0 0H18L29 19L40 0H58V60H41V31L29 50L17 31V60H0Z" transform="translate(2.5 3)"/><path class="f" d="M0 0H18L29 19L40 0H58V60H41V31L29 50L17 31V60H0Z"/><path class="h" d="M0 0H18L29 19L40 0H58V60H41V31L29 50L17 31V60H0Z"/></g></g>
+    <g transform="translate(284 98) rotate(-7.5) scale(1.5)"><g class="jump" style="--i:12"><path class="d" d="M0 0H36L46 10V33L36 43H17V60H0ZM17 14V29H29V14Z" transform="translate(5 6)"/><path class="d" d="M0 0H36L46 10V33L36 43H17V60H0ZM17 14V29H29V14Z" transform="translate(2.5 3)"/><path class="f" d="M0 0H36L46 10V33L36 43H17V60H0ZM17 14V29H29V14Z"/><path class="h" d="M0 0H36L46 10V33L36 43H17V60H0ZM17 14V29H29V14Z"/></g></g>
+    <g transform="translate(367 90) rotate(-9.0) scale(1.5)"><g class="jump" style="--i:13"><path class="d" d="M0 0H19L16 39H3ZM1 45H18V60H1Z" transform="translate(5 6)"/><path class="d" d="M0 0H19L16 39H3ZM1 45H18V60H1Z" transform="translate(2.5 3)"/><path class="f" d="M0 0H19L16 39H3ZM1 45H18V60H1Z"/><path class="h" d="M0 0H19L16 39H3ZM1 45H18V60H1Z"/></g></g>
+  </svg><span class="kana">ジャンプ！ラン！ジャンプ！</span></span><span id="over" hidden></span></h1>
   <p id="result" hidden></p>
   <button id="go">はじめる</button>
   <button id="again" hidden>最初からやりなおす</button>
@@ -332,7 +342,7 @@
     <dt>壁に向かって移動</dt><dd>壁を駆け上がる。ジャンプで壁キック</dd>
     <dt>ビーム</dt><dd>長押しで溜めて、離すと発射。赤い枠の敵を自動で狙う</dd>
     <dt>車・ビル・岩</dt><dd>車は撃つと爆発。ビルや岩の高い所を撃つと、瓦礫が下の敵に当たる。黄色い枠が狙い目</dd>
-    <dt>セーバー</dt><dd>ライトセーバーを振る。近くの敵を斬り、飛んでくる弾ははね返し、爆弾は斬り落とす。エネルギーは減らない。空中で振ると回転斬り、ダッシュ中は突進斬り、続けて3回振ると衝撃波が飛ぶ</dd>
+    <dt>光の剣</dt><dd>光の剣を振る。近くの敵を斬り、飛んでくる弾ははね返し、爆弾は斬り落とす。エネルギーは減らない。空中で振ると回転斬り、ダッシュ中は突進斬り、続けて3回振ると衝撃波が飛ぶ</dd>
     <dt>急降下</dt><dd>空中でボタンが出る。着地で衝撃波</dd>
     <dt>メテオ踏みつけ</dt><dd>50m より高い所から落ちて着地すると、まわりの敵ごと吹き飛ばす。着地せずに倒し続けると空中コンボ</dd>
     <dt>必殺</dt><dd>敵を倒すか、ボスに攻撃を当てるとゲージがたまる。満タンで出るボタンを押すと、あたり一帯の敵を吹き飛ばす</dd>
@@ -354,7 +364,7 @@
     <dt>壁に向かって W</dt><dd>壁を駆け上がる、横に走る。スペースで壁キック</dd>
     <dt>クリック / E</dt><dd>ビーム。長押しで溜めて、離すと発射。赤い枠の敵を自動で狙う</dd>
     <dt>車・ビル・岩</dt><dd>車は撃つと爆発。ビルや岩の高い所を撃つと、瓦礫が下の敵に当たる。黄色い枠が狙い目</dd>
-    <dt>C / ホイールクリック</dt><dd>ライトセーバーを振る。近くの敵を斬り、飛んでくる弾ははね返し、爆弾は斬り落とす。エネルギーは減らない。空中で振ると回転斬り、ダッシュ中は突進斬り、続けて3回振ると衝撃波が飛ぶ</dd>
+    <dt>C / ホイールクリック</dt><dd>光の剣を振る。近くの敵を斬り、飛んでくる弾ははね返し、爆弾は斬り落とす。エネルギーは減らない。空中で振ると回転斬り、ダッシュ中は突進斬り、続けて3回振ると衝撃波が飛ぶ</dd>
     <dt>メテオ踏みつけ</dt><dd>50m より高い所から落ちて着地すると、まわりの敵ごと吹き飛ばす。着地せずに倒し続けると空中コンボ</dd>
     <dt>X</dt><dd>必殺技。敵を倒すか、ボスに攻撃を当てるとゲージがたまる。満タンの時に、あたり一帯の敵を吹き飛ばす</dd>
     <dt>Z</dt><dd>集中。レベル3から使える。短い間だけ力が何倍にもなり、もう一度押すたびに、敵の前へ一瞬で動いて一撃を入れる。3発めは大爆発。レベル3で4倍、6で5倍、10で10倍、15で20倍。体力がどんどん減り、使い終わると息切れする</dd>
@@ -373,22 +383,22 @@
   <label class="opt"><input id="calm" type="checkbox">酔い止め（揺れと傾きを止め、速い時に画面の端を暗くする）</label>
   <label class="opt"><input id="fx" type="checkbox">擬音と迫力の演出を出す</label>
 </div></div>
-<script src="js/lang.js?v=854f0162"></script>
-<script src="js/en.js?v=d88f689a"></script>
+<script src="js/lang.js?v=f27ea395"></script>
+<script src="js/en.js?v=37128ebe"></script>
 <script>LANG.page();</script>
 <script src="js/math.js?v=f2252527"></script>
 <script src="js/world.js?v=836536c7"></script>
 <script src="js/scenes.js?v=575007a0"></script>
 <script src="js/physics.js?v=22f94167"></script>
-<script src="js/ride.js?v=00a95cbf"></script>
+<script src="js/ride.js?v=a5a32c7d"></script>
 <script src="js/view.js?v=f4c7c8c1"></script>
-<script src="js/hero.js?v=638dcb2f"></script>
+<script src="js/hero.js?v=40caed2d"></script>
 <script src="js/player.js?v=f5d69173"></script>
 <script src="js/enemies.js?v=6cdddbfb"></script>
 <script src="js/attacks.js?v=e5d5d759"></script>
 <script src="js/boss.js?v=ce6b0312"></script>
-<script src="js/demon.js?v=104271fe"></script>
-<script src="js/cyborg.js?v=2274dc75"></script>
+<script src="js/demon.js?v=1e144cfe"></script>
+<script src="js/cyborg.js?v=b297b1aa"></script>
 <script src="js/looks.js?v=a7f43ddb"></script>
 <script src="js/river.js?v=184b0012"></script>
 <script src="js/dino.js?v=cb00a104"></script>
@@ -397,11 +407,11 @@
 <script src="js/wolf.js?v=fe8f4ca8"></script>
 <script src="js/spiral.js?v=476f3579"></script>
 <script src="js/course.js?v=a1cbcaeb"></script>
-<script src="js/level.js?v=b8d29c70"></script>
+<script src="js/level.js?v=f9af36db"></script>
 <script src="js/cells.js?v=f9d4b48c"></script>
 <script src="js/beam.js?v=98502355"></script>
-<script src="js/extras.js?v=76fb6384"></script>
-<script src="js/saber.js?v=703cad13"></script>
+<script src="js/extras.js?v=6c5b54af"></script>
+<script src="js/saber.js?v=a2a9693e"></script>
 <script src="js/wreck.js?v=8d2e5b58"></script>
 <script src="js/audio.js?v=9b6130eb"></script>
 <script src="js/mood.js?v=47eae0fd"></script>
