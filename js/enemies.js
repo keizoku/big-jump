@@ -103,7 +103,7 @@ const Enemies = {
   },
 
   center(e) { return e.sea ? e.p.slice() : [e.p[0], e.p[1] + (e.kind === 'boss' ? Boss.mid(e) : 0.85 * e.s + (e.lift || 0) + (e.bob || 0)), e.p[2]]; },
-  giant(e) { return e.kind === 'rex' || e.kind === 'mantis' || e.kind === 'whale'; },      // ティラノ、巨大カマキリ、クジラ
+  giant(e) { return e.kind === 'rex' || e.kind === 'mantis' || e.kind === 'yanma' || e.kind === 'whale'; },      // ティラノ、巨大カマキリ、巨大トンボ、クジラ
   alive(e) { return e.state !== 'fly' && e.state !== 'ridden' && e.state !== 'gone' && e.state !== 'dying'; },
 
   // ---- やっつける ----
@@ -117,7 +117,7 @@ const Enemies = {
       Game.onGuard(e, damage > 1);
       return true;
     }
-    if (((e.kind === 'rex' || e.kind === 'rhino') && e.state === 'dizzy') || (e.kind === 'mantis' && e.state === 'stuck') || (e.kind === 'whale' && e.state === 'tired')) { damage *= 2; Game.sfx('効いてる!!', 1.3); }
+    if (((e.kind === 'rex' || e.kind === 'rhino') && e.state === 'dizzy') || (e.kind === 'mantis' && e.state === 'stuck') || ((e.kind === 'whale' || e.kind === 'yanma') && e.state === 'tired')) { damage *= 2; Game.sfx('効いてる!!', 1.3); }
     e.hp -= damage;
     if (e.hp <= 0) { this.ko(e, v); return true; }
     const l = Math.hypot(v[0], v[2]) || 1;
@@ -150,6 +150,7 @@ const Enemies = {
     Game.onKo(e, this.combo);
     if (e.kind === 'rex') Dino.fell(e, v);
     if (e.kind === 'mantis') Mantis.fell(e, v);
+    if (e.kind === 'yanma') Yanma.fell(e, v);
     Level.killed(e);
   },
 
@@ -182,6 +183,7 @@ const Enemies = {
       else if (e.kind === 'boss') { Boss.think(e, dt); if (this.alive(e)) Boss.touch(e); }
       else if (e.kind === 'rex') { Dino.rex(e, dt); if (this.alive(e)) Dino.touch(e); }
       else if (e.kind === 'mantis') { Mantis.think(e, dt); if (this.alive(e)) Mantis.touch(e); }
+      else if (e.kind === 'yanma') Yanma.think(e, dt);      // js/yanma.js
       else if (e.kind === 'rhino') { Rhino.think(e, dt); if (this.alive(e)) Rhino.touch(e); }
       else {
         if (Math.abs(e.push[0]) + Math.abs(e.push[1]) > 0.2) { this.walk(e, e.push[0] * dt, e.push[1] * dt); const k = Math.exp(-5 * dt); e.push[0] *= k; e.push[1] *= k; }

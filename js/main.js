@@ -90,6 +90,7 @@ const Game = {
   onBump(speed, b) { Sound.thud(clamp(speed / 60, 0.2, 0.8)); this.addShake(speed / 120); if (speed > 16) this.sfx(b.car ? 'ガシャン!' : 'バキッ', 0.9); },
   onStep(speed) { if (Ride.kind) return; Sound.step(speed / 25); if (speed > 14) this.dust(this.feet(), 2, 2); },
   onLand(speed, drop, slam) {
+    if (Yanma.crash(slam)) return;                   // 巨大トンボに落とされた（js/yanma.js）
     if (drop >= 50 && !Course.on() && !Ride.kind) { this.dip = 0.75; Extras.meteor(this.feet(), drop); return; }      // メテオ踏みつけ
     this.dip = Math.min(0.75, speed * 0.012);
     const power = clamp((speed - 12) / 70, 0, 1);
@@ -132,11 +133,6 @@ const Game = {
     input.r = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
     input.f += Touch.f; input.r += Touch.r;
     let turn = (keys.has('ArrowLeft') ? 1 : 0) - (keys.has('ArrowRight') ? 1 : 0);
-    if (Spiral.on() && Spiral.onStair()) {      // らせん階段の上：左右は「次の分かれ道でどちらへ行くか」を選ぶだけ。横へは動かない
-      const s = -turn || (Math.abs(input.r) > 0.4 ? Math.sign(input.r) : 0);
-      if (s) Spiral.choose(s);
-      input.r = 0; turn = 0;
-    }
     this.turn = damp(this.turn, turn * TURN_SPEED, 14, dt);   // 左右の矢印キーで見回す
     Player.yaw += this.turn * dt;
     input.beam = keys.has('Mouse') || keys.has('KeyE') || Touch.beam;
@@ -319,7 +315,6 @@ const Game = {
     const set = (id, v) => { if (this['_' + id] !== v) { this['_' + id] = v; $(id).innerHTML = v; return true; } };
     set('lv', 'LEVEL ' + Level.n); set('left', Course.on() ? `ドアまで<b>${Course.left().toFixed(0)}</b>m` : Level.c.boss ? 'ボス戦' : `あと<b>${Level.c.quota - Level.got}</b>体`);
     set('hpn', Math.ceil(this.hp));
-    const fork = Spiral.on() && !Course.done && !this.dead ? Spiral.forkText() : ''; $('fork').hidden = !fork; if (fork && $('fork').innerHTML !== fork) $('fork').innerHTML = fork;      // らせん階段の分かれ道
     $('clash').hidden = !Demon.clash; if (Demon.clash) $('clash').querySelector('i').style.width = clamp(Demon.clash.k, 0, 1) * 100 + '%';
     const door = Course.on() && !Course.done && !this.dead ? Course.near() : null;      // 空のコースでは、行きやすいドアを矢印で指す
     $('arrow').hidden = !door;
@@ -334,7 +329,7 @@ const Game = {
     for (const id of ['hp', 'lag']) $(id).style.transform = `scaleX(${this.hp / 100})`;
     const low = this.hp <= 30; $('life').classList.toggle('mid', this.hp <= 60 && !low); $('life').classList.toggle('low', low); $('danger').hidden = !low;
     const b = Boss.e || Dino.big(); $('boss').hidden = !b; $('hud').classList.toggle('fight', !!b);
-    if (b) { set('bname', b.kind === 'rex' ? 'ティラノサウルス' : b.kind === 'mantis' ? '巨大カマキリ' : b.demon ? ['大魔王', '大魔王・真の姿', '大魔王・最終形態'][(b.form || 1) - 1] : Boss.name()); $('bhp').style.transform = $('blag').style.transform = `scaleX(${b.hp / b.max})`; $('boss').classList.toggle('open', b.state === 'tired' || b.state === 'dizzy' || b.state === 'stuck'); }
+    if (b) { set('bname', b.kind === 'rex' ? 'ティラノサウルス' : b.kind === 'mantis' ? '巨大カマキリ' : b.kind === 'yanma' ? '巨大トンボ' : b.demon ? ['大魔王', '大魔王・真の姿', '大魔王・最終形態'][(b.form || 1) - 1] : Boss.name()); $('bhp').style.transform = $('blag').style.transform = `scaleX(${b.hp / b.max})`; $('boss').classList.toggle('open', b.state === 'tired' || b.state === 'dizzy' || b.state === 'stuck'); }
     $('dread').style.opacity = this.effects || Cyborg.dread < 0.02 ? Cyborg.dread : 0.3 * Cyborg.dread;
     const en = Cells.energy; $('ebar').style.transform = `scaleX(${en / CELL.max})`; $('en').classList.toggle('low', en <= CELL.low && !Cells.spare); set('spare', '<u></u>'.repeat(Cells.spare)); $('beam').classList.toggle('empty', en < CELL.tap);
     $('ubar').style.transform = `scaleX(${Ult.g / 100})`; const full = Ult.g >= 100; $('en').classList.toggle('full', full); $('ult').hidden = !full; Surge.hud();
@@ -506,7 +501,7 @@ function boot() {
   $('v1').addEventListener('click', () => View.set(false)); $('v2').addEventListener('click', () => View.set(true));
   Ride.auto = store.get('auto', '1') === '1'; $('auto').checked = Ride.auto;
   $('auto').addEventListener('change', (e) => { Ride.auto = e.target.checked; store.set('auto', Ride.auto ? '1' : '0'); });
-  const places = [...$('places').children], mark = () => { places.forEach((b) => b.setAttribute('aria-pressed', b.dataset.p === World.choice)); $('pick').classList.toggle('calm', World.choice === 'sky' || World.choice === 'daily' || World.choice === 'spiral'); $('pick').classList.toggle('tour', !SCENES[World.choice]); };      // 空のコースにボスはいない
+  const places = [...$('places').children], mark = () => { places.forEach((b) => b.setAttribute('aria-pressed', b.dataset.p === World.choice)); $('pick').classList.toggle('calm', World.choice === 'sky'); $('pick').classList.toggle('tour', !SCENES[World.choice]); };      // 空のコースにボスはいない
   for (const b of places) b.addEventListener('click', () => {      // 場所を変えたら、いまのレベルをその場所で始め直す
     World.choice = b.dataset.p; store.set('place', World.choice); mark();
     if (World.sceneFor(Level.n) !== World.scene || Course.on()) restart(Level.n, true);

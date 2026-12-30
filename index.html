@@ -39,13 +39,11 @@
   #arrow i { width: 54px; height: 54px; background: var(--yellow); border: 0; clip-path: polygon(50% 0, 100% 52%, 68% 52%, 68% 100%, 32% 100%, 32% 52%, 0 52%); filter: drop-shadow(0 0 2px #000) drop-shadow(0 0 1px #000); transition: transform .12s linear; }
   #arrow b { font: 800 15px/1 inherit; color: #fff; background: rgb(0 0 0 / .55); padding: 4px 9px; border-radius: 99px; white-space: nowrap; }
   #arrow.gold i { background: #ffd54a; }
-  #fork { position: fixed; left: 50%; bottom: calc(150px + env(safe-area-inset-bottom)); transform: translateX(-50%); font: 800 17px/1 inherit; color: #fff; background: rgb(20 110 100 / .8); padding: 7px 14px; border-radius: 99px; white-space: nowrap; pointer-events: none; z-index: 3; }
   #behind { position: fixed; inset: 0; pointer-events: none; z-index: 2; }      /* 一人称：見えていない敵の向き。上が前、下が後ろ */
   #behind i { position: absolute; left: 50%; top: 50%; width: 30vmin; height: 9vmin; margin: -4.5vmin 0 0 -15vmin; border-top: 1.6vmin solid rgb(255 60 40); border-radius: 50% / 100% 100% 0 0; filter: drop-shadow(0 0 1.2vmin rgb(255 40 20)) drop-shadow(0 0 2px #000); display: none; }
   #behind i.close { border-top-width: 2.6vmin; animation: pulse .3s infinite alternate; }
   @keyframes pulse { to { scale: 1.18; } }
   #behind b { position: absolute; left: 50%; bottom: calc(118px + env(safe-area-inset-bottom)); transform: translateX(-50%); font: 900 26px/1 inherit; color: #fff; background: var(--red); border: 3px solid var(--ink); padding: 6px 14px; animation: pulse .3s infinite alternate; }
-  #fork em { font-style: normal; color: #ffe066; }
   #left b { font-size: 20px; margin: 0 2px; font-variant-numeric: tabular-nums; }
   #bar { position: relative; flex: 0 0 100%; order: 3; height: 30px; background: rgb(23 28 54 / .85); border: 3px solid var(--ink); outline: 3px solid var(--paper); transform: skewX(-12deg); overflow: hidden; }
   #bar i { position: absolute; inset: 0; transform-origin: left; }
@@ -275,7 +273,6 @@
   <div id="banner" role="status" hidden></div>
   <div id="life"><span id="lv"></span><div id="bar"><i id="lag"></i><i id="hp"></i><span>HP<b id="hpn">100</b></span></div><span id="left"></span><span id="score"></span></div>
   <div id="arrow" hidden><i></i><b></b></div>
-  <div id="fork" hidden></div>
   <div id="behind"><i></i><i></i><i></i><i></i><b hidden>うしろ!!</b></div>
   <div id="mount" hidden><b>サイ</b><div><i></i></div></div>
   <div id="clash" hidden><b>連打で押し返せ!!</b><div><i></i></div></div>
@@ -327,7 +324,7 @@
   <button id="again" hidden>最初からやりなおす</button>
   <div id="views" role="group" aria-label="視点"><button id="v1">一人称<span>自分の目で見る</span></button><button id="v2">鳥瞰<span>酔いにくい</span></button></div>
   <p class="cap">場所</p>
-  <div id="places" role="group" aria-label="場所を選ぶ"><button data-p="">おまかせ</button><button data-p="city">街</button><button data-p="forest">森</button><button data-p="canyon">渓谷</button><button data-p="night">夜の街</button><button data-p="sky" class="sky">空のコース<span>敵から逃げてドアへ</span></button><button data-p="daily" class="sky">今日の空<span>今日はみんな同じコース。記録を比べよう</span></button><button data-p="spiral" class="sky">らせん階段<span>階段を駆け下りて、狼から逃げる</span></button></div>
+  <div id="places" role="group" aria-label="場所を選ぶ"><button data-p="">おまかせ</button><button data-p="city">街</button><button data-p="forest">森</button><button data-p="canyon">渓谷</button><button data-p="night">夜の街</button><button data-p="sky" class="sky">空のコース<span>敵から逃げてドアへ</span></button></div>
   <div id="pick" role="group" aria-label="レベルを選んで始める"><p>レベルを選んで始める<span>赤はボス戦</span><span class="up">青は空</span></p><div id="levels"></div></div>
   <p id="note" role="status"></p>
   <p class="cap">色</p>
@@ -349,8 +346,7 @@
     <dt>集中</dt><dd>レベル3から使える。短い間だけ力が何倍にもなり、もう一度押すたびに、敵の前へ一瞬で動いて一撃を入れる。3発めは大爆発。レベル3で4倍、6で5倍、10で10倍、15で20倍。体力がどんどん減り、使い終わると息切れする</dd>
     <dt>海</dt><dd>街と夜の街のまわりは崖。青い旗の飛び込み台から海へ飛び込める。見ている方へ泳ぎ、「ジャンプ」を押し続けると浮き上がる。「もぐる」で一気に深く、「ダッシュ」で体当たり。水面で「ジャンプ」を長押しすると、陸まで跳び上がれる</dd>
     <dt>押し合い</dt><dd>大魔王の極太ビームを溜めビームで受け止めると押し合いになる。ビームを連打して押し返す</dd>
-    <dt>らせん階段</dt><dd>場所で選べる。空に浮かぶらせん階段を駆け下りて、狼から逃げる。前へ進むだけで階段に沿って走る。分かれ道は画面に出るので、手前で ← →（A・D）を一度押せば、そちらへ曲がる（押した向きは分かれ道までおぼえている）。階段の上では横へは動かないので、離れたい時はジャンプ。黄色い手すりのある分かれ道と橋は、跳ばない限り落ちない。狼は上からも下からも来る。挟まれたら、下の段やとなりの階段へ跳び移れ。階段の外に張り出した踊り場のドアに入れば次へ</dd>
-    <dt>空のコース</dt><dd>ボス戦の次に来る。場所でも選べる。空に浮かぶ丸太を跳び降りながら敵から逃げ、光の柱が立つドアのどれかに入れば次へ。敵に触られたら終わり。どこへ落ちても白い床が受け止める。空中のコインや大穴の輪で得点。太い光の柱の金のドアは2レベル進む。白っぽい丸太は乗ると崩れる。「今日の空」はその日みんな同じコース。戦う道具はなく、逃げるだけ。矢印がいちばん近いドアを指す</dd>
+    <dt>空のコース</dt><dd>ボス戦の次に来る。場所でも選べる。空に浮かぶ丸太を跳び降りながら敵から逃げ、光の柱が立つドアのどれかに入れば次へ。敵に触られたら終わり。どこへ落ちても白い床が受け止める。空中のコインや大穴の輪で得点。太い光の柱の金のドアは2レベル進む。白っぽい丸太は乗ると崩れる。戦う道具はなく、逃げるだけ。矢印がいちばん近いドアを指す</dd>
     <dt>右上の「鳥瞰」</dt><dd>上から見下ろす視点に切り替え。まわりの敵を自動で狙い、ダッシュは進む方向へ出る</dd>
     <dt>敵</dt><dd>急降下、踏みつけ、ダッシュの体当たりでも倒せる。赤い輪は攻撃が落ちてくる印。救急箱は撃つか近づくと回復</dd>
     <dt>エネルギー</dt><dd>ビームを撃つと減る。青い光の柱の電池は、近づくと飛んでくる。満タンの時は予備として5個まで持て、なくなると自動で入れ替わる。ビーム以外で敵を倒しても少し増える</dd>
@@ -373,8 +369,7 @@
     <dt>右クリック / F</dt><dd>空中で急降下。着地で衝撃波</dd>
     <dt>敵</dt><dd>急降下、踏みつけ、ダッシュの体当たりでも倒せる。赤い輪は攻撃が落ちてくる印。救急箱は撃つか近づくと回復</dd>
     <dt>エネルギー</dt><dd>ビームを撃つと減る。青い光の柱の電池は、近づくと飛んでくる。満タンの時は予備として5個まで持て、なくなると自動で入れ替わる。ビーム以外で敵を倒しても少し増える</dd>
-    <dt>らせん階段</dt><dd>場所で選べる。空に浮かぶらせん階段を駆け下りて、狼から逃げる。前へ進むだけで階段に沿って走る。分かれ道は画面に出るので、手前で ← →（A・D）を一度押せば、そちらへ曲がる（押した向きは分かれ道までおぼえている）。階段の上では横へは動かないので、離れたい時はジャンプ。黄色い手すりのある分かれ道と橋は、跳ばない限り落ちない。狼は上からも下からも来る。挟まれたら、下の段やとなりの階段へ跳び移れ。階段の外に張り出した踊り場のドアに入れば次へ</dd>
-    <dt>空のコース</dt><dd>ボス戦の次に来る。場所でも選べる。空に浮かぶ丸太を跳び降りながら敵から逃げ、光の柱が立つドアのどれかに入れば次へ。敵に触られたら終わり。どこへ落ちても白い床が受け止める。空中のコインや大穴の輪で得点。太い光の柱の金のドアは2レベル進む。白っぽい丸太は乗ると崩れる。「今日の空」はその日みんな同じコース。戦う道具はなく、逃げるだけ。矢印がいちばん近いドアを指す</dd>
+    <dt>空のコース</dt><dd>ボス戦の次に来る。場所でも選べる。空に浮かぶ丸太を跳び降りながら敵から逃げ、光の柱が立つドアのどれかに入れば次へ。敵に触られたら終わり。どこへ落ちても白い床が受け止める。空中のコインや大穴の輪で得点。太い光の柱の金のドアは2レベル進む。白っぽい丸太は乗ると崩れる。戦う道具はなく、逃げるだけ。矢印がいちばん近いドアを指す</dd>
     <dt>V</dt><dd>一人称と鳥瞰の切り替え。鳥瞰では、まわりの敵を自動で狙い、ダッシュは進む方向へ出る</dd>
     <dt>R / M / Esc</dt><dd>最初からやりなおす / 音の切り替え / 一時停止</dd>
   </dl>
@@ -384,30 +379,29 @@
   <label class="opt"><input id="fx" type="checkbox">擬音と迫力の演出を出す</label>
 </div></div>
 <script src="js/lang.js?v=f27ea395"></script>
-<script src="js/en.js?v=37128ebe"></script>
+<script src="js/en.js?v=2e28da2c"></script>
 <script>LANG.page();</script>
 <script src="js/math.js?v=f2252527"></script>
 <script src="js/world.js?v=836536c7"></script>
-<script src="js/scenes.js?v=575007a0"></script>
+<script src="js/scenes.js?v=834c4588"></script>
 <script src="js/physics.js?v=22f94167"></script>
 <script src="js/ride.js?v=a5a32c7d"></script>
 <script src="js/view.js?v=f4c7c8c1"></script>
 <script src="js/hero.js?v=40caed2d"></script>
-<script src="js/player.js?v=f5d69173"></script>
-<script src="js/enemies.js?v=6cdddbfb"></script>
+<script src="js/player.js?v=99eb7cf3"></script>
+<script src="js/enemies.js?v=ab3a6314"></script>
 <script src="js/attacks.js?v=e5d5d759"></script>
 <script src="js/boss.js?v=ce6b0312"></script>
 <script src="js/demon.js?v=1e144cfe"></script>
 <script src="js/cyborg.js?v=b297b1aa"></script>
 <script src="js/looks.js?v=a7f43ddb"></script>
 <script src="js/river.js?v=184b0012"></script>
-<script src="js/dino.js?v=cb00a104"></script>
+<script src="js/dino.js?v=cbeb3391"></script>
 <script src="js/mantis.js?v=99bf7afa"></script>
 <script src="js/rhino.js?v=aa628c75"></script>
 <script src="js/wolf.js?v=fe8f4ca8"></script>
-<script src="js/spiral.js?v=476f3579"></script>
-<script src="js/course.js?v=a1cbcaeb"></script>
-<script src="js/level.js?v=f9af36db"></script>
+<script src="js/course.js?v=e6ca286c"></script>
+<script src="js/level.js?v=2fbf46bd"></script>
 <script src="js/cells.js?v=f9d4b48c"></script>
 <script src="js/beam.js?v=98502355"></script>
 <script src="js/extras.js?v=6c5b54af"></script>
@@ -417,9 +411,10 @@
 <script src="js/mood.js?v=47eae0fd"></script>
 <script src="js/ultimate.js?v=796ce7f8"></script>
 <script src="js/surge.js?v=8df883e9"></script>
+<script src="js/yanma.js?v=20eef1c3"></script>
 <script src="js/sea.js?v=82c4fe18"></script>
 <script src="js/render.js?v=ae1e8b76"></script>
 <script src="js/touch.js?v=184e16e1"></script>
-<script src="js/main.js?v=2a1a8c70"></script>
+<script src="js/main.js?v=d1ca8443"></script>
 </body>
 </html>
