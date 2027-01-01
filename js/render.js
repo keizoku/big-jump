@@ -6,18 +6,19 @@ const VS = `#version 300 es
 layout(location=0) in vec3 aP; layout(location=1) in vec3 aN;
 layout(location=2) in vec3 iP; layout(location=3) in vec3 iH; layout(location=4) in vec3 iC;
 layout(location=5) in vec2 iM; layout(location=6) in vec4 iQ;
-uniform mat4 uVP;
-out vec3 vL; out vec3 vW; out vec3 vNW; flat out vec3 vN; flat out vec3 vH; flat out vec3 vC; flat out vec2 vM;
+uniform mat4 uVP; uniform float uHull;
+out vec3 vS; out vec3 vL; out vec3 vW; out vec3 vNW; flat out vec3 vN; flat out vec3 vH; flat out vec3 vC; flat out vec2 vM;
 vec3 rot(vec4 q, vec3 v){ vec3 t = 2.0*cross(q.xyz,v); return v + q.w*t + cross(q.xyz,t); }
 void main(){ vL = aP*iH; vH = iH; vC = iC; vM = iM; vN = aN; vec3 nl = normalize(aN/max(iH,vec3(1e-4)));
-  if(iM.x>10.5){ float y = sign(aP.y)*max(iH.y-iH.x,0.0)+aP.y*iH.x, w = mix(1.0,iM.y,clamp(y/iH.y*0.5+0.5,0.0,1.0)); vL = vec3(aP.x*iH.x*w, y, aP.z*iH.z*w); nl = normalize(vec3(aN.x/iH.x, aN.y/iH.x, aN.z/iH.z)); }      // 11：先へ細くなる、継ぎ目のない棒（手足）
-  vNW = rot(iQ,nl); vW = iP + rot(iQ,vL); gl_Position = uVP*vec4(vW,1.0); }`;
+  if(iM.x>10.5 && iM.x<11.5){ float y = sign(aP.y)*max(iH.y-iH.x,0.0)+aP.y*iH.x, w = mix(1.0,iM.y,clamp(y/iH.y*0.5+0.5,0.0,1.0)); vL = vec3(aP.x*iH.x*w, y, aP.z*iH.z*w); nl = normalize(vec3(aN.x/iH.x, aN.y/iH.x, aN.z/iH.z)); }      // 11：先へ細くなる、継ぎ目のない棒（手足）
+  vNW = rot(iQ,nl); vW = iP + rot(iQ,vL); vS = iC;
+  vW += vNW*uHull; gl_Position = uVP*vec4(vW,1.0); }`;
 
 const FS = `#version 300 es
 precision highp float; precision highp sampler2D;
-in vec3 vL; in vec3 vW; in vec3 vNW; flat in vec3 vN; flat in vec3 vH; flat in vec3 vC; flat in vec2 vM;
+in vec3 vS; in vec3 vL; in vec3 vW; in vec3 vNW; flat in vec3 vN; flat in vec3 vH; flat in vec3 vC; flat in vec2 vM;
 uniform vec3 uEye, uSun; uniform mat4 uLVP; uniform sampler2D uSh; uniform float uTime, uIsland, uDot;
-uniform vec4 uMark, uAim, uCut, uRiver; uniform vec3 uLake, uH, uM, uLit, uShade; uniform float uFog, uOnly; uniform int uScene; uniform vec4 uSea; uniform vec4 uHit[8]; uniform float uHitAge[8];
+uniform vec4 uMark, uAim, uCut, uRiver; uniform vec3 uLake, uH, uM, uLit, uShade; uniform float uFog, uOnly; uniform int uScene; uniform vec4 uSea; uniform vec4 uHit[8]; uniform vec4 uTint; uniform float uHull; uniform float uHitAge[8];
 out vec4 o;
 const vec3 INK = vec3(0.09,0.11,0.21);
 float h1(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
@@ -38,6 +39,7 @@ float shadow(vec3 n){
 }
 float ring(vec4 m, float r, float w){ float d = abs(length(vW.xz-m.xz)-r); return (1.0-smoothstep(w,w+0.05+fwidth(d),d))*step(abs(vW.y-m.y),0.35); }
 void main(){
+  if(uHull>0.0){ float L = length(vW-uEye); o = vec4(mix(INK, horizon((vW-uEye)/L), 1.0-exp(-pow(L/uFog,1.7))), 1.0); return; }      // 輪郭線
   vec3 N = normalize(vNW), an = abs(vN); int mat = int(vM.x+0.5);
   vec2 uv = an.x>0.5 ? vL.zy : an.y>0.5 ? vL.xz : vL.xy;
   vec2 hs = an.x>0.5 ? vH.zy : an.y>0.5 ? vH.xz : vH.xy;
@@ -50,7 +52,8 @@ void main(){
     vec2 g = mat2(0.707,-0.707,0.707,0.707)*gl_FragCoord.xy/uDot;
     if(k>0.0 && length(fract(g)-0.5) > mix(0.75,-0.1,k)) discard;
   }
-  vec3 col = vC, glow = vec3(0.0); float ink = 0.0;
+  vec3 col = mat>11 ? vS : vC, glow = vec3(0.0);
+  if(uTint.a>0.0) col = mix(col, uTint.rgb, uTint.a); float ink = 0.0;
   bool deep = uSea.x>-900.0, face = deep && mat==2 && abs(vW.y-uSea.x)<0.3 && an.y>0.5;      // face：海の水面
   if(face && uSea.z>0.5){                                    // 鳥瞰でもぐっている間は、水面を波の線だけにして中を見せる
     float n = vn(vW.xz*0.11+vec2(uTime*0.25,uTime*0.1))+0.5*vn(vW.xz*0.27-vec2(uTime*0.3,0.0)); if(abs(n-0.78)>0.007+fw*0.02) discard;
@@ -154,7 +157,7 @@ void main(){
   if(mat==10) col *= 1.0-0.42*(1.0-smoothstep(0.12,0.42,dot(N,-dir)));
 
   // 主線
-  if(mat!=2 && mat!=5 && mat!=7 && mat!=9 && mat!=10){
+  if(mat!=2 && mat!=5 && mat!=7 && mat!=9 && mat!=10 && mat<12){
     vec2 ed = hs-abs(uv); float e = min(ed.x,ed.y), w = min(max(0.045,1.1*fw), 0.4*min(hs.x,hs.y));
     ink = max(ink, 1.0-smoothstep(w,w+fw,e));
   }
@@ -163,18 +166,23 @@ void main(){
   float ndl = dot(N,uSun);
   float lit = mat==5||mat==7 ? 1.0 : smoothstep(0.02,0.08,ndl)*shadow(N);
   vec3 shade = col*uShade;
+  if(mat>11) uv = gl_FragCoord.xy/uDot*0.42;
   float dots = length(fract(mat2(0.707,-0.707,0.707,0.707)*uv/0.42)-0.5);
   float tone = (1.0-smoothstep(0.26,0.26+fw*3.0,dots))*(1.0-smoothstep(0.04,0.14,fw));
   if(mat!=9 && mat!=10) shade *= 1.0-0.16*tone;
   if(mat==10){ lit = smoothstep(-0.10,0.40,ndl)*shadow(N); shade = mix(shade, col*uLit, 0.62); }      // やわらかい陰
   col = mix(shade, col*(mat==5?vec3(1.0):uLit)*(N.y>0.5?1.04:0.97), lit);
+  if(mat>11){                                              // 大魔王：影のふちに赤い光
+    float rim = 1.0-max(0.0,dot(N,-dir)); col = mix(col, vec3(0.95,0.26,0.34), smoothstep(0.66,0.72,rim)*(1.0-lit)*0.60);
+    if(uTint.a>0.99) col = uTint.rgb;
+  }
   if(mat==9){                                              // ツルツルの照り返し
     vec3 rf = reflect(dir,N); float up = smoothstep(0.62,0.68,dot(rf,normalize(vec3(uSun.x*0.4,0.9,uSun.z*0.4)-dir*0.7)));
     col = mix(col, vC*1.25+0.12, smoothstep(0.25,0.32,rf.y)*0.35); col = mix(col, vec3(1.0,0.97,0.94), up*smoothstep(0.9,0.93,dot(rf,normalize(vec3(uSun.x*0.4,0.9,uSun.z*0.4)-dir*0.7))));
   }
   col = max(col, glow);
 
-  if(N.y>0.5 && mat!=5 && mat!=9 && mat!=10){
+  if(N.y>0.5 && mat!=5 && mat!=9 && mat!=10 && mat<12){
     for(int i=0;i<8;i++){                                    // 着地のひび割れ
       vec2 d = vW.xz-uHit[i].xz; float l = length(d), R = uHit[i].w;
       if(R<=0.0 || l>R || abs(vW.y-uHit[i].y)>0.3) continue;
@@ -375,7 +383,20 @@ const Render = {
     return { vao, buf, n: 0, verts };
   },
 
-  begin() { this.count = this.balls = 0; },
+  begin() { this.count = this.balls = 0; this.solids = []; },
+  // 彫った形（fiend.js）。点ごとに位置3 向き3 色3 材質1 あき1
+  solid(m) {
+    const gl = this.gl, vao = gl.createVertexArray(), b = gl.createBuffer(), i = gl.createBuffer(); gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(m.v), gl.STATIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, i); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(m.ix), gl.STATIC_DRAW);
+    for (const [at, n, off] of [[0, 3, 0], [1, 3, 3], [4, 3, 6], [5, 2, 9]]) { gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, n, gl.FLOAT, false, 44, off * 4); }
+    gl.bindVertexArray(null); return { vao, n: m.ix.length };
+  },
+  put(m, p, s, q, tint) { this.solids.push({ m, p, s, q, tint }); },
+  drawSolids(u, time, eye) {
+    if (!this.solids.length) return; const gl = this.gl, each = (f) => { for (const o of this.solids) { gl.vertexAttrib3f(2, ...o.p); gl.vertexAttrib3f(3, o.s, o.s, o.s); gl.vertexAttrib4f(6, ...o.q); if (f) f(o); gl.bindVertexArray(o.m.vao); gl.drawElements(gl.TRIANGLES, o.m.n, gl.UNSIGNED_INT, 0); } };
+    gl.disable(gl.CULL_FACE); each(eye && ((o) => gl.uniform4fv(u.uTint, o.tint || [0, 0, 0, 0]))); gl.enable(gl.CULL_FACE);
+    if (eye) { gl.cullFace(gl.FRONT); each((o) => gl.uniform1f(u.uHull, Math.max(0.012 * Math.min(1, o.s * 1.3), 0.0016 * V.len(o.p.map((x, i) => x - eye[i]))))); gl.cullFace(gl.BACK); gl.uniform1f(u.uHull, 0); gl.uniform4f(u.uTint, 0, 0, 0, 0); }
+  },
   // 丸い形（材質 9 はツルツル、5 は光る）。使い方は push と同じ
   ball(x, y, z, a, b, c, col, mat, q, taper = 0.5) { if (this.balls < 200) this.rounds.set([x, y, z, a, b, c, col[0], col[1], col[2], mat, taper, ...q], this.balls++ * STRIDE); },
   push(x, y, z, hx, hy, hz, c, mat, q) {
@@ -411,7 +432,7 @@ const Render = {
     gl.viewport(0, 0, 2048, 2048); gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.useProgram(this.depth.p); gl.uniformMatrix4fv(this.depth.u.uVP, false, lvp);
     gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2);
-    this.draw(this.statics, this.statics.n); this.draw(this.dynamics, this.count); if (this.balls) this.draw(this.round, this.balls);
+    this.draw(this.statics, this.statics.n); this.draw(this.dynamics, this.count); if (this.balls) this.draw(this.round, this.balls); this.drawSolids(this.depth.u, time);
     gl.disable(gl.POLYGON_OFFSET_FILL);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 
@@ -432,7 +453,7 @@ const Render = {
     this.draw(this.statics, this.statics.n);
     if (night) { gl.uniform3f(u.uLit, 1, 1, 1); gl.uniform3f(u.uShade, 0.66, 0.66, 0.88); }      // 夜でも敵や主人公は見やすく
     else if (Mood.dark > 0.02) { const m = (a, b) => a.map((x, i) => lerp(x, b[i], 0.35)); gl.uniform3fv(u.uLit, m(S0.lit, S.lit)); gl.uniform3fv(u.uShade, m(S0.shade, S.shade)); }      // 空が暗くても、動く物は見やすく
-    gl.uniform1f(u.uOnly, 1); this.draw(this.dynamics, this.count - shadowOnly); if (this.balls) this.draw(this.round, this.balls);      // 動く物で透けるのは、巨大ティラノ（材質 8）だけ
+    gl.uniform1f(u.uOnly, 1); this.draw(this.dynamics, this.count - shadowOnly); if (this.balls) this.draw(this.round, this.balls); this.drawSolids(u, time, cam.p);      // 動く物で透けるのは、巨大ティラノ（材質 8）だけ
 
     const tan = Math.tan(cam.fov / 2);
     gl.bindVertexArray(this.empty);

@@ -9,9 +9,10 @@
 //   clash: 極太ビーム。溜めビームで受け止めると押し合いになり、ボタン連打で押し勝てば大ダメージ
 // 体力が半分になると怒って、吹き飛ばしが大きく、速くなる。
 // 3段階に変身する。体力がなくなるたびに、体力を満タンに戻して姿を変える。
-//   第1形態：冠とマントの大魔王
-//   第2形態（真の姿）：ビルのような巨体。腕が4本になり、羽が生える。動きは重いが、技の届く範囲がとても広い
-//   第3形態（最終形態）：もっとふくらんでから、主人公と同じ背丈まで縮む。角も羽もない、ツルツルの体。一瞬で目の前に現れて斬りつけ（blink）、突進（rush）で連続攻撃する
+// 姿を描くのは fiend.js
+//   第1形態：白い面の、機械の大魔王
+//   第2形態（真の姿）：ビルのような巨体。腕が4本になり、背の輪が2つになる。動きは重いが、技の届く範囲がとても広い
+//   第3形態（最終形態）：もっとふくらんでから、主人公と同じ背丈まで縮む。黒く光る体に、白い仮面の顔。一瞬で目の前に現れて斬りつけ（blink）、突進（rush）で連続攻撃する
 const DEMON = {
   hp: 0.65,                       // 同じレベルの巨大ロボの何倍の体力か（1つの形態あたり。最終形態は1.2倍）
   mid: 6, top: 11.5,              // 体の中心と、頭（角を除く）の高さ m
@@ -33,7 +34,7 @@ const Demon = {
   is: (n) => n % (BOSS.every * 3) === 0,
 
   enter(e, p) {
-    e.demon = true; e.hp = e.max = Math.round(e.max * DEMON.hp);
+    Fiend.build(); e.demon = true; e.hp = e.max = Math.round(e.max * DEMON.hp);
     e.p = [p[0], p[1] + 34, p[2]]; e.v = [0, 0, 0]; e.to = p; e.state = 'descend'; e.t = 0; e.enter = true; e.mark = null;
     e.arms = [[-0.35, -1, 0.05], [0.35, -1, 0.05]]; e.fade = 1; e.lift = 1.5; e.whisper = 6; this.clash = null;
     const f = e.form = this.resume; this.resume = 1;      // やられた後のやり直しは、負けた時の姿から
@@ -285,23 +286,6 @@ const Demon = {
   },
 
   // ---- 描く ----
-  // 最終形態。主人公と同じ背丈で、角も羽も鎧もない。水銀のようにつるりとした銀の体に、深紅の手足。顔には光る目だけ
-  drawLast(e, base, qb, S, white, tired, eye) {
-    const run = e.state === 'rush' && e.zoom ? 1 : 0, ghost = !!e.ghost, t = Game.time;
-    const ball = (p, r, col, m = 9, spin = null) => { const o = Q.rot(qb, p.map((x) => x * S)); Render.ball(base[0] + o[0], base[1] + o[1], base[2] + o[2], r[0] * S, r[1] * S, r[2] * S, white ? C.white : ghost ? RED_AURA : col, white || ghost ? 5 : m, spin || qb); };
-    const limb = (a, b, w, col) => { const d = b.map((x, i) => x - a[i]), l = V.len(d); ball(a.map((x, i) => (x + b[i]) / 2), [w, l / 2 + w * 0.6, w], col, 9, Q.mul(qb, Saber.toward(d.map((x) => x / l)))); };
-    ball([0, 6.75, 0], [1.3, 1.1, 0.85], SMOOTH); ball([0, 5.5, 0], [0.86, 1.15, 0.66], SMOOTH); ball([0, 4.55, 0], [0.92, 0.75, 0.7], SMOOTH);
-    ball([0, 7.85, 0], [0.42, 0.6, 0.42], SMOOTH); ball([0, 9.0, 0], [0.88, 1.08, 0.95], SMOOTH);
-    const g = tired ? 0.42 + Math.sin(t * 14) * 0.08 : 0.24; ball([0, 6.85, -0.78], [g, g, 0.16], tired ? C.yellow : C.vermilion, 5);      // 胸の宝石。疲れると光る
-    for (const i of [-1, 1]) {
-      ball([i * 0.36, 9.0, -0.79], [0.27, tired ? 0.05 : 0.15, 0.12], C.navy, 5, Q.mul(qb, [0, 0, Math.sin(i * 0.16), Math.cos(0.16)])); if (!tired) ball([i * 0.35, 9.0, -0.86], [0.18, 0.085, 0.08], eye, 5, Q.mul(qb, [0, 0, Math.sin(i * 0.16), Math.cos(0.16)]));
-      const hip = [i * 0.5, 4.4, 0], knee = [i * 0.62, 2.5, run ? 1.1 : -0.12], foot = [i * 0.62, run ? 1.9 : 0.45, run ? 2.9 : 0.1];
-      limb(hip, knee, 0.55, SMOOTH); limb(knee, foot, 0.4, SLEEK); ball([foot[0], foot[1] - 0.2, foot[2] - 0.25], [0.36, 0.26, 0.68], SLEEK);
-      const d = e.arms[i > 0 ? 1 : 0], sh = [i * 1.4, 7.2, 0], at = (k) => sh.map((x, n) => x + d[n] * k);
-      ball(sh, [0.52, 0.5, 0.5], SMOOTH); limb(sh, at(1.7), 0.36, SMOOTH); limb(at(1.7), at(3.4), 0.33, SLEEK); ball(at(3.75), [0.36, 0.42, 0.36], SLEEK);
-    }
-  },
-
   draw(e) {
     if (e.ghosts && !e.ghost) {                          // 瞬間移動の残像。赤い影が、ちらついて消える
       e.ghosts = e.ghosts.filter((g) => Game.time - g.t < 0.28);
@@ -319,48 +303,7 @@ const Demon = {
     // 衣と鎧
     const F3 = e.form3 && (e.state !== 'transform' || e.t > 2.35), F2 = !F3 && (e.form2 || e.state === 'transform'), au = e.form3 ? RED_AURA : AURA, glow = 0.7 + Math.sin(t * 6) * 0.3;
     const eyeCol = Boss.laser && e === Boss.e ? C.yellow : C.vermilion;
-    if (F3) this.drawLast(e, base, qb, S, white, tired, eyeCol);
-    else {
-    part(0, 2.2, 0, 1.9, 2.2, 1.4, ROBE); part(0, 0.15, 0, 1.98, 0.15, 1.46, GILT);
-    part(0, 4.6, 0, 1.75, 0.3, 1.3, GILT); part(0, 6.1, 0, 1.8, 1.3, 1.2, e.form2 ? DARK : e.rage ? ARMOR_RAGE : ARMOR);
-    const gem = tired ? 0.45 + Math.sin(t * 14) * 0.08 : 0.4;
-    part(0, 6.4, -1.25, gem, gem, 0.12, tired ? C.yellow : CAPE_IN, tired ? 5 : mat); if (tired) part(0, 6.4, -1.4, gem * 0.5, gem * 0.5, 0.06, C.vermilion, 5);
-    for (const i of [-1, 1]) { part(i * 2.3, 7.4, 0, 0.8, 0.55, 0.9, GILT); part(i * 2.6, 8.2, 0, 0.15, 0.4, 0.15, HORN); part(i * 2.2, 8.0, 0.35, 0.12, 0.3, 0.12, HORN); }
-    // 首と頭
-    part(0, 7.7, 0, 0.5, 0.4, 0.5, ASH); part(0, 8.7, 0, 0.75, 0.85, 0.75, ASH);
-    part(0, 9.05, -0.76, 0.72, 0.12, 0.07, ROBE);
-    const eyes = Boss.laser && e === Boss.e ? C.yellow : e.rage ? C.vermilion : C.yellow;
-    for (const i of [-1, 1]) part(i * 0.33, 8.85, -0.78, 0.2, tired ? 0.04 : 0.09, 0.05, tired ? C.navy : eyes, tired ? 0 : 5);
-    part(0, 8.2, -0.78, 0.36, 0.06, 0.04, C.navy); for (const i of [-1, 1]) part(i * 0.2, 8.1, -0.8, 0.05, 0.1, 0.03, C.white);
-    part(0, 9.55, 0, 0.82, 0.12, 0.82, GILT); for (let k = -2; k <= 2; k++) part(k * 0.32, 9.75, -0.8, 0.07, 0.18 - Math.abs(k) * 0.03, 0.05, GILT);      // 冠
-    for (const i of [-1, 1]) { part(i * 1.05, 9.7, 0, 0.3, 0.25, 0.25, HORN); part(i * 1.45, 10.15, 0.05, 0.22, 0.35, 0.2, HORN); part(i * 1.62, 10.8, 0.1, 0.15, 0.4, 0.15, HORN); part(i * 1.55, 11.35, 0.12, 0.08, 0.2, 0.08, HORN); }      // 曲がった角
-    }
-    if (F2) for (const i of [-1, 1]) for (let k = 0; k < 3; k++) { const a = i * (0.5 + k * 0.25), sq2 = Q.mul(qb, [0, 0, Math.sin(-a / 2), Math.cos(-a / 2)]); part(i * (2.5 + k * 0.55), 8.3 - k * 0.5, 0.3, 0.2, 1.0 - k * 0.2, 0.2, HORN, mat, sq2); }      // 真の姿：肩のとげ
-    // マントと高い襟
-    const flap = Math.sin(t * 2.3) * 0.12 + (fly ? 0 : clamp(e.step % 1, 0, 0.1)), cq = Q.mul(qb, [Math.sin(-0.12 - flap / 2), 0, 0, Math.cos(-0.12 - flap / 2)]);
-    if (!F3) { part(0, 4.4, 1.45, 2.3, 3.3, 0.1, CAPE, mat, cq); part(0, 4.5, 1.32, 2.1, 3.1, 0.06, CAPE_IN, mat, cq);
-    part(0, 8.7, 0.95, 1.35, 0.95, 0.1, CAPE_IN);
-    for (const i of [-1, 1]) part(i * 1.25, 8.9, 0.4, 0.1, 0.9, 0.6, CAPE_IN); }
-    // 第2形態の羽。背中から、はばたく
-    if (F2) {
-      const g = e.state === 'transform' && e.form === 2 ? clamp(e.t / 2.4, 0, 1) : 1, fl = Math.sin(t * (e.state === 'dive' ? 9 : 4)) * 0.35;
-      for (const s of [-1, 1]) {
-        const a = s * (0.45 + fl), wq = [0, 0, Math.sin(a / 2), Math.cos(a / 2)], sp = Q.mul(qb, wq), at = (v) => { const o = Q.rot(wq, v); return [s * 1.0 + o[0], 7.6 + o[1], 1.1 + o[2]]; };
-        for (const [v, sz, col] of [[[s * 3.2 * g, 0.9, 0], [3.2 * g, 0.12, 0.12], HORN], [[s * 3.0 * g, -0.4, 0], [3.0 * g, 1.3, 0.05], DARK], [[s * 1.8 * g, -1.9, 0], [1.6 * g, 0.4, 0.05], DARK], [[s * 6.3 * g, 1.1, 0], [0.12, 0.45, 0.12], HORN]]) { const p = at(v); part(p[0], p[1], p[2], sz[0], sz[1], sz[2], col, mat, sp); }
-      }
-    }
-    // 腕。肩から e.arms の向きへ
-    const arm = (s, dir, sy, w, col) => {
-      const tq = Q.mul(qb, Saber.toward(dir)), sh = [s * 2.35, sy, 0], at = (k) => [sh[0] + dir[0] * k, sh[1] + dir[1] * k, sh[2] + dir[2] * k];
-      const seg = (k, a, b, c, col, m) => { const p = at(k); part(p[0], p[1], p[2], a * w, b, c * w, col, m ?? mat, tq); };
-      seg(1.1, 0.55, 1.1, 0.55, ROBE); seg(3.1, 0.5, 0.95, 0.5, col); seg(3.6, 0.6, 0.35, 0.6, GILT); seg(4.4, 0.42, 0.45, 0.35, ASH);
-      for (const c of [-1, 0, 1]) { const p = at(4.95); const r = Q.rot(tq, [c * 0.2, 0, 0]); part(p[0] + r[0], p[1] + r[1], p[2] + r[2], 0.06, 0.25, 0.06, HORN, mat, tq); }      // 爪
-    };
-    if (!F3) for (const i of [0, 1]) {
-      const s = i ? 1 : -1, dir = e.arms[i];
-      arm(s, dir, 7.0, 1, e.rage ? ARMOR_RAGE : ARMOR);
-      if (F2) arm(s, V.norm([dir[0] + s * 0.9, dir[1] * 0.5 - 0.25 + Math.sin(t * 2 + i) * 0.1, dir[2] - 0.35]), 5.2, 0.85, ASH);      // 真の姿は、腕が4本
-    }
+    Fiend.draw(e, base, qb, S, { F2, F3, white, tired, eye: F3 ? eyeCol : Boss.laser && e === Boss.e ? C.yellow : e.rage || F2 ? C.vermilion : C.yellow });
     // 闇のオーラ。ためている時は大きく、頭の上に黒い玉
     const ch = e.state === 'nova' && e.mark ? clamp(e.t / e.mark.T, 0, 1) : 0, R = 2.8 + ch * 2.5;
     if (e.state === 'clash' && !this.clash && !e.big) { const k = clamp(e.t / 1.3, 0, 1) * 0.9 + Math.sin(t * 30) * 0.06, h = this.hands(e); Render.push(...h, k, k, k, AURA, 5, Q.yaw(t * 6)); Render.push(...h, k * 0.5, k * 0.5, k * 0.5, C.white, 5, Q.yaw(-t * 8)); }      // 手の先にためる光
@@ -371,7 +314,7 @@ const Demon = {
       const b = 1.4 + Math.sin(t * 40) * 0.3; Render.push(...M, b, b, b, C.yellow, 5, Q.yaw(t * 9)); Render.push(...M, b * 1.3, b * 0.3, b * 0.3, C.white, 5, Q.yaw(-t * 7));
       if (Math.random() < 0.5) Game.dust(M, 2, 12, Math.random() < 0.5 ? BEAM_COLOR : AURA);
     }
-    if (!white) for (let k = 0; k < 12; k++) { const a = t * (1.6 + ch * 4) + k * 0.524, y = 1 + ((k * 0.83 + t * (0.6 + ch * 2)) % 10); part(Math.cos(a) * R, y, Math.sin(a) * R, 0.16 + ch * 0.12, 0.16 + ch * 0.12, 0.16 + ch * 0.12, au, 5, Q.yaw(a)); }
+    if (!white && ch > 0) for (let k = 0; k < 16; k++) { const f = (k * 0.381 + t * (0.55 + ch * 1.2)) % 1, a = k * 2.4 + t * (0.3 + ch * 3), q = R * (0.75 + 0.35 * ((k * 0.618) % 1)) * (1 - f * 0.35), w = (0.07 + ch * 0.05) * Math.sin(Math.PI * f); const v = Q.rot(qb, [Math.cos(a) * q * S, (0.3 + f * 10) * S, Math.sin(a) * q * S]); Render.ball(base[0] + v[0], base[1] + v[1], base[2] + v[2], w * S, w * 10 * S, w * S, k % 3 ? au : DARK, 5, qb); }      // 立ちのぼる闘気
     if (ch > 0) {
       const k = 0.3 + ch * 1.1 + Math.sin(t * 30) * 0.06, y = 13 + ch;      // とげとげの黒い玉
       for (let j = 0; j < 3; j++) { const sp = Q.mul(Q.yaw(t * (4 + j) + j), [Math.sin(0.4 + j * 0.5), 0, 0, Math.cos(0.4 + j * 0.5)]); part(0, y, 0, k * 1.5, k * 0.28, k * 0.28, AURA, 5, sp); part(0, y, 0, k * 0.28, k * 1.5, k * 0.28, AURA, 5, sp); }

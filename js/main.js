@@ -389,7 +389,7 @@ function restart(level = 1, keep = false) {
   Game.trip = 0;
   if (!keep) Demon.resume = 1; else if (Game.dead && Boss.e && Boss.e.demon) Demon.resume = Boss.e.form || 1;      // 大魔王には、負けた時の姿から挑み直す
   Ult.reset(keep); Surge.reset(); Mood.reset();
-  Level.set(level);
+  Level.set(level); if (Demon.is(level)) Fiend.build();      // 大魔王の形を、戦う前に作っておく
   if (World.broken || World.scene !== World.sceneFor(level) || World.scene === 'sky' || !World.boxes.length) World.load(World.sceneFor(level));
   Player.reset(); View.reset(); Props.spawn(); Wreck.reset(); Beam.reset(); Saber.reset();
   if (keep) Enemies.stage(); else { Enemies.spawn(); Game.best = 0; }
@@ -403,7 +403,7 @@ function restart(level = 1, keep = false) {
 }
 // 遊んでいる途中で次の場所へ移る。体力・エネルギー・乗り物はそのまま
 function travel() {
-  const { energy, spare } = Cells;
+  const { energy, spare } = Cells; if (Demon.is(Level.n)) Fiend.build();
   if (Ride.kind === 'rhino') { Ride.kind = Ride.rhino = null; }      // サイは、次の場所へは連れていけない
   World.load(World.sceneFor(Level.n)); Mood.reset(); Ult.reset(true); Surge.reset(); Player.reset(); View.reset(); Props.spawn(); Wreck.reset(); Beam.reset(); Saber.reset(); Enemies.stage();
   Shots.list = []; Attacks.list = []; Attacks.waves = []; Items.list = []; Game.hits = []; Game.stars = []; Game.parts = [];

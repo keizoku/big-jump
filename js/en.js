@@ -346,10 +346,11 @@ WebGL2 を使えません => WebGL2 is not available
 ガラガラッ!! => RUMBLE CRASH!!
 集中 => Focus
 突撃 => Strike
-レベル3から使える。短い間だけ力が何倍にもなり、もう一度押すたびに、敵の前へ一瞬で動いて一撃を入れる。3発めは大爆発。レベル3で4倍、6で5倍、10で10倍、15で20倍。体力がどんどん減り、使い終わると息切れする => Unlocked at level 3. For a few seconds your power multiplies, and every extra press flashes you right in front of an enemy for a huge blow. Every third blow is a massive explosion. ×4 at level 3, ×5 at 6, ×10 at 10, ×20 at 15. It burns your health fast and leaves you out of breath
-集中。レベル3から使える。短い間だけ力が何倍にもなり、もう一度押すたびに、敵の前へ一瞬で動いて一撃を入れる。3発めは大爆発。レベル3で4倍、6で5倍、10で10倍、15で20倍。体力がどんどん減り、使い終わると息切れする => Focus. Unlocked at level 3. For a few seconds your power multiplies, and every extra press flashes you right in front of an enemy for a huge blow. Every third blow is a massive explosion. ×4 at level 3, ×5 at 6, ×10 at 10, ×20 at 15. It burns your health fast and leaves you out of breath
+レベル3から使える。短い間だけ力が何倍にもなる。3倍以上の速さで走り、体当たりで敵をはね飛ばす。もう一度押すたびに、敵の前へ一瞬で動いて一撃を入れる。3発めは大爆発。レベル3で4倍、6で5倍、10で10倍、15で20倍。体力がどんどん減り、使い終わると息切れする => Unlocked at level 3. For a few seconds your power multiplies: you run over three times as fast and ram enemies out of your way. Every extra press flashes you right in front of an enemy for a huge blow. Every third blow is a massive explosion. ×4 at level 3, ×5 at 6, ×10 at 10, ×20 at 15. It burns your health fast and leaves you out of breath
+集中。レベル3から使える。短い間だけ力が何倍にもなる。3倍以上の速さで走り、体当たりで敵をはね飛ばす。もう一度押すたびに、敵の前へ一瞬で動いて一撃を入れる。3発めは大爆発。レベル3で4倍、6で5倍、10で10倍、15で20倍。体力がどんどん減り、使い終わると息切れする => Focus. Unlocked at level 3. For a few seconds your power multiplies: you run over three times as fast and ram enemies out of your way. Every extra press flashes you right in front of an enemy for a huge blow. Every third blow is a massive explosion. ×4 at level 3, ×5 at 6, ×10 at 10, ×20 at 15. It burns your health fast and leaves you out of breath
 集中 ×{} <kbd>{}</kbd> => Focus ×$1 <kbd>$2</kbd>
 集中…!! => FOCUS…!!
+ドゴォン!! => KA-BOOM!!
 {}倍だあああっ!! => TIMES $1!!
 ハァ…ハァ… => Huff… huff…
 体がもたない…! => I can't hold it…!
@@ -360,8 +361,8 @@ WebGL2 を使えません => WebGL2 is not available
 シュンッ => ZIP
 ドゴォッ!! => KRAK!!
 ズガァン!! => SLAM!!
-<b>集中を覚えた！</b>「集中」で力が{}倍。もう一度押すと、敵の前へ一瞬で動いて一撃 => <b>You learned Focus!</b>“Focus” = ×$1 power. Tap again to flash in and strike
-<b>集中を覚えた！</b>Z で力が{}倍。もう一度 Z で、敵の前へ一瞬で動いて一撃 => <b>You learned Focus!</b>Z = ×$1 power. Press Z again to flash in and strike
+<b>集中を覚えた！</b>「集中」で力が{}倍。ものすごい速さで走り、体当たりで敵をはね飛ばせる。もう一度押すと、敵の前へ一瞬で動いて一撃 => <b>You learned Focus!</b>“Focus” = ×$1 power. Run at incredible speed and ram enemies away. Tap again to flash in and strike
+<b>集中を覚えた！</b>Z で力が{}倍。ものすごい速さで走り、体当たりで敵をはね飛ばせる。もう一度 Z で、敵の前へ一瞬で動いて一撃 => <b>You learned Focus!</b>Z = ×$1 power. Run at incredible speed and ram enemies away. Press Z again to flash in and strike
 街と夜の街のまわりは崖。青い旗の飛び込み台から海へ飛び込める。見ている方へ泳ぎ、「ジャンプ」を押し続けると浮き上がる。「もぐる」で一気に深く、「ダッシュ」で体当たり。水面で「ジャンプ」を長押しすると、陸まで跳び上がれる => The City and the Night City stand on cliffs. Dive into the sea from the platforms with blue flags. You swim where you look; hold “Jump” to rise. “Dive” plunges you deeper and “Dash” rams. At the surface, hold “Jump” to charge a leap back up to land
 街と夜の街のまわりは崖。青い旗の飛び込み台から海へ飛び込める。見ている方へ泳ぎ、スペースを押し続けると浮き上がる。右クリックか F で一気に深く、Shift で体当たり。水面でスペースを長押しすると、陸まで跳び上がれる => The City and the Night City stand on cliffs. Dive into the sea from the platforms with blue flags. You swim where you look; hold Space to rise. Right-click or F plunges you deeper, Shift rams. At the surface, hold Space to charge a leap back up to land
 海 => Sea

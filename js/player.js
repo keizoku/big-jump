@@ -159,7 +159,7 @@ const Player = {
     if (this.grounded && input.jump && !this.charging) this.charging = true;   // 押したまま着地しても溜まる
     if (this.charging) {
       if (input.jump) {
-        this.charge = Math.min(1, this.charge + dt / TUNE.chargeTime);
+        this.charge = Math.min(1, this.charge + dt / TUNE.chargeTime * (Surge.lit ? 2 : 1));
         if (!this.grounded && this.airTime > 0.3) { this.charging = false; this.charge = 0; }
       } else this.jump(input);
     }
@@ -180,20 +180,20 @@ const Player = {
     // ---- 速度 ----
     if (this.dashT > 0) {
       this.dashT -= dt;
-      for (let i = 0; i < 3; i++) v[i] = this.dashDir[i] * TUNE.dash;
+      for (let i = 0; i < 3; i++) v[i] = this.dashDir[i] * TUNE.dash * (Surge.lit ? 1.8 : 1);
       if (this.dashT <= 0) for (let i = 0; i < 3; i++) v[i] *= 0.72;
     } else if (this.slamming) {
       for (let i = 0; i < 3; i++) v[i] = this.dashDir[i] * TUNE.slam;
     } else if (this.grounded && Ride.kind) Ride.drive(dt, w, moving, input);
     else if (this.grounded) {
-      const top = (input.sprint ? TUNE.sprint : TUNE.walk) * (this.charging ? 0.75 : 1) * Surge.pace();
+      const hot = Surge.lit ? Surge.pace() : 1, top = (hot > 1 ? SURGE.base : input.sprint ? TUNE.sprint : TUNE.walk) * (this.charging ? 0.75 : 1) * Surge.pace();
       const dx = w[0] * top - v[0], dz = w[2] * top - v[2], d = Math.hypot(dx, dz);
-      const fast = Math.hypot(v[0], v[2]) > top + 1, rate = (moving ? (fast ? 45 : 95) : 60) * dt;
+      const fast = Math.hypot(v[0], v[2]) > top + 1, rate = (moving ? (fast && hot === 1 ? 45 : 95) : 60) * hot * hot * dt;      // 集中している間は、曲がるのも止まるのも速い
       const k = d > rate ? rate / d : 1;
       v[0] += dx * k; v[2] += dz * k; v[1] = -2;
     } else {
       if (moving) {
-        const along = v[0] * w[0] + v[2] * w[2], add = clamp(TUNE.airSpeed - along, 0, TUNE.airAccel * dt);
+        const along = v[0] * w[0] + v[2] * w[2], hot = Surge.lit ? Surge.pace() : 1, add = clamp(TUNE.airSpeed * hot - along, 0, TUNE.airAccel * hot * dt);
         v[0] += w[0] * add; v[2] += w[2] * add;
       }
       this.wallMove(dt, w, moving);
